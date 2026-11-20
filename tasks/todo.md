@@ -16,7 +16,7 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 
 - [ ] `tasks-plan` — màn hình Việc cá nhân & Plan
 - [ ] `jira` — MCP Atlassian (cần biết MCP được cấu hình ở đâu)
-- [ ] `pr-ci` — GitHub qua `gh`
+- [x] `pr-ci` — GitHub qua `gh`
 - [ ] `meetings` — màn hình Lịch họp; lịch từ Outlook, transcript tải tay hoặc qua Graph
 - [ ] `grade` — màn hình Grade roles
 - [ ] `sessions` — Claude Code hooks, đọc transcript `.jsonl`, mở session, nhắn cho agent

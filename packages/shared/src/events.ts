@@ -1,5 +1,6 @@
 import type { IntegrationStatus } from './integrations.js';
 import type { LogsOverview } from './logs.js';
+import type { PullRequest } from './prs.js';
 import type { OwnRun } from './runs.js';
 import type { Settings } from './settings.js';
 import type { StorageInfo } from './storage.js';
@@ -14,6 +15,7 @@ export interface ServerEventPayloads {
   'integrations.changed': IntegrationStatus[];
   'logs.changed': LogsOverview;
   'own-runs.changed': OwnRun[];
+  'prs.changed': PullRequest[];
 }
 
 export type ServerEventType = keyof ServerEventPayloads;

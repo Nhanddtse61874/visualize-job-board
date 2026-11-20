@@ -5,6 +5,7 @@ import fastifyWebsocket from '@fastify/websocket';
 import type { ApiErrorBody, HealthResponse, LogCategoryId } from '@dev-cockpit/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
+import { Poller } from './background/poller.js';
 import { DEMO_NOW, fixedClock, systemClock, type Clock } from './clock.js';
 import type { AppConfig } from './config/env.js';
 import { DbHandle, migrate } from './db/database.js';
@@ -22,6 +23,9 @@ import { INBOX, LogsService } from './modules/logs/logs.service.js';
 import { AgentRunError, AgentRunner } from './modules/own-agents/agent-runner.js';
 import { seedDemoOwnRuns } from './modules/own-agents/own-runs.demo.js';
 import { OwnRunsService, ownRunsMigrations } from './modules/own-agents/own-runs.service.js';
+import { GhPrSource, type PrSource } from './modules/pr-ci/pr-source.js';
+import { DEMO_PRS } from './modules/pr-ci/prs.demo.js';
+import { PrsService } from './modules/pr-ci/prs.service.js';
 import { registerSettingsRoutes } from './modules/settings/settings.routes.js';
 import { SettingsService } from './modules/settings/settings.service.js';
 import { DEMO_STORAGE_INFO } from './modules/storage/storage.demo.js';
@@ -46,6 +50,8 @@ export interface AppOptions {
   system?: SystemBridge;
   /** Replaces the calls to Claude; tests pass a fake. */
   llm?: LlmClient;
+  /** Replaces the GitHub CLI; tests pass a fake. */
+  prSource?: PrSource;
 }
 
 export interface App {
@@ -61,6 +67,7 @@ export interface App {
   logs: LogsService;
   ownRuns: OwnRunsService;
   agents: AgentRunner;
+  prs: PrsService;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -74,7 +81,8 @@ function errorBody(code: string, message: string): ApiErrorBody {
   return { error: { code, message } };
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** Work that runs without a request: the inbox watcher and the daily retention sweep. */
 function createBackground(deps: {
@@ -83,6 +91,8 @@ function createBackground(deps: {
   storage: StorageService;
   logs: LogsService;
   settings: SettingsService;
+  /** Sources that are read on an interval. */
+  pollers: Poller[];
 }): { start(): void; stop(): void } {
   const watcher = new InboxWatcher(
     () => deps.storage.inboxDir(),
@@ -97,6 +107,7 @@ function createBackground(deps: {
     start() {
       if (deps.demo || timer) return;
       watcher.start();
+      for (const poller of deps.pollers) poller.start();
       unsubscribe = deps.bus.subscribe((event) => {
         if (event.type === 'storage.changed') watcher.restart();
       });
@@ -106,6 +117,7 @@ function createBackground(deps: {
     },
     stop() {
       watcher.stop();
+      for (const poller of deps.pollers) poller.stop();
       unsubscribe?.();
       if (timer) clearInterval(timer);
       timer = null;
@@ -151,7 +163,18 @@ export async function createApp(options: AppOptions): Promise<App> {
     seedDemoLogs(logs);
   }
 
-  const background = createBackground({ demo: config.demo, bus, storage, logs, settings });
+  const prs = new PrsService(
+    options.prSource ?? (config.demo ? null : new GhPrSource()),
+    kv,
+    bus,
+    settings,
+    integrations,
+    clock,
+  );
+  if (config.demo) prs.replace(DEMO_PRS);
+
+  const pollers = [new Poller(() => prs.refresh(), 5 * MINUTE_MS)];
+  const background = createBackground({ demo: config.demo, bus, storage, logs, settings, pollers });
 
   const server = Fastify({ logger: options.logger ?? false });
   server.addHook('onClose', async () => {
@@ -200,6 +223,8 @@ export async function createApp(options: AppOptions): Promise<App> {
   registerTeamsRoutes(server, teams, { clock, demo: config.demo });
   registerLogsRoutes(server, logs, exportsService);
   server.get('/api/own-runs', async () => ownRuns.list());
+  server.get('/api/prs', async () => prs.list());
+  server.post('/api/prs/refresh', async () => prs.refresh());
 
   const webDir =
     options.webDir && existsSync(path.join(options.webDir, 'index.html')) ? options.webDir : null;
@@ -227,6 +252,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     logs,
     ownRuns,
     agents,
+    prs,
     paths,
     startBackground: background.start,
   };
