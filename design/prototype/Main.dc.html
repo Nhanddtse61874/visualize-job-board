@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Dev Cockpit · Tổng quan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0E1014}
+@media (min-width: 900px){.dc-nav{position:sticky;top:0;height:100vh;overflow-y:auto;align-self:flex-start;scrollbar-width:thin;scrollbar-color:#343A47 transparent}}
+.dc-nav::-webkit-scrollbar{width:6px}.dc-nav::-webkit-scrollbar-thumb{background:#343A47;border-radius:3px}
+a{color:#7FB2FF}a:hover{color:#A9CBFF}
+input::placeholder{color:#8A93A2}
+@keyframes dcpulse{0%{box-shadow:0 0 0 0 rgba(127,178,255,0.7)}100%{box-shadow:0 0 0 7px rgba(127,178,255,0)}}
+@keyframes dcpulseg{0%{box-shadow:0 0 0 0 rgba(95,212,156,0.7)}100%{box-shadow:0 0 0 6px rgba(95,212,156,0)}}
+@keyframes dcpulser{0%{box-shadow:0 0 0 0 rgba(255,143,143,0.7)}100%{box-shadow:0 0 0 7px rgba(255,143,143,0)}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0E1014; color: #E7E9EE; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+
+<nav class="dc-nav" aria-label="Điều hướng chính" style="flex: 1 1 220px; background: #12141A; border-right: 1px solid #232731; padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 12px 18px">
+<div style="width: 30px; height: 30px; border-radius: 8px; background: #5B9BFF; display: flex; align-items: center; justify-content: center; color: #0E1014; font-weight: 700; font-size: 14px">DC</div>
+<div style="font-weight: 700; font-size: 16px; letter-spacing: -0.01em">Dev Cockpit</div>
+</div>
+<a href="Main.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #1E2330; color: #E7E9EE; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+Tổng quan</a>
+<a href="Agents.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path></svg>
+<span style="flex: 1">Agent &amp; phase</span>
+<span style="font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(91,155,255,0.16); color: #7FB2FF">3</span>
+</a>
+<a href="Tasks.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+Việc cá nhân</a>
+<a href="Grade.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M8.21 13.89L7 23l5-3 5 3-1.21-9.12"></path></svg>
+Grade roles</a>
+<a href="Main.dc.html#jira-title" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+Jira</a>
+<a href="Meetings.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+Lịch họp</a>
+<a href="Settings.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>
+Module &amp; cài đặt</a>
+<div style="margin-top: auto; padding: 16px 12px 4px; display: flex; flex-direction: column; gap: 9px; font-size: 12px; color: #8A93A2">
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #5FD49C"></span>Jira · 2 phút trước</div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #5FD49C"></span>Teams · 6 phút trước</div>
+<div style="display: flex; align-items: center; gap: 8px"><span style="width: 7px; height: 7px; border-radius: 50%; background: #5FD49C; animation: dcpulseg 1.6s ease-out infinite"></span>Claude hooks · realtime</div>
+</div>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Tổng quan hôm nay</h1>
+<p style="margin: 6px 0 0; font-size: 14px; color: #A0A8B6">Thứ Sáu, 20/11/2026 · Bây giờ 10:15</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<label for="global-search" style="display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 12px; background: #161920; border: 1px solid #262A33; color: #8A93A2; min-width: 260px; box-sizing: border-box">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><path d="M21 21l-4.3-4.3"></path></svg>
+<input id="global-search" type="search" placeholder="Tìm task, ghi chú, session…" style="flex: 1; background: transparent; border: 0; outline: none; color: #E7E9EE; font: inherit; font-size: 14px">
+</label>
+<button type="button" aria-label="Thông báo, 4 chưa đọc" style="position: relative; width: 44px; height: 44px; border-radius: 12px; background: #161920; border: 1px solid #262A33; color: #E7E9EE; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.7 21a2 2 0 0 1-3.4 0"></path></svg>
+<span style="position: absolute; top: 6px; right: 6px; min-width: 16px; height: 16px; border-radius: 999px; background: #F2B33D; color: #0E1014; font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center">4</span>
+</button>
+<button type="button" style="height: 44px; padding: 0 16px; border-radius: 12px; background: #5B9BFF; border: 0; color: #0B0D11; font: inherit; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; cursor: pointer; box-shadow: 0 10px 24px -12px rgba(91,155,255,0.8)">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+Giao việc cho agent</button>
+</div>
+</header>
+
+<section id="sec-kpi" aria-label="Chỉ số chính" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="5">
+<div style="background: linear-gradient(180deg, #1A1E27 0%, #15181F 100%); border: 1px solid #262A33; border-radius: 14px; padding: 16px; display: flex; gap: 14px; align-items: flex-start; box-shadow: 0 16px 36px -28px rgba(0,0,0,0.9)">
+<span style="{{k.avatarStyle}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{k.icon}}"></path></svg></span>
+<div style="min-width: 0">
+<div style="font-size: 12px; color: #A0A8B6">{{k.label}}</div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em; font-family: 'JetBrains Mono', monospace; margin-top: 2px">{{k.value}}</div>
+<div style="{{k.subStyle}}">{{k.sub}}</div>
+</div>
+</div>
+</sc-for>
+</section>
+
+<section aria-labelledby="agents-strip-title" style="background: #12141A; border: 1px solid #262A33; border-radius: 14px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px">
+<div style="display: flex; align-items: center; gap: 12px">
+<h2 id="agents-strip-title" style="margin: 0; font-size: 16px; font-weight: 600">Phase đang chạy</h2>
+<span style="display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: rgba(76,195,138,0.12); color: #5FD49C; font-size: 11px; font-weight: 700; letter-spacing: 0.05em"><span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #5FD49C; animation: dcpulseg 1.6s ease-out infinite"></span>LIVE</span>
+</div>
+<a href="Agents.dc.html" style="font-size: 14px; font-weight: 500; text-decoration: none">Mở Agent &amp; phase →</a>
+</div>
+<div style="border-top: 1px solid #232731; padding: 18px; background-color: #0D0F13; background-image: radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1.3px); background-size: 22px 22px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px">
+<sc-for list="{{agents}}" as="a" hint-placeholder-count="4">
+<a href="Agents.dc.html" style="{{a.cardStyle}}">
+<span style="display: flex; align-items: center; gap: 10px">
+<span style="{{a.avatarStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.icon}}"></path></svg></span>
+<span style="flex: 1; min-width: 0">
+<span style="display: block; font-size: 14px; font-weight: 700">{{a.name}}</span>
+<span style="display: block; font-size: 11px; color: #A0A8B6; margin-top: 2px">{{a.model}}</span>
+</span>
+<span style="{{a.pillStyle}}"><span style="{{a.dotStyle}}"></span>{{a.statusLabel}}</span>
+</span>
+<span style="display: block; font-size: 13px; color: #C9CED8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{a.task}}</span> · {{a.title}}</span>
+<span style="display: block; font-size: 12px; color: #A0A8B6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{a.step}}</span>
+<span style="display: block; height: 5px; border-radius: 999px; background: #2A2F3A; overflow: hidden"><span style="{{a.barStyle}}"></span></span>
+<span style="display: flex; justify-content: space-between; font-size: 11px; font-family: 'JetBrains Mono', monospace; color: #A0A8B6"><span>{{a.time}}</span><span>{{a.cost}}</span><span>ctx {{a.ctx}}</span></span>
+</a>
+</sc-for>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start">
+
+<div style="flex: 2 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+
+<section aria-labelledby="timeline-title" style="background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; padding: 18px 20px; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px">
+<h2 id="timeline-title" style="margin: 0; font-size: 16px; font-weight: 600">Dòng thời gian hôm nay</h2>
+<div style="display: flex; gap: 14px; font-size: 12px; color: #A0A8B6; flex-wrap: wrap">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #B3A6FF"></span>Họp Teams</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #7FB2FF"></span>Tập trung</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #5FD49C"></span>Agent</span>
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #F2B33D"></span>Deadline</span>
+</div>
+</div>
+<ol style="position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+<li aria-hidden="true" style="position: absolute; left: 101px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: linear-gradient(180deg, #2A2F3A 0%, #343A47 50%, #2A2F3A 100%)"></li>
+<sc-for list="{{timeline}}" as="t" hint-placeholder-count="8">
+<sc-if value="{{t.isNow}}" hint-placeholder-val="{{false}}">
+<li style="position: relative; display: flex; align-items: center; gap: 0; height: 22px">
+<span style="width: 84px; font-size: 12px; font-weight: 700; color: #FF8F8F; font-family: 'JetBrains Mono', monospace">10:15</span>
+<span style="width: 36px; display: flex; justify-content: center"><span style="width: 12px; height: 12px; border-radius: 50%; background: #FF8F8F; animation: dcpulser 1.6s ease-out infinite"></span></span>
+<span style="flex: 1; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #FF8F8F 0%, rgba(255,143,143,0) 100%)"></span>
+<span style="margin-left: 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #FF8F8F">BÂY GIỜ</span>
+</li>
+</sc-if>
+<sc-if value="{{t.isItem}}" hint-placeholder-val="{{true}}">
+<li style="{{t.rowStyle}}">
+<span style="width: 84px; flex-shrink: 0; font-size: 12px; color: #A0A8B6; font-family: 'JetBrains Mono', monospace; line-height: 1.4">{{t.time}}</span>
+<span style="width: 36px; flex-shrink: 0; display: flex; justify-content: center"><span style="{{t.nodeStyle}}"></span></span>
+<span style="{{t.cardStyle}}">
+<span style="{{t.avatarStyle}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.icon}}"></path></svg></span>
+<span style="flex: 1; min-width: 0">
+<span style="display: block; font-size: 14px; font-weight: 600">{{t.title}}</span>
+<span style="display: block; font-size: 12px; color: #A0A8B6; margin-top: 3px">{{t.meta}}</span>
+</span>
+<sc-if value="{{t.hasAction}}" hint-placeholder-val="{{false}}">
+<button type="button" style="{{t.actionStyle}}">{{t.action}}</button>
+</sc-if>
+</span>
+</li>
+</sc-if>
+</sc-for>
+</ol>
+</section>
+
+<section aria-labelledby="jira-title" style="background: #12141A; border: 1px solid #262A33; border-radius: 14px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px">
+<h2 id="jira-title" style="margin: 0; font-size: 16px; font-weight: 600">Task Jira của tôi</h2>
+<span style="font-size: 12px; color: #8A93A2">Cột theo trạng thái Jira · ticket lớn gom sub-task bên trong · <span title="Chỉ hiện khi team có dùng sprint">Sprint 23 (tham khảo)</span> · JQL: assignee = currentUser()</span>
+</div>
+<div style="overflow-x: auto; border-top: 1px solid #232731; background-color: #0D0F13; background-image: radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1.3px); background-size: 22px 22px">
+<div style="display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 14px; min-width: 700px; padding: 16px; box-sizing: border-box">
+<sc-for list="{{jiraCols}}" as="col" hint-placeholder-count="3">
+<div style="background: rgba(255,255,255,0.018); border: 1px solid rgba(255,255,255,0.05); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #8A93A2"><span>{{col.name}}</span><span style="font-family: 'JetBrains Mono', monospace; padding: 1px 8px; border-radius: 999px; background: #1E222C; color: #C9CED8">{{col.count}}</span></div>
+<sc-for list="{{col.cards}}" as="c" hint-placeholder-count="3">
+<div style="{{c.cardStyle}}">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 4px; background: #2B6FD6; display: inline-flex; align-items: center; justify-content: center"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span><span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{c.key}}</span><span style="{{c.typeStyle}}">{{c.type}}</span></span>
+<span style="{{c.prioStyle}}">{{c.prio}}</span>
+</div>
+<div style="font-size: 13px; line-height: 1.4">{{c.title}}</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="{{c.avatarStyle}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.icon}}"></path></svg></span>
+<span style="{{c.agentTextStyle}}">{{c.agent}}</span>
+<span style="{{c.dotStyle}}"></span>
+</div>
+<sc-if value="{{c.hasSubs}}" hint-placeholder-val="{{false}}">
+<div style="border-top: 1px solid #2A2F3A; padding-top: 8px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2"><span>SUB-TASK</span><span style="font-family: 'JetBrains Mono', monospace">{{c.subInfo}}</span></div>
+<sc-for list="{{c.subs}}" as="sb" hint-placeholder-count="3">
+<a href="Agents.dc.html" style="display: flex; gap: 8px; align-items: flex-start; padding: 5px 6px; margin: 0 -6px; border-radius: 8px; text-decoration: none; color: #C9CED8">
+<span style="padding-top: 5px; display: flex"><span style="{{sb.dotStyle}}"></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9CC2FF">{{sb.key}}</span> {{sb.title}}</span>
+<span style="{{sb.agentStyle}}">{{sb.agent}}</span>
+</span>
+</a>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<section aria-labelledby="pr-title" style="background: #12141A; border: 1px solid #262A33; border-radius: 14px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px">
+<h2 id="pr-title" style="margin: 0; font-size: 16px; font-weight: 600">PR &amp; CI</h2>
+<span style="font-size: 12px; color: #8A93A2">Đọc qua MCP có sẵn trên máy · repo ở đâu cũng được (GitHub, GitLab, Azure DevOps…)</span>
+</div>
+<div style="overflow-x: auto; border-top: 1px solid #232731">
+<ul style="list-style: none; margin: 0; padding: 0; min-width: 560px">
+<sc-for list="{{prs}}" as="pr" hint-placeholder-count="5">
+<li style="{{pr.rowStyle}}">
+<span style="font-size: 13px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{pr.no}}</span>
+<div style="min-width: 0">
+<div style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{pr.title}}</div>
+<div style="font-size: 12px; color: #8A93A2; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{pr.meta}}</div>
+</div>
+<span style="{{pr.ciStyle}}"><span style="{{pr.ciDot}}"></span>{{pr.ci}}</span>
+<span style="{{pr.revStyle}}">{{pr.rev}}</span>
+</li>
+</sc-for>
+</ul>
+</div>
+</section>
+
+</div>
+
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
+
+<section aria-labelledby="attention-title" style="background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; padding: 18px; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
+<h2 id="attention-title" style="margin: 0 0 14px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px">Cần bạn xử lý <span style="font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(242,179,61,0.15); color: #F2B33D">4</span></h2>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{attention}}" as="n" hint-placeholder-count="4">
+<li style="{{n.cardStyle}}">
+<span style="{{n.avatarStyle}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 8px"><span style="{{n.tagStyle}}">{{n.tag}}</span><span style="font-size: 12px; color: #8A93A2">{{n.when}}</span></div>
+<div style="font-size: 13px; font-weight: 500; line-height: 1.4">{{n.title}}</div>
+<div><button type="button" style="height: 34px; padding: 0 12px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer">{{n.action}}</button></div>
+</div>
+</li>
+</sc-for>
+</ul>
+</section>
+
+<section aria-labelledby="todo-title" style="background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; padding: 18px; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px"><h2 id="todo-title" style="margin: 0; font-size: 16px; font-weight: 600">Việc cá nhân</h2><a href="Tasks.dc.html" style="font-size: 13px; font-weight: 500; text-decoration: none">Group &amp; plan →</a></div>
+<div style="display: flex; gap: 8px; margin-bottom: 8px">
+<label for="todo-new" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Thêm việc cần làm</label>
+<input id="todo-new" type="text" placeholder="Thêm việc đơn hoặc ghi chú nhanh…" style="flex: 1; min-width: 0; height: 42px; padding: 0 12px; border-radius: 10px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 14px; box-sizing: border-box">
+<button type="button" aria-label="Thêm việc" style="width: 44px; height: 42px; border-radius: 10px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+</button>
+</div>
+<ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column">
+<sc-for list="{{todos}}" as="td" hint-placeholder-count="5">
+<li style="display: flex; align-items: flex-start; gap: 10px; padding: 11px 0; border-top: 1px solid #232731">
+<span style="{{td.boxStyle}}" aria-hidden="true">{{td.mark}}</span>
+<div style="flex: 1; min-width: 0">
+<div style="{{td.textStyle}}">{{td.text}}</div>
+<div style="{{td.tagStyle}}">{{td.tag}}</div>
+</div>
+</li>
+</sc-for>
+</ul>
+</section>
+
+<section aria-labelledby="assistant-title" style="background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
+<div style="display: flex; align-items: center; gap: 12px">
+<span style="width: 36px; height: 36px; border-radius: 11px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #7FB2FF; background: rgba(91,155,255,0.14); border: 1px solid rgba(91,155,255,0.38)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z M19 17l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z"></path></svg></span>
+<div>
+<h2 id="assistant-title" style="margin: 0; font-size: 16px; font-weight: 600">Trợ lý AI</h2>
+<p style="margin: 3px 0 0; font-size: 12px; color: #8A93A2">Biết task, lịch họp, ghi chú và session của bạn</p>
+</div>
+</div>
+<div style="align-self: flex-end; max-width: 88%; background: #23324D; border-radius: 12px 12px 4px 12px; padding: 10px 12px; font-size: 13px; line-height: 1.5">Giao PROJ-150 cho một agent mới, chạy sau Sprint Review.</div>
+<div style="align-self: flex-start; max-width: 94%; background: #1B1F28; border: 1px solid #2A2F3A; border-radius: 12px 12px 12px 4px; padding: 12px; font-size: 13px; line-height: 1.55; display: flex; flex-direction: column; gap: 8px">
+<div>Mình sẽ tạo session Claude Code trên repo <span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">gameboard-api</span>, branch <span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">feature/PROJ-150-rate-limit</span>, bắt đầu lúc <strong>11:30</strong> (sau Sprint Review).</div>
+<ol style="margin: 0; padding-left: 18px; color: #C9CED8">
+<li>Thêm middleware rate limit cho /auth/login</li>
+<li>Viết test cho giới hạn 5 lần/phút</li>
+<li>Mở PR và gắn link vào ticket</li>
+</ol>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button type="button" style="height: 36px; padding: 0 12px; border-radius: 8px; background: #5B9BFF; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Xác nhận giao việc</button>
+<button type="button" style="height: 36px; padding: 0 12px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Sửa kế hoạch</button>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{chips}}" as="ch" hint-placeholder-count="3">
+<button type="button" style="min-height: 32px; padding: 4px 11px; border-radius: 999px; background: #0D0F13; border: 1px solid #2A2F3A; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer; text-align: left">{{ch}}</button>
+</sc-for>
+</div>
+<div style="display: flex; gap: 8px">
+<label for="assistant-input" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Hỏi hoặc giao việc cho trợ lý</label>
+<input id="assistant-input" type="text" placeholder="Hỏi hoặc giao việc… ( / để dùng lệnh )" style="flex: 1; min-width: 0; height: 44px; padding: 0 12px; border-radius: 10px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 14px; box-sizing: border-box">
+<button type="button" aria-label="Gửi" style="width: 44px; height: 44px; border-radius: 10px; background: #5B9BFF; border: 0; color: #0B0D11; display: flex; align-items: center; justify-content: center; cursor: pointer">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"></path></svg>
+</button>
+</div>
+</section>
+
+</div>
+</div>
+<div style="position: fixed; right: 24px; bottom: 24px; z-index: 50; display: flex; flex-direction: column; align-items: flex-end; gap: 10px">
+<sc-if value="{{navOpen}}" hint-placeholder-val="{{false}}">
+<nav aria-label="Đi tới mục" style="width: 250px; padding: 8px; border-radius: 14px; background: #161920; border: 1px solid #343A47; box-shadow: 0 20px 50px -12px rgba(0,0,0,0.85); display: flex; flex-direction: column; gap: 2px">
+<div style="padding: 6px 10px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2">ĐI TỚI MỤC</div>
+<a href="#sec-kpi" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #C9CED8"></span>Chỉ số chính</a>
+<a href="#agents-strip-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #7FB2FF"></span>Phase đang chạy</a>
+<a href="#timeline-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #B3A6FF"></span>Dòng thời gian hôm nay</a>
+<a href="#jira-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #9CC2FF"></span>Task Jira</a>
+<a href="#pr-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #5FD49C"></span>PR &amp; CI</a>
+<a href="#attention-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #F2B33D"></span>Cần bạn xử lý</a>
+<a href="#todo-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #5FD49C"></span>Việc cá nhân</a>
+<a href="#assistant-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #7FB2FF"></span>Trợ lý AI</a>
+</nav>
+</sc-if>
+<button type="button" onClick="{{toggleNav}}" aria-label="Đi tới mục trên trang" aria-expanded="{{navExpanded}}" style="width: 52px; height: 52px; border-radius: 16px; background: #5B9BFF; border: 0; color: #0B0D11; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 14px 30px -10px rgba(91,155,255,0.85)">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+</button>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1720}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { navOpen: false };
+  }
+  renderVals() {
+    var self = this;
+    var S = {
+      running: { label: 'Đang chạy', c: '#7FB2FF', bar: '#5B9BFF' },
+      waiting: { label: 'Chờ bạn', c: '#F2B33D', bar: '#F2B33D' },
+      done: { label: 'Hoàn thành', c: '#5FD49C', bar: '#4CC38A' },
+      failed: { label: 'Lỗi', c: '#FF8F8F', bar: '#FF7F7F' },
+      idle: { label: 'Chưa chạy', c: '#A0A8B6', bar: '#6B7280' },
+      you: { label: 'Bạn làm', c: '#B3A6FF', bar: '#9B8CFF' }
+    };
+    function hexA(h, al) { var v = parseInt(h.slice(1), 16); return 'rgba(' + ((v >> 16) & 255) + ',' + ((v >> 8) & 255) + ',' + (v & 255) + ',' + al + ')'; }
+    function pill(s) { return 'display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;color:' + S[s].c + ';background:' + hexA(S[s].bar, 0.15); }
+    function dot(s, z) { var size = z || 7; var anim = s === 'running' ? ';animation:dcpulse 1.6s ease-out infinite' : ''; return 'display:inline-block;width:' + size + 'px;height:' + size + 'px;border-radius:50%;flex-shrink:0;background:' + S[s].c + anim; }
+    function avatar(color, size, radius) { return 'width:' + size + 'px;height:' + size + 'px;border-radius:' + radius + ';flex-shrink:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:' + color + ';background:' + hexA(color, 0.14) + ';border:1px solid ' + hexA(color, 0.38); }
+
+    var I = {
+      jira: 'M9 11l3 3L22 4 M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+      cal: 'M3 6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z M16 2v4 M8 2v4 M3 10h18',
+      cpu: 'M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z M9 9h6v6H9z M9 1v3 M15 1v3 M9 20v3 M15 20v3 M20 9h3 M20 14h3 M1 9h3 M1 14h3',
+      list: 'M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01',
+      check: 'M22 11.08V12a10 10 0 1 1-5.93-9.14 M22 4L12 14.01l-3-3',
+      layers: 'M12 2L2 7l10 5 10-5-10-5z M2 17l10 5 10-5 M2 12l10 5 10-5',
+      branch: 'M6 3v12 M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 9a9 9 0 0 1-9 9',
+      video: 'M23 7l-7 5 7 5V7z M3 5h11a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z',
+      focus: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+      flag: 'M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z M4 22v-7',
+      alert: 'M12 9v4 M12 17h.01 M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z',
+      xcircle: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M15 9l-6 6 M9 9l6 6',
+      user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z',
+      dash: 'M5 12h14'
+    };
+
+    var kpis = [
+      { label: 'Ticket Jira đang mở', value: '7', sub: '+ 7 sub-task · 2 đến hạn hôm nay', tone: '#F2B33D', color: '#7FB2FF', icon: I.jira },
+      { label: 'Cuộc họp hôm nay', value: '4', sub: 'Tiếp theo: Sprint Review 10:30', tone: '#B3A6FF', color: '#B3A6FF', icon: I.cal },
+      { label: 'Phase đang chạy', value: '3', sub: '1 bàn giao chờ bạn xác nhận', tone: '#F2B33D', color: '#7FB2FF', icon: I.cpu },
+      { label: 'Việc cá nhân', value: '7', sub: '3 group · 1 việc hạn 21/11', tone: '#A0A8B6', color: '#C9CED8', icon: I.list },
+      { label: 'Hoàn thành hôm nay', value: '7', sub: '3 bởi agent · 4 bởi bạn', tone: '#5FD49C', color: '#5FD49C', icon: I.check }
+    ].map(function (k) { return Object.assign({}, k, { avatarStyle: avatar(k.color, 40, '12px'), subStyle: 'font-size:12px;font-weight:500;margin-top:4px;color:' + k.tone }); });
+
+    var agents = [
+      { name: 'PROJ-142 · Develop', model: 'Sonnet 5.5 · sub-task của PROJ-140', task: 'PROJ-142', title: 'Refactor lobby socket handlers', s: 'running', p: 66, step: 'Phase 2/3 · đang chạy test', time: '18m', cost: '$3.84', ctx: '38%', icon: I.layers },
+      { name: 'PROJ-147 · Design', model: 'Opus 5.5 · sub-task của PROJ-140', task: 'PROJ-147', title: 'Migration bảng sessions', s: 'waiting', p: 50, step: 'Xong · chờ bạn xác nhận bàn giao → Develop', time: '19m', cost: '$1.62', ctx: '27%', icon: I.layers },
+      { name: 'PROJ-148 · Design', model: 'Opus 5.5 · sub-task của PROJ-146', task: 'PROJ-148', title: 'UI bảng kết quả cuối ván', s: 'running', p: 40, step: 'Phase 1/3 · đang viết design.md', time: '20m', cost: '$1.44', ctx: '22%', icon: I.layers },
+      { name: 'PROJ-149 · QA', model: 'Sonnet 5.5 · sub-task của PROJ-140', task: 'PROJ-149', title: 'E2E test lobby', s: 'failed', p: 100, step: 'Lỗi: 3/24 test fail · chờ trả về Develop', time: '15m', cost: '$1.20', ctx: '27%', icon: I.layers }
+    ].map(function (a) {
+      return Object.assign({}, a, {
+        statusLabel: S[a.s].label, pillStyle: pill(a.s), dotStyle: dot(a.s, 6), avatarStyle: avatar(S[a.s].c, 34, '10px'),
+        barStyle: 'display:block;height:100%;border-radius:999px;width:' + a.p + '%;background:' + S[a.s].bar,
+        cardStyle: 'display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;text-decoration:none;color:#E7E9EE;background:linear-gradient(180deg,#1E222C 0%,#181B23 100%);border:1px solid #2A2F3A;border-top:3px solid ' + S[a.s].bar + ';box-shadow:0 12px 30px -18px ' + hexA(S[a.s].bar, 0.45)
+      });
+    });
+
+    var K = { meet: '#B3A6FF', focus: '#7FB2FF', agent: '#5FD49C', deadline: '#F2B33D' };
+    var KI = { meet: I.video, focus: I.focus, agent: I.check, deadline: I.flag };
+    var timeline = [
+      { time: '08:11', title: 'PROJ-140 · Team Lead rã thành 4 sub-task', meta: 'Bàn giao requirement.md, tasks.md cho Design của từng sub-task', k: 'agent', past: true, action: '' },
+      { time: '09:00–09:15', title: 'Daily standup', meta: 'Teams · 7 người', k: 'meet', past: true, action: '' },
+      { now: true },
+      { time: '10:30–11:30', title: 'Sprint Review', meta: 'Teams · 8 người · bắt đầu sau 15 phút', k: 'meet', action: 'Tham gia Teams', primary: true, hot: true },
+      { time: '11:30–13:00', title: 'Khối tập trung: PROJ-144 Thiết kế màn hình kết quả', meta: 'Sub-task của PROJ-146 · Trợ lý AI đề xuất · PROJ-148 · Design chạy song song', k: 'focus', action: '' },
+      { time: '14:00–14:30', title: '1:1 với Team Lead', meta: 'Teams · trợ lý đã chuẩn bị 3 điểm cần nói', k: 'meet', action: 'Xem ghi chú' },
+      { time: '15:00', title: 'Hạn chót: PROJ-145 Review PR thông báo', meta: 'PR #218 · CI pass · chờ bạn review', k: 'deadline', action: '' },
+      { time: '16:00–17:00', title: 'Tech sync · Kiến trúc thông báo', meta: 'Teams · có tài liệu RFC đính kèm', k: 'meet', action: '' }
+    ].map(function (t) {
+      if (t.now) return { isNow: true, isItem: false };
+      var c = K[t.k];
+      return Object.assign({}, t, {
+        isNow: false, isItem: true, hasAction: !!t.action, icon: KI[t.k], avatarStyle: avatar(c, 30, '9px'),
+        rowStyle: 'position:relative;display:flex;align-items:center' + (t.past ? ';opacity:0.55' : ''),
+        nodeStyle: 'width:12px;height:12px;border-radius:50%;box-sizing:border-box;background:#14161D;border:2px solid ' + c + (t.hot ? ';box-shadow:0 0 0 4px ' + hexA(c, 0.2) : ''),
+        cardStyle: 'flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:' + (t.hot ? 'linear-gradient(180deg,' + hexA(c, 0.12) + ' 0%,' + hexA(c, 0.05) + ' 100%)' : '#1B1F28') + ';border:1px solid ' + (t.hot ? hexA(c, 0.45) : '#2A2F3A'),
+        actionStyle: t.primary
+          ? 'height:36px;padding:0 12px;border-radius:8px;background:' + c + ';border:0;color:#0B0D11;font:inherit;font-size:13px;font-weight:600;cursor:pointer;flex-shrink:0'
+          : 'height:36px;padding:0 12px;border-radius:8px;background:#262B36;border:1px solid #343A47;color:#E7E9EE;font:inherit;font-size:13px;font-weight:500;cursor:pointer;flex-shrink:0'
+      });
+    });
+
+    var P = { 'Cao': '#FF8F8F', 'TB': '#F2B33D', 'Thấp': '#A0A8B6' };
+    function card(key, title, prio, s, agent, icon, type, subs) {
+      subs = subs || [];
+      var nDone = subs.filter(function (x) { return x[2] === 'done'; }).length;
+      return {
+        key: key, title: title, prio: prio, agent: agent, icon: icon, type: type || 'Task', hasSubs: subs.length > 0,
+        subInfo: subs.length ? nDone + '/' + subs.length + ' xong' : '',
+        subs: subs.map(function (x) { return { key: x[0], title: x[1], agent: x[3], dotStyle: dot(x[2], 6), agentStyle: 'font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + S[x[2]].c }; }),
+        typeStyle: 'font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;color:#9CC2FF;background:rgba(127,178,255,0.12)',
+        prioStyle: 'font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;color:' + P[prio] + ';background:' + hexA(P[prio], 0.14),
+        avatarStyle: 'width:20px;height:20px;border-radius:50%;flex-shrink:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:' + S[s].c + ';background:' + hexA(S[s].bar, 0.14) + ';border:1.5px solid ' + hexA(S[s].bar, 0.5),
+        agentTextStyle: 'flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + S[s].c,
+        dotStyle: dot(s, 6),
+        cardStyle: 'background:linear-gradient(180deg,#1E222C 0%,#181B23 100%);border:1px solid #2A2F3A;border-top:3px solid ' + S[s].bar + ';border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:9px;box-shadow:0 10px 24px -18px rgba(0,0,0,0.95)'
+      };
+    }
+    var jiraCols = [
+      { name: 'TO DO', count: '3', cards: [
+        card('PROJ-150', 'Thêm rate limit cho API đăng nhập', 'Cao', 'idle', 'Chưa chạy agent', I.dash, 'Task'),
+        card('PROJ-153', 'Nâng cấp thư viện socket', 'TB', 'idle', 'Chưa chạy agent', I.dash, 'Task'),
+        card('PROJ-151', 'Cập nhật tài liệu deploy', 'Thấp', 'idle', 'Chưa chạy agent', I.dash, 'Task')
+      ] },
+      { name: 'IN PROGRESS', count: '2 · 7 sub', cards: [
+        card('PROJ-140', 'Lobby realtime v2', 'Cao', 'waiting', 'Team Lead ✓ · 1 chờ bạn · 1 lỗi', I.layers, 'Story', [
+          ['PROJ-142', 'Refactor lobby socket handlers', 'running', 'Develop · đang chạy'],
+          ['PROJ-147', 'Migration bảng sessions', 'waiting', 'Chờ bạn xác nhận → Develop'],
+          ['PROJ-149', 'E2E test lobby', 'failed', 'QA · lỗi 3/24 test'],
+          ['PROJ-152', 'Chặn join khi phòng đầy', 'idle', 'Chưa chạy']
+        ]),
+        card('PROJ-146', 'Màn hình kết quả ván chơi', 'TB', 'running', 'Team Lead ✓ · 2 đang chạy', I.layers, 'Story', [
+          ['PROJ-148', 'UI bảng kết quả cuối ván', 'running', 'Design · đang chạy'],
+          ['PROJ-154', 'API lưu kết quả ván', 'running', 'Develop · đang chạy'],
+          ['PROJ-144', 'Thiết kế màn hình kết quả', 'you', 'Bạn làm · 11:30']
+        ])
+      ] },
+      { name: 'IN REVIEW', count: '2', cards: [
+        card('PROJ-145', 'Review PR thông báo · hạn 15:00', 'Cao', 'you', 'Bạn review PR #218 · CI pass', I.user, 'Task'),
+        card('PROJ-138', 'Fix reconnect khi mất mạng', 'Cao', 'done', 'QA pass · PR #212 đã merge', I.check, 'Bug')
+      ] }
+    ];
+
+    var CI = { pass: ['CI pass', '#5FD49C'], run: ['CI đang chạy', '#7FB2FF'], fail: ['CI lỗi', '#FF8F8F'], none: ['Chưa chạy CI', '#6B7385'] };
+    var RV = { mine: ['Chờ bạn review', '#F2B33D'], draft: ['Nháp', '#A0A8B6'], open: ['Chưa review', '#C9CED8'], merged: ['Đã merge', '#5FD49C'] };
+    var prs = [
+      ['#218', 'Thông báo realtime cho người chơi', 'PROJ-145 · của Quang Huy · hạn review 15:00', 'pass', 'mine'],
+      ['#221', 'Refactor lobby socket handlers', 'PROJ-142 · session PROJ-142 · Develop', 'run', 'draft'],
+      ['#219', 'E2E test lobby', 'PROJ-149 · QA báo 3/24 test fail · timeout socket', 'fail', 'open'],
+      ['#223', 'API lưu kết quả ván', 'PROJ-154 · session PROJ-154 · Develop', 'none', 'draft'],
+      ['#212', 'Fix reconnect khi mất mạng', 'PROJ-138 · merge 19/11', 'pass', 'merged']
+    ].map(function (p) {
+      var c = CI[p[3]], r = RV[p[4]];
+      return { no: p[0], title: p[1], meta: p[2], ci: c[0], rev: r[0],
+        ciDot: 'display:inline-block;width:7px;height:7px;border-radius:50%;background:' + c[1] + (p[3] === 'run' ? ';animation:dcpulse 1.6s ease-out infinite' : ''),
+        ciStyle: 'display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;white-space:nowrap;color:' + c[1],
+        revStyle: 'font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;text-align:center;color:' + r[1] + ';background:' + hexA(r[1], 0.14),
+        rowStyle: 'display:grid;grid-template-columns:52px minmax(0,1fr) 110px 120px;gap:12px;align-items:center;padding:11px 18px;border-bottom:1px solid #1E222B' + (p[4] === 'mine' ? ';background:rgba(242,179,61,0.05)' : '') };
+    });
+
+    var T = { approve: ['#F2B33D', I.alert], error: ['#FF8F8F', I.xcircle], meet: ['#B3A6FF', I.cal], jira: ['#7FB2FF', I.jira] };
+    var attention = [
+      { tag: 'Chờ bạn xác nhận', t: 'approve', when: '3 phút trước', title: 'PROJ-147 · Design xong, chờ bạn xác nhận bàn giao → Develop', action: 'Mở session' },
+      { tag: 'Phase lỗi', t: 'error', when: '12 phút trước', title: 'PROJ-149 · QA: 3/24 test E2E fail (timeout socket)', action: 'Xem session' },
+      { tag: 'Họp sắp bắt đầu', t: 'meet', when: 'sau 15 phút', title: 'Sprint Review lúc 10:30 trên Teams', action: 'Tham gia Teams' },
+      { tag: 'Jira đến hạn', t: 'jira', when: 'hôm nay', title: 'PROJ-150 ưu tiên cao, chưa chạy agent', action: 'Mở trong Jira' }
+    ].map(function (n) {
+      var c = T[n.t][0];
+      return Object.assign({}, n, {
+        icon: T[n.t][1], avatarStyle: avatar(c, 32, '10px'),
+        tagStyle: 'font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:' + c,
+        cardStyle: 'display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;background:linear-gradient(180deg,' + hexA(c, 0.07) + ' 0%,rgba(0,0,0,0) 100%),#1B1F28;border:1px solid #2A2F3A;border-left:3px solid ' + c
+      });
+    });
+
+    var todos = [
+      { text: 'Gửi báo cáo tuần cho trưởng phòng', tag: 'Hạn 21/11 · Phòng Kỹ thuật · việc đơn', done: false, hot: true },
+      { text: 'Học system design 30 phút: Sharding', tag: 'Hằng ngày · Phát triển bản thân · PDCA Do', done: false },
+      { text: 'Lazy-load lịch sử ván', tag: 'Giảm thời gian vào lobby dưới 1 giây · PDCA Do', done: false },
+      { text: 'Liệt kê màn hình cần QA', tag: 'Chuẩn bị kế hoạch release v2 · checklist 1/3', done: false },
+      { text: 'Ý tưởng: cache leaderboard bằng Redis', tag: 'Ghi chú nhanh · lưu vào logs/inbox/', done: false },
+      { text: 'Chốt ngày freeze code với PM', tag: 'Chuẩn bị kế hoạch release v2 · đã xong', done: true }
+    ].map(function (d) {
+      return Object.assign({}, d, {
+        mark: d.done ? '✓' : '',
+        boxStyle: 'width:18px;height:18px;margin-top:1px;border-radius:6px;flex-shrink:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;' + (d.done ? 'background:#4CC38A;color:#0B0D11;border:1px solid #4CC38A;box-shadow:0 0 0 3px rgba(76,195,138,0.18)' : 'border:1.5px solid #5A6170;color:transparent'),
+        textStyle: 'font-size:14px;line-height:1.4;' + (d.done ? 'color:#8A93A2;text-decoration:line-through' : 'color:#E7E9EE'),
+        tagStyle: 'font-size:12px;margin-top:3px;color:' + (d.hot ? '#FF8F8F' : '#8A93A2')
+      });
+    });
+
+    var chips = ['Tuần trước team chốt dùng Redis vì sao?', 'Tóm tắt buổi 1:1 lần trước', 'Session nào đã sửa auth.ts?'];
+
+    return { prs: prs, kpis: kpis, agents: agents, timeline: timeline, jiraCols: jiraCols, attention: attention, todos: todos, chips: chips, navOpen: !!self.state.navOpen, navExpanded: self.state.navOpen ? 'true' : 'false', toggleNav: function () { self.setState({ navOpen: !self.state.navOpen }); }, closeNav: function () { self.setState({ navOpen: false }); } };
+  }
+}
+</script>
+</body>
+</html>

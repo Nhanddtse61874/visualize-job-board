@@ -1,0 +1,656 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Dev Cockpit · Agent &amp; phase</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0;background:#0E1014}
+@media (min-width: 900px){.dc-nav{position:sticky;top:0;height:100vh;overflow-y:auto;align-self:flex-start;scrollbar-width:thin;scrollbar-color:#343A47 transparent}}
+.dc-nav::-webkit-scrollbar{width:6px}.dc-nav::-webkit-scrollbar-thumb{background:#343A47;border-radius:3px}
+a{color:#7FB2FF}a:hover{color:#A9CBFF}
+input::placeholder{color:#8A93A2}
+@keyframes dcpulse{0%{box-shadow:0 0 0 0 rgba(127,178,255,0.7)}100%{box-shadow:0 0 0 7px rgba(127,178,255,0)}}
+@keyframes dcpulsea{0%{box-shadow:0 0 0 0 rgba(242,179,61,0.7)}100%{box-shadow:0 0 0 7px rgba(242,179,61,0)}}
+@keyframes dcflow{to{stroke-dashoffset:-28}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0E1014; color: #E7E9EE; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+
+<nav class="dc-nav" aria-label="Điều hướng chính" style="flex: 1 1 220px; background: #12141A; border-right: 1px solid #232731; padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 12px 18px">
+<div style="width: 30px; height: 30px; border-radius: 8px; background: #5B9BFF; display: flex; align-items: center; justify-content: center; color: #0E1014; font-weight: 700; font-size: 14px">DC</div>
+<div style="font-weight: 700; font-size: 16px; letter-spacing: -0.01em">Dev Cockpit</div>
+</div>
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+Tổng quan</a>
+<a href="Agents.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #1E2330; color: #E7E9EE; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path></svg>
+<span style="flex: 1">Agent &amp; phase</span>
+<span style="font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(91,155,255,0.16); color: #7FB2FF">{{activeRuns}}</span>
+</a>
+<a href="Tasks.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+Việc cá nhân</a>
+<a href="Grade.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M8.21 13.89L7 23l5-3 5 3-1.21-9.12"></path></svg>
+Grade roles</a>
+<a href="Main.dc.html#jira-title" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+Jira</a>
+<a href="Meetings.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+Lịch họp</a>
+<a href="Settings.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>
+Module &amp; cài đặt</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Agent &amp; phase</h1>
+<p style="margin: 6px 0 0; font-size: 14px; color: #A0A8B6">Chạy theo plugin AIDD của từng team · mỗi phase = 1 agent = 1 session · chạy lại phase thì dùng lại session cũ · trang này chỉ hiển thị</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<span style="font-size: 11px; color: #8A93A2">Agent từ plugin <span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{run.plugin}}</span></span>
+<sc-for list="{{roster}}" as="rs" hint-placeholder-count="6">
+<span style="{{rs.style}}"><span style="{{rs.dotStyle}}"></span>{{rs.name}} <span style="color: #8A93A2; font-weight: 500">· {{rs.model}}</span></span>
+</sc-for>
+</div>
+</header>
+
+<section aria-label="Chỉ số" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="6">
+<div style="background: linear-gradient(180deg, #1A1E27 0%, #15181F 100%); border: 1px solid #262A33; border-radius: 14px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 16px 36px -28px rgba(0,0,0,0.9)">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A0A8B6"><span style="{{k.dotStyle}}"></span>{{k.label}}</div>
+<div style="font-size: 24px; font-weight: 700; font-family: 'JetBrains Mono', monospace">{{k.value}}</div>
+</div>
+</sc-for>
+</section>
+
+<section aria-labelledby="runs-title" style="background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; overflow: hidden; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 14px 18px">
+<div>
+<h2 id="runs-title" style="margin: 0; font-size: 16px; font-weight: 600">Lần chạy · {{runCount}}</h2>
+<div style="font-size: 12px; color: #8A93A2; margin-top: 3px">Mỗi lần chạy đặt tên theo công việc (ticket Jira, đánh giá grade, log họp) · ticket lớn gom các sub-task bên dưới, mỗi sub-task là 1 lần chạy riêng</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Tìm<input type="search" value="{{q}}" onChange="{{onQ}}" placeholder="PROJ-142, lobby…" style="height: 32px; width: 170px; padding: 0 8px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Từ ngày<input type="date" value="{{rc.from}}" onChange="{{rc.onFrom}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Đến ngày<input type="date" value="{{rc.to}}" onChange="{{rc.onTo}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
+<sc-for list="{{rc.quick}}" as="qk" hint-placeholder-count="4"><button type="button" onClick="{{qk.pick}}" aria-pressed="{{qk.pressed}}" style="{{qk.style}}">{{qk.label}}</button></sc-for>
+</div>
+</div>
+<div style="overflow-x: auto; border-top: 1px solid #232731">
+<div style="min-width: 760px">
+<sc-for list="{{runRows}}" as="rr" hint-placeholder-count="6">
+<sc-if value="{{rr.isParent}}" hint-placeholder-val="{{false}}">
+<div style="{{rr.style}}">
+<button type="button" onClick="{{rr.toggle}}" aria-expanded="{{rr.expanded}}" aria-label="Mở hoặc thu gọn sub-task của {{rr.key}}" style="{{rr.chevStyle}}">{{rr.chev}}</button>
+<button type="button" onClick="{{rr.pick}}" aria-pressed="{{rr.pressed}}" aria-label="Xem session Team Lead của {{rr.key}}" style="{{rr.mainStyle}}">
+<span style="min-width: 0; display: flex; align-items: center; gap: 8px">
+<span style="{{rr.typeStyle}}">{{rr.type}}</span>
+<span style="font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{rr.key}}</span> · {{rr.title}}</span>
+<span style="font-size: 11px; color: #A0A8B6; padding: 1px 8px; border-radius: 999px; background: #232731; flex-shrink: 0; white-space: nowrap">{{rr.subCount}}</span>
+</span>
+<span style="display: flex; align-items: center; gap: 3px"><sc-for list="{{rr.segs}}" as="sg" hint-placeholder-count="4"><span style="{{sg.style}}" title="{{sg.label}}"></span></sc-for></span>
+<span style="{{rr.statusStyle}}">{{rr.status}}</span>
+<span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #C9CED8; text-align: right">{{rr.cost}}</span>
+</button>
+</div>
+</sc-if>
+<sc-if value="{{rr.isRun}}" hint-placeholder-val="{{true}}">
+<button type="button" onClick="{{rr.pick}}" aria-pressed="{{rr.pressed}}" style="{{rr.style}}">
+<span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #8A93A2">{{rr.date}}</span>
+<span style="min-width: 0; display: flex; align-items: center; gap: 8px">
+<span style="{{rr.treeStyle}}"></span>
+<span style="{{rr.typeStyle}}">{{rr.type}}</span>
+<span style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{rr.key}}</span> · {{rr.title}}</span>
+</span>
+<span style="display: flex; align-items: center; gap: 4px">
+<sc-for list="{{rr.dots}}" as="dt" hint-placeholder-count="4"><span style="{{dt.style}}" title="{{dt.label}}"></span></sc-for>
+</span>
+<span style="{{rr.statusStyle}}">{{rr.status}}</span>
+<span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #C9CED8; text-align: right">{{rr.cost}}</span>
+</button>
+</sc-if>
+</sc-for>
+<sc-if value="{{noRuns}}" hint-placeholder-val="{{false}}"><div style="padding: 24px 18px; text-align: center; font-size: 13px; color: #8A93A2">Không có lần chạy nào khớp bộ lọc.</div></sc-if>
+</div>
+</div>
+<sc-if value="{{rpg.show}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 18px; border-top: 1px solid #232731; background: #12141A">
+<span style="font-size: 12px; color: #8A93A2">{{rpg.info}}</span>
+<div style="display: flex; gap: 4px">
+<button type="button" onClick="{{rpg.prev}}" aria-label="Trang trước" style="{{rpg.prevStyle}}">‹</button>
+<sc-for list="{{rpg.pages}}" as="pp" hint-placeholder-count="3"><button type="button" onClick="{{pp.pick}}" aria-current="{{pp.current}}" aria-label="Trang {{pp.label}}" style="{{pp.style}}">{{pp.label}}</button></sc-for>
+<button type="button" onClick="{{rpg.next}}" aria-label="Trang sau" style="{{rpg.nextStyle}}">›</button>
+</div>
+</div>
+</sc-if>
+</section>
+
+<section aria-labelledby="flow-title" style="background: #12141A; border: 1px solid #262A33; border-radius: 14px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px">
+<div>
+<h2 id="flow-title" style="margin: 0; font-size: 16px; font-weight: 600"><span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{run.key}}</span> · {{run.title}}</h2>
+<div style="font-size: 12px; color: #8A93A2; margin-top: 3px">{{run.sub}}</div>
+<sc-if value="{{run.hasParent}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px">
+<span style="font-size: 11px; color: #8A93A2">Thuộc <span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{run.parentKey}}</span> · {{run.parentTitle}} · Team Lead và các sub-task:</span>
+<sc-for list="{{run.sibs}}" as="sb" hint-placeholder-count="4"><button type="button" onClick="{{sb.pick}}" aria-pressed="{{sb.pressed}}" title="{{sb.label}}" style="{{sb.style}}"><span style="{{sb.dotStyle}}"></span>{{sb.key}}</button></sc-for>
+</div>
+</sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #A0A8B6">
+<sc-for list="{{legend}}" as="lg" hint-placeholder-count="6"><span style="display: flex; align-items: center; gap: 6px"><span style="{{lg.dotStyle}}"></span>{{lg.label}}</span></sc-for>
+</div>
+</div>
+<div style="overflow-x: auto; border-top: 1px solid #232731; background-color: #0D0F13; background-image: radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1.3px); background-size: 22px 22px">
+<div style="position: relative; width: 1100px; height: 340px; margin: 0 auto">
+<div style="position: absolute; left: 20px; top: 14px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #8A93A2">PHASE · MỖI NODE LÀ 1 SESSION</div>
+<sc-for list="{{fl.loops}}" as="lp" hint-placeholder-count="1">
+<svg aria-hidden="true" width="1100" height="340" style="position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none"><path d="{{lp.d}}" style="fill: none; stroke: #F2B33D; stroke-width: 2; stroke-dasharray: 6 5; stroke-linecap: round"></path></svg>
+<span aria-hidden="true" style="{{lp.head}}"></span>
+<span style="{{lp.labelStyle}}">{{lp.label}}</span>
+</sc-for>
+<div style="position: absolute; left: 20px; top: 210px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #8A93A2">BÀN GIAO</div>
+<sc-for list="{{fl.edges}}" as="fe" hint-placeholder-count="5">
+<svg aria-hidden="true" width="1100" height="320" style="position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none"><path d="{{fe.d}}" style="{{fe.style}}"></path><path d="{{fe.drop}}" style="{{fe.dropStyle}}"></path></svg>
+<span aria-hidden="true" style="{{fe.head}}"></span>
+</sc-for>
+<button type="button" onClick="{{fl.start.pick}}" aria-label="{{fl.start.aria}}" style="{{fl.start.style}}"><span style="{{fl.start.capStyle}}">{{fl.start.cap}}</span><span style="{{fl.start.labelStyle}}">{{fl.start.label}}</span></button>
+<div style="{{fl.end.style}}"><span style="font-size: 10px; font-weight: 700; letter-spacing: 0.08em">END</span><span style="font-size: 11px; font-weight: 600; text-align: center; line-height: 1.25">{{fl.end.label}}</span></div>
+<sc-for list="{{fl.nodes}}" as="nd" hint-placeholder-count="4">
+<button type="button" onClick="{{nd.pick}}" aria-pressed="{{nd.pressed}}" aria-label="{{nd.aria}}" style="{{nd.style}}">
+<span style="display: flex; align-items: center; gap: 8px">
+<span style="{{nd.avatarStyle}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{nd.icon}}"></path></svg></span>
+<span style="flex: 1; min-width: 0">
+<span style="display: block; font-size: 13px; font-weight: 700">{{nd.name}}</span>
+<span style="display: block; font-size: 10px; color: #8A93A2; margin-top: 1px">{{nd.model}}</span>
+</span>
+<span style="{{nd.dotStyle}}"></span>
+</span>
+<span style="display: block; font-size: 10px; font-family: 'JetBrains Mono', monospace; color: #8A93A2; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{nd.session}}</span>
+<span style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px"><span style="{{nd.pillStyle}}">{{nd.statusLabel}}</span><sc-if value="{{nd.multi}}" hint-placeholder-val="{{false}}"><span style="font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; color: #F2B33D; background: rgba(242,179,61,0.14)">↻ {{nd.rounds}} lượt · cùng session</span></sc-if></span>
+<span style="display: flex; justify-content: space-between; font-size: 10px; font-family: 'JetBrains Mono', monospace; color: #A0A8B6; margin-top: 7px"><span>{{nd.time}}</span><span>{{nd.cost}}</span><span>ctx {{nd.ctx}}</span></span>
+</button>
+</sc-for>
+<sc-for list="{{fl.cards}}" as="hc" hint-placeholder-count="3">
+<div style="{{hc.style}}">
+<div style="{{hc.labelStyle}}">{{hc.label}}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px">
+<sc-for list="{{hc.files}}" as="hf" hint-placeholder-count="2"><span style="font-size: 10px; font-family: 'JetBrains Mono', monospace; padding: 2px 6px; border-radius: 5px; color: #C9CED8; background: #1E222C; border: 1px solid #2F3542">{{hf}}</span></sc-for>
+</div>
+<sc-if value="{{hc.canApprove}}" hint-placeholder-val="{{false}}">
+<button type="button" onClick="{{hc.approve}}" style="margin-top: 8px; width: 100%; height: 30px; border-radius: 7px; background: #F2B33D; border: 0; color: #0B0D11; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer">Mở session để xác nhận</button>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section aria-labelledby="events-title" style="flex: 2 1 380px; min-width: 0; background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; padding: 16px 18px; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
+<h2 id="events-title" style="margin: 0 0 12px; font-size: 15px; font-weight: 600">Dòng thời gian bàn giao</h2>
+<ol style="position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px">
+<li aria-hidden="true" style="position: absolute; left: 63px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: #2A2F3A"></li>
+<sc-for list="{{events}}" as="ev" hint-placeholder-count="6">
+<li style="position: relative; display: flex; align-items: flex-start; gap: 12px">
+<span style="width: 50px; flex-shrink: 0; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #8A93A2; padding-top: 1px">{{ev.t}}</span>
+<span style="{{ev.dotStyle}}"></span>
+<span style="flex: 1; min-width: 0; font-size: 13px; line-height: 1.5"><span style="{{ev.whoStyle}}">{{ev.who}}</span> {{ev.text}}</span>
+</li>
+</sc-for>
+</ol>
+</section>
+
+<aside aria-labelledby="session-title" style="flex: 3 1 460px; min-width: 0; background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
+<div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+<span style="{{sel.avatarStyle}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sel.icon}}"></path></svg></span>
+<div style="flex: 1; min-width: 0">
+<h2 id="session-title" style="margin: 0; font-size: 18px; font-weight: 700">Agent {{sel.name}}</h2>
+<div style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #8A93A2; margin-top: 3px">{{sel.session}} · {{sel.model}}</div>
+</div>
+<span style="{{sel.pillStyle}}">{{sel.statusLabel}}</span>
+</div>
+<sc-if value="{{sel.isPending}}" hint-placeholder-val="{{false}}">
+<div style="padding: 24px; border-radius: 12px; border: 1px dashed #343A47; text-align: center; font-size: 13px; color: #8A93A2">Phase này chưa bắt đầu. Session sẽ được AIDD tạo khi phase trước bàn giao xong.</div>
+</sc-if>
+<sc-if value="{{sel.isSkipped}}" hint-placeholder-val="{{false}}">
+<div style="padding: 24px; border-radius: 12px; border: 1px dashed #343A47; text-align: center; font-size: 13px; color: #8A93A2">Phase này được bỏ qua theo cấu hình team của AIDD cho loại công việc này.</div>
+</sc-if>
+<sc-if value="{{sel.hasSession}}" hint-placeholder-val="{{true}}">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px">
+<sc-for list="{{sel.metrics}}" as="m" hint-placeholder-count="4">
+<div style="background: #1B1F28; border: 1px solid #2A2F3A; border-radius: 8px; padding: 8px 10px"><div style="font-size: 11px; color: #8A93A2">{{m.label}}</div><div style="font-size: 15px; font-weight: 600; font-family: 'JetBrains Mono', monospace; margin-top: 3px">{{m.value}}</div></div>
+</sc-for>
+</div>
+<div role="tablist" aria-label="Chế độ xem" style="display: flex; gap: 4px; background: #12141A; border: 1px solid #232731; border-radius: 10px; padding: 4px">
+<sc-for list="{{tabs}}" as="tb" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{tb.selected}}" onClick="{{tb.pick}}" style="{{tb.style}}">{{tb.label}}</button></sc-for>
+</div>
+<sc-if value="{{isChat}}" hint-placeholder-val="{{true}}">
+<div style="height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 2px">
+<sc-for list="{{sel.chat}}" as="c" hint-placeholder-count="5">
+<div style="{{c.style}}">
+<sc-if value="{{c.hasLabel}}" hint-placeholder-val="{{false}}"><div style="{{c.labelStyle}}">{{c.label}}</div></sc-if>
+<div style="white-space: pre-line">{{c.text}}</div>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 8px">
+<label for="agent-input" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Nhắn cho agent</label>
+<input id="agent-input" type="text" value="{{draft}}" onChange="{{onDraft}}" onKeyDown="{{onKey}}" placeholder="{{sel.placeholder}}" style="flex: 1; min-width: 0; height: 44px; padding: 0 12px; border-radius: 10px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 14px; box-sizing: border-box">
+<button type="button" onClick="{{send}}" aria-label="Gửi" style="width: 44px; height: 44px; border-radius: 10px; background: #5B9BFF; border: 0; color: #0B0D11; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"></path></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{isHandoff}}" hint-placeholder-val="{{false}}">
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+<div style="padding: 12px; border-radius: 10px; background: #12141A; border: 1px solid #2A2F3A">
+<div style="font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2; margin-bottom: 8px">NHẬN TỪ PHASE TRƯỚC · {{sel.fromName}}</div>
+<sc-for list="{{sel.inputs}}" as="fi" hint-placeholder-count="2"><div style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #C9CED8; line-height: 1.8">← {{fi}}</div></sc-for>
+</div>
+<div style="padding: 12px; border-radius: 10px; background: #12141A; border: 1px solid #2A2F3A">
+<div style="font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2; margin-bottom: 8px">BÀN GIAO CHO PHASE SAU · {{sel.toName}}</div>
+<sc-for list="{{sel.outputs}}" as="fo" hint-placeholder-count="2"><div style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #C9CED8; line-height: 1.8">→ {{fo}}</div></sc-for>
+</div>
+</div>
+<div style="font-size: 11px; color: #8A93A2">Theo plugin <span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{run.plugin}}</span> · file bàn giao do AIDD tạo trong <span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">.planning/{{run.key}}/</span> · dashboard chỉ đọc để hiển thị</div>
+</sc-if>
+<sc-if value="{{isInfo}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{sel.info}}" as="inf" hint-placeholder-count="5">
+<div style="display: flex; gap: 12px; padding: 8px 10px; border-radius: 8px; background: #12141A; border: 1px solid #232731; font-size: 12px"><span style="width: 120px; flex-shrink: 0; color: #8A93A2">{{inf.k}}</span><span style="font-family: 'JetBrains Mono', monospace; color: #E7E9EE; word-break: break-all">{{inf.v}}</span></div>
+</sc-for>
+</div>
+</sc-if>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="height: 38px; padding: 0 14px; border-radius: 9px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; cursor: pointer">Mở session</button>
+<sc-if value="{{sel.canApprove}}" hint-placeholder-val="{{false}}"><span style="display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: #F2D08A; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.4)">AIDD đang chờ bạn xác nhận bàn giao cho {{sel.toName}} trong session này</span></sc-if>
+</div>
+</sc-if>
+</aside>
+</div>
+
+<div style="position: fixed; right: 24px; bottom: 24px; z-index: 50; display: flex; flex-direction: column; align-items: flex-end; gap: 10px">
+<sc-if value="{{navOpen}}" hint-placeholder-val="{{false}}">
+<nav aria-label="Đi tới mục" style="width: 250px; padding: 8px; border-radius: 14px; background: #161920; border: 1px solid #343A47; box-shadow: 0 20px 50px -12px rgba(0,0,0,0.85); display: flex; flex-direction: column; gap: 2px">
+<div style="padding: 6px 10px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2">ĐI TỚI MỤC</div>
+<a href="#runs-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #C9CED8"></span>Lần chạy</a>
+<a href="#flow-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #7FB2FF"></span>Đồ thị phase</a>
+<a href="#events-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #5FD49C"></span>Dòng thời gian bàn giao</a>
+<a href="#session-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #B3A6FF"></span>Session của agent</a>
+</nav>
+</sc-if>
+<button type="button" onClick="{{toggleNav}}" aria-label="Đi tới mục trên trang" aria-expanded="{{navExpanded}}" style="width: 52px; height: 52px; border-radius: 16px; background: #5B9BFF; border: 0; color: #0B0D11; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 14px 30px -10px rgba(91,155,255,0.85)">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+</button>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    function ph(role, st, o) { return Object.assign({ role: role, st: st, start: '', time: '—', tokens: '—', cost: '—', ctx: 0, rounds: 1, out: [] }, o || {}); }
+    function ho(st, at, files) { return { st: st, at: at || '', files: files || [] }; }
+    this.state = {
+      run: 'r1', phase: 1, tab: 'chat', draft: '', extra: {}, q: '', from: '', to: '', page: 0, navOpen: false, collapsed: {},
+      runs: [
+        { id: 'p140', lead: true, team: 'Team Game', plugin: 'aidd-game', key: 'PROJ-140', title: 'Lobby realtime v2', type: 'Story', date: '20/11', end: 'Rã thành 4 sub-task', doneAt: '08:11',
+          phases: [ph('lead', 'done', { start: '07:55', time: '16m', tokens: '120k', cost: '$1.15', ctx: 21, out: ['requirement.md', 'tasks.md', '4 sub-task Jira: PROJ-142, 147, 149, 152'] })], handoffs: [] },
+        { id: 'r1', team: 'Team Game', plugin: 'aidd-game', parent: 'PROJ-140', key: 'PROJ-142', title: 'Refactor lobby socket handlers', type: 'Sub-task', date: '20/11', end: 'PR #221 · CI đang chạy',
+          phases: [ph('design', 'done', { start: '09:42', time: '22m', tokens: '210k', cost: '$2.05', ctx: 31, out: ['design.md'] }), ph('dev', 'running', { start: '10:05', time: '18m', tokens: '412k', cost: '$3.84', ctx: 38, out: ['PR #221 (đang làm)'] }), ph('qa', 'pending')],
+          handoffs: [ho('done', '10:05', ['design.md']), ho('pending', '', ['PR #221', 'diff'])] },
+        { id: 'r2', team: 'Team Game', plugin: 'aidd-game', parent: 'PROJ-140', key: 'PROJ-147', title: 'Migration bảng sessions', type: 'Sub-task', date: '20/11', end: 'Chưa có PR',
+          phases: [ph('design', 'done', { start: '08:45', time: '19m', tokens: '168k', cost: '$1.62', ctx: 27, out: ['design.md', 'migration-plan.md'] }), ph('dev', 'pending'), ph('qa', 'pending')],
+          handoffs: [ho('waiting', '', ['design.md', 'migration-plan.md']), ho('pending', '', [])] },
+        { id: 'r3', team: 'Team Game', plugin: 'aidd-game', parent: 'PROJ-140', key: 'PROJ-149', title: 'E2E test lobby', type: 'Sub-task', date: '20/11', end: 'PR #219 · CI lỗi E2E',
+          phases: [ph('design', 'skipped'), ph('dev', 'done', { start: '08:15', time: '26m', tokens: '301k', cost: '$1.71', ctx: 33, out: ['PR #219'] }), ph('qa', 'failed', { start: '09:48', time: '15m', tokens: '233k', cost: '$1.20', ctx: 27, out: ['test-report.md (3/24 fail)'] })],
+          handoffs: [ho('skip', '', []), ho('done', '09:48', ['PR #219'])] },
+        { id: 'r11', team: 'Team Game', plugin: 'aidd-game', parent: 'PROJ-140', key: 'PROJ-152', title: 'Chặn join khi phòng đầy', type: 'Sub-task', date: '20/11', end: 'Chưa có PR',
+          phases: [ph('design', 'pending'), ph('dev', 'pending'), ph('qa', 'pending')],
+          handoffs: [ho('pending', '', []), ho('pending', '', [])] },
+        { id: 'p146', lead: true, manual: 1, team: 'Team Game', plugin: 'aidd-game', key: 'PROJ-146', title: 'Màn hình kết quả ván chơi', type: 'Story', date: '20/11', end: 'Rã thành 3 sub-task', doneAt: '09:32',
+          phases: [ph('lead', 'done', { start: '09:20', time: '12m', tokens: '81k', cost: '$0.78', ctx: 15, out: ['requirement.md', 'tasks.md', '3 sub-task Jira: PROJ-148, 154, 144 (bạn làm)'] })], handoffs: [] },
+        { id: 'r4', team: 'Team Game', plugin: 'aidd-game', parent: 'PROJ-146', key: 'PROJ-148', title: 'UI bảng kết quả cuối ván', type: 'Sub-task', date: '20/11', end: 'Chưa có PR',
+          phases: [ph('design', 'running', { start: '09:55', time: '20m', tokens: '150k', cost: '$1.44', ctx: 22, out: ['design.md (đang viết)'] }), ph('dev', 'pending'), ph('qa', 'pending')],
+          handoffs: [ho('pending', '', []), ho('pending', '', [])] },
+        { id: 'r12', team: 'Team Game', plugin: 'aidd-game', parent: 'PROJ-146', key: 'PROJ-154', title: 'API lưu kết quả ván', type: 'Sub-task', date: '20/11', end: 'PR #223 · nháp',
+          phases: [ph('design', 'skipped'), ph('dev', 'running', { start: '10:20', time: '8m', tokens: '90k', cost: '$0.52', ctx: 12, out: ['PR #223 (đang làm)'] }), ph('qa', 'pending')],
+          handoffs: [ho('skip', '', []), ho('pending', '', [])] },
+        { id: 'as1', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'ASSIST', job: 'Lịch hôm nay 20/11', title: 'Gợi ý khối tập trung và chuẩn bị 1:1', type: 'Assist', date: '20/11', end: 'Hiện trên Tổng quan',
+          phases: [ph('assistant', 'done', { start: '08:00', time: '1m', tokens: '22k', cost: '$0.02', ctx: 4, out: ['Khối tập trung 11:30 · PROJ-144', '3 điểm cho 1:1 với Team Lead'] })], handoffs: [] },
+        { id: 'r5', team: 'Team Game', plugin: 'aidd-game', loops: [{ from: 3, to: 2, at: '08:31', note: '2 test reconnect fail' }], key: 'PROJ-138', title: 'Fix reconnect khi mất mạng', type: 'Bug', date: '19/11', end: 'PR #212 đã merge',
+          phases: [ph('lead', 'done', { start: '07:40', time: '9m', tokens: '58k', cost: '$0.55', ctx: 12, out: ['tasks.md'] }), ph('design', 'skipped'), ph('dev', 'done', { start: '07:50', time: '31m', tokens: '640k', cost: '$5.95', ctx: 52, rounds: 2, out: ['PR #212'] }), ph('qa', 'done', { start: '08:22', time: '12m', tokens: '110k', cost: '$0.64', ctx: 16, rounds: 2, out: ['test-report.md (18/18 pass)'] })],
+          handoffs: [ho('skip', '', []), ho('done', '07:50', ['tasks.md']), ho('done', '08:22', ['PR #212'])] },
+        { id: 'pl1', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'PLAN', job: 'Giảm thời gian vào lobby dưới 1 giây', title: 'Giảm thời gian vào lobby dưới 1 giây · đề xuất từ nhật ký 19/11', type: 'Plan', date: '19/11', end: 'Bạn đã duyệt · plan v14',
+          phases: [ph('planner', 'done', { start: '21:01', time: '4m', tokens: '58k', cost: '$0.47', ctx: 9, out: ['plan_lobby-load_20261119.md (v14)'] })], handoffs: [] },
+        { id: 'pl2', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'PLAN', job: 'Chuẩn hóa quy trình code review', title: 'Chuẩn hóa quy trình code review · đề xuất từ nhật ký 19/11', type: 'Plan', date: '19/11', end: 'Bạn đã duyệt · plan v6',
+          phases: [ph('planner', 'done', { start: '17:36', time: '3m', tokens: '48k', cost: '$0.41', ctx: 8, out: ['plan_code-review_20261119.md (v6)'] })], handoffs: [] },
+        { id: 'r6', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'GRADE', title: 'Đánh giá grade roles FY2026_2nd · lần #3', type: 'Grade', date: '18/11', end: 'Kết quả đánh giá',
+          phases: [ph('supervisor', 'done', { start: '21:10', time: '19m', tokens: '880k', cost: '$9.40', ctx: 44, out: ['grade_eval_FY2026_2nd_toi_20261118.md'] })], handoffs: [] },
+        { id: 'r7', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'LOG', title: 'Log họp · Design review màn hình kết quả', type: 'Log', date: '16/11', end: 'Log đầy đủ + tóm tắt',
+          phases: [ph('scribe', 'done', { start: '15:05', time: '2m', tokens: '41k', cost: '$0.02', ctx: 6, out: ['meeting_design-review-man-hinh-ket-qua_20261116.md', 'meeting_design-review-man-hinh-ket-qua_20261116_summary.md'] })], handoffs: [] },
+        { id: 'r8', team: 'Team Game', plugin: 'aidd-game', key: 'PROJ-131', title: 'Bộ đếm thời gian lượt chơi', type: 'Story', date: '10/11', end: 'PR #205 đã merge',
+          phases: [ph('lead', 'done', { start: '09:00', time: '10m', tokens: '70k', cost: '$0.66', ctx: 13 }), ph('design', 'done', { start: '09:15', time: '18m', tokens: '140k', cost: '$1.35', ctx: 21 }), ph('dev', 'done', { start: '09:40', time: '40m', tokens: '520k', cost: '$2.90', ctx: 41 }), ph('qa', 'done', { start: '10:25', time: '14m', tokens: '120k', cost: '$0.70', ctx: 17 })],
+          handoffs: [ho('done', '09:15', ['requirement.md', 'tasks.md']), ho('done', '09:40', ['design.md']), ho('done', '10:25', ['PR #205'])] },
+        { id: 'r9', team: 'Team Platform', plugin: 'aidd-platform', key: 'PROJ-125', title: 'Lỗi hiển thị vai trò khi reload', type: 'Bug', date: '03/11', end: 'PR #198 đã merge',
+          phases: [ph('lead', 'done', { start: '14:00', time: '6m', tokens: '40k', cost: '$0.38', ctx: 9 }), ph('design', 'skipped'), ph('dev', 'done', { start: '14:08', time: '17m', tokens: '190k', cost: '$1.05', ctx: 24 }), ph('qa', 'done', { start: '14:30', time: '9m', tokens: '80k', cost: '$0.45', ctx: 12 })],
+          handoffs: [ho('skip', '', []), ho('done', '14:08', ['tasks.md']), ho('done', '14:30', ['PR #198'])] },
+        { id: 'r10', team: 'Team Game', plugin: 'aidd-game', key: 'PROJ-120', title: 'Lobby realtime cơ bản', type: 'Story', date: '28/10', end: 'PR #190 đã merge',
+          phases: [ph('lead', 'done', { start: '10:00', time: '15m', tokens: '100k', cost: '$0.95', ctx: 19 }), ph('design', 'done', { start: '10:20', time: '25m', tokens: '230k', cost: '$2.20', ctx: 33 }), ph('dev', 'done', { start: '10:50', time: '55m', tokens: '700k', cost: '$3.90', ctx: 55 }), ph('qa', 'done', { start: '11:50', time: '20m', tokens: '160k', cost: '$0.90', ctx: 22 })],
+          handoffs: [ho('done', '10:20', ['requirement.md', 'tasks.md']), ho('done', '10:50', ['design.md']), ho('done', '11:50', ['PR #190'])] }
+      ]
+    };
+  }
+  renderVals() {
+    var self = this;
+    var st = this.state;
+    function hexA(h, al) { var v = parseInt(h.slice(1), 16); return 'rgba(' + ((v >> 16) & 255) + ',' + ((v >> 8) & 255) + ',' + (v & 255) + ',' + al + ')'; }
+    function clone(x) { return JSON.parse(JSON.stringify(x)); }
+    function pager(total, page, size, go) {
+      var pages = Math.max(1, Math.ceil(total / size));
+      var p = Math.min(page || 0, pages - 1);
+      var start = p * size, end = Math.min(total, start + size);
+      var B = 'min-width:32px;height:32px;padding:0 8px;border-radius:8px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;';
+      var en = 'background:#161920;color:#C9CED8;border:1px solid #2A2F3A', dis = 'background:transparent;color:#4A5160;border:1px solid #232731;cursor:default';
+      var list = [];
+      for (var i = 0; i < pages; i++) (function (i) { var on = i === p; list.push({ label: String(i + 1), current: on ? 'page' : 'false', pick: function () { go(i); }, style: B + (on ? 'background:#5B9BFF;color:#0B0D11;border:0' : en) }); })(i);
+      return { show: total > size, start: start, end: end, info: 'Hiển thị ' + (total ? start + 1 : 0) + '–' + end + ' / ' + total, pages: list,
+        prev: function () { if (p > 0) go(p - 1); }, next: function () { if (p < pages - 1) go(p + 1); },
+        prevStyle: B + (p > 0 ? en : dis), nextStyle: B + (p < pages - 1 ? en : dis) };
+    }
+    function isoOf(d) { var p = String(d).split('/'); return (+p[1] >= 4 ? '2026' : '2027') + '-' + p[1] + '-' + p[0]; }
+
+    var ROLE = {
+      lead: { name: 'Team Lead', model: 'Opus 5.5', c: '#7FB2FF', icon: 'M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2 M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M23 21v-2a4 4 0 0 0-3-3.87 M16 3.13a4 4 0 0 1 0 7.75', task: 'phân tích requirement và rã task' },
+      design: { name: 'Design', model: 'Opus 5.5', c: '#B3A6FF', icon: 'M12 19l7-7 3 3-7 7-3-3z M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z M2 2l7.586 7.586 M11 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', task: 'thiết kế giải pháp' },
+      dev: { name: 'Develop', model: 'Sonnet 5.5', c: '#5FD49C', icon: 'M16 18l6-6-6-6 M8 6l-6 6 6 6', task: 'implement theo design' },
+      qa: { name: 'QA', model: 'Sonnet 5.5', c: '#F2B33D', icon: 'M9 3h6 M10 3v6L4 20a1 1 0 0 0 1 1.5h14A1 1 0 0 0 20 20L14 9V3', task: 'viết UT, ST và chạy test' },
+      supervisor: { name: 'Supervisor', model: 'Fable 5.2', c: '#E89BD8', icon: 'M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M8.21 13.89L7 23l5-3 5 3-1.21-9.12', task: 'đánh giá grade roles' },
+      planner: { name: 'Planner', model: 'Sonnet 5.5', c: '#F5A97F', icon: 'M9 2h6v4H9z M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3 M9 13h6 M9 17h4', task: 'đọc nhật ký và đề xuất cập nhật plan' },
+      assistant: { name: 'Assistant', model: 'Haiku 5.5', c: '#A0A8B6', icon: 'M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z', task: 'gợi ý lịch và việc trong ngày' },
+      scribe: { name: 'Scribe', model: 'Haiku 5.5', c: '#4FD1C5', icon: 'M12 20h9 M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z', task: 'sửa chính tả, phân loại và tóm tắt log họp' }
+    };
+    var S = {
+      done: { label: 'Hoàn tất', c: '#5FD49C' }, running: { label: 'Đang chạy', c: '#7FB2FF' }, waiting: { label: 'Chờ bạn', c: '#F2B33D' },
+      failed: { label: 'Lỗi', c: '#FF8F8F' }, pending: { label: 'Chưa tới', c: '#6B7385' }, skipped: { label: 'Bỏ qua', c: '#4A5160' }
+    };
+    var TYPEC = { Story: '#7FB2FF', 'Sub-task': '#9CC2FF', Bug: '#FF8F8F', Task: '#C9CED8', Grade: '#E89BD8', Log: '#4FD1C5', Plan: '#F5A97F', Assist: '#A0A8B6' };
+
+    function runStatus(r) {
+      if (r.handoffs.some(function (h) { return h.st === 'waiting'; })) return 'waiting';
+      if (r.phases.some(function (p) { return p.st === 'failed'; })) return 'failed';
+      if (r.phases.some(function (p) { return p.st === 'running'; })) return 'running';
+      if (r.phases.every(function (p) { return p.st === 'done' || p.st === 'skipped'; })) return 'done';
+      return 'pending';
+    }
+    function curPhaseLabel(r) {
+      var s = runStatus(r);
+      if (s === 'done') return 'Hoàn tất';
+      if (s === 'waiting') { var i = r.handoffs.findIndex(function (h) { return h.st === 'waiting'; }); return 'Chờ xác nhận bàn giao → ' + ROLE[r.phases[i + 1].role].name; }
+      var p = r.phases.filter(function (x) { return x.st === 'running' || x.st === 'failed'; })[0];
+      return p ? ROLE[p.role].name + ' · ' + S[p.st].label.toLowerCase() : 'Chưa bắt đầu';
+    }
+    function leadOf(k) { return st.runs.filter(function (x) { return x.lead && x.key === k; })[0]; }
+    function costOf(r) { var t = 0; r.phases.forEach(function (p) { var v = parseFloat(String(p.cost).replace('$', '')); if (!isNaN(v)) t += v; }); return '$' + t.toFixed(2); }
+
+    var q = (st.q || '').trim().toLowerCase();
+    var f = st.from || '', t = st.to || '';
+    var filtered = st.runs.filter(function (r) {
+      var pa = r.parent ? r.parent + ' ' + leadOf(r.parent).title : '';
+      if (q && (r.key + ' ' + r.title + ' ' + pa).toLowerCase().indexOf(q) < 0) return false;
+      var d = isoOf(r.date);
+      return (!f || d >= f) && (!t || d <= t);
+    });
+    var groups = [], gIdx = {};
+    filtered.forEach(function (r) { var pk = r.parent || (r.lead ? r.key : null), k = pk || ('#' + r.id); if (!(k in gIdx)) { gIdx[k] = groups.length; groups.push({ parent: pk, runs: [] }); } if (!r.lead) groups[gIdx[k]].runs.push(r); });
+    var rpg = pager(groups.length, st.page, 5, function (i) { self.setState({ page: i }); });
+    function setRange(a, b) { self.setState({ from: a, to: b, page: 0 }); }
+    var Q = [['Hôm nay', '2026-11-20', '2026-11-20'], ['7 ngày', '2026-11-14', '2026-11-20'], ['Tháng này', '2026-11-01', '2026-11-30'], ['Tất cả', '', '']];
+    var rc = { from: f, to: t,
+      onFrom: function (e) { setRange(e.target.value, self.state.to || ''); }, onTo: function (e) { setRange(self.state.from || '', e.target.value); },
+      quick: Q.map(function (x) { var on = f === x[1] && t === x[2]; return { label: x[0], pressed: on ? 'true' : 'false', pick: function () { setRange(x[1], x[2]); },
+        style: 'height:32px;padding:0 9px;border-radius:8px;font:inherit;font-size:11px;font-weight:600;cursor:pointer;' + (on ? 'background:rgba(91,155,255,0.16);color:#9CC2FF;border:1px solid rgba(91,155,255,0.5)' : 'background:#12141A;color:#C9CED8;border:1px solid #2A2F3A') }; }) };
+
+    function pickRun(id) { var r0 = self.state.runs.filter(function (x) { return x.id === id; })[0]; var idx = r0.phases.findIndex(function (p) { return p.st === 'running' || p.st === 'failed'; }); if (idx < 0) idx = r0.phases.length - 1; self.setState({ run: id, phase: idx, tab: 'chat', draft: '' }); }
+    var GRID = 'display:grid;grid-template-columns:56px minmax(0,1fr) 110px 220px 70px;gap:12px;align-items:center;width:100%;box-sizing:border-box;border:0;border-bottom:1px solid #1E222B;text-align:left;font:inherit;color:#E7E9EE;cursor:pointer;';
+    function runRow(r, child) {
+      var on = st.run === r.id, s = runStatus(r), tc = TYPEC[r.type] || '#C9CED8', c = costOf(r);
+      return {
+        isRun: true, isParent: false,
+        date: r.date, key: r.key, title: r.title, type: r.type, status: curPhaseLabel(r), cost: c === '$0.00' ? '—' : c, pressed: on ? 'true' : 'false',
+        treeStyle: child ? 'display:inline-block;width:12px;height:16px;margin:-10px 0 0 4px;border-left:1.5px solid #3A404D;border-bottom:1.5px solid #3A404D;border-bottom-left-radius:5px;flex-shrink:0' : 'display:none',
+        typeStyle: 'font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;flex-shrink:0;color:' + tc + ';background:' + hexA(tc, 0.14),
+        statusStyle: 'font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + S[s].c,
+        dots: r.phases.map(function (p) { return { label: ROLE[p.role].name + ': ' + S[p.st].label, style: 'width:22px;height:6px;border-radius:999px;' + (p.st === 'skipped' ? 'border:1px dashed #4A5160;box-sizing:border-box' : 'background:' + S[p.st].c) + (p.st === 'running' ? ';animation:dcpulse 1.4s ease-out infinite' : '') }; }),
+        pick: function () { pickRun(r.id); },
+        style: GRID + 'min-height:' + (child ? 46 : 52) + 'px;padding:8px 18px;' + (on ? 'background:rgba(91,155,255,0.08);box-shadow:inset 3px 0 0 #5B9BFF' : 'background:' + (child ? '#111319' : 'transparent'))
+      };
+    }
+    var RANK = { waiting: 4, failed: 3, running: 2, pending: 1, done: 0 };
+    var runRows = [];
+    groups.slice(rpg.start, rpg.end).forEach(function (g) {
+      if (!g.parent) { runRows.push(runRow(g.runs[0], false)); return; }
+      var pa = leadOf(g.parent), all = st.runs.filter(function (x) { return x.parent === g.parent; }), ls = runStatus(pa), lon = st.run === pa.id;
+      var open = !(st.collapsed || {})[g.parent];
+      var cnt = { done: 0, waiting: 0, failed: 0, running: 0, pending: 0 }, worst = ls === 'done' ? 'done' : ls, sum = parseFloat(costOf(pa).slice(1));
+      all.forEach(function (r) { var s = runStatus(r); cnt[s]++; if (RANK[s] > RANK[worst]) worst = s; sum += parseFloat(costOf(r).slice(1)); });
+      var parts = ls === 'done' ? [cnt.done + '/' + all.length + ' xong'] : ['Team Lead · ' + S[ls].label.toLowerCase()];
+      if (cnt.waiting) parts.push(cnt.waiting + ' chờ bạn'); if (cnt.failed) parts.push(cnt.failed + ' lỗi'); if (cnt.running) parts.push(cnt.running + ' đang chạy');
+      var tc = TYPEC[pa.type] || '#C9CED8';
+      runRows.push({
+        isParent: true, isRun: false, key: g.parent, pressed: lon ? 'true' : 'false', pick: function () { pickRun(pa.id); }, title: pa.title, type: pa.type, chev: open ? '▾' : '▸', expanded: open ? 'true' : 'false',
+        subCount: all.length + ' sub-task' + (pa.manual ? ' · +' + pa.manual + ' bạn tự làm' : '') + (g.runs.length < all.length ? ' · ' + g.runs.length + ' khớp lọc' : ''),
+        status: parts.join(' · '), cost: '$' + sum.toFixed(2),
+        segs: [{ label: 'Team Lead (ticket cha) · ' + S[ls].label, style: 'width:9px;height:9px;border-radius:50%;flex-shrink:0;margin-right:3px;box-sizing:border-box;border:2px solid ' + ROLE.lead.c + ';background:' + (ls === 'done' ? ROLE.lead.c : 'transparent') }].concat(all.map(function (r) { var s = runStatus(r); return { label: r.key + ' · ' + curPhaseLabel(r), style: 'flex:1;height:6px;border-radius:999px;background:' + S[s].c + (s === 'running' ? ';animation:dcpulse 1.4s ease-out infinite' : '') }; })),
+        toggle: function () { var c = Object.assign({}, self.state.collapsed || {}); c[g.parent] = open; self.setState({ collapsed: c }); },
+        typeStyle: 'font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;flex-shrink:0;color:' + tc + ';background:' + hexA(tc, 0.14),
+        statusStyle: 'font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + S[worst].c,
+        style: 'display:flex;align-items:stretch;gap:12px;padding:0 18px;border-bottom:1px solid #1E222B;' + (lon ? 'background:rgba(91,155,255,0.08);box-shadow:inset 3px 0 0 #5B9BFF' : 'background:#181B23'),
+        chevStyle: 'width:56px;flex-shrink:0;min-height:52px;padding:0;background:transparent;border:0;border-radius:8px;color:#A0A8B6;font:inherit;font-size:14px;cursor:pointer',
+        mainStyle: 'flex:1;min-width:0;display:grid;grid-template-columns:minmax(0,1fr) 110px 220px 70px;gap:12px;align-items:center;padding:8px 0;background:transparent;border:0;text-align:left;font:inherit;color:#E7E9EE;cursor:pointer'
+      });
+      if (open) g.runs.forEach(function (r) { runRows.push(runRow(r, true)); });
+    });
+
+    var R = st.runs.filter(function (x) { return x.id === st.run; })[0] || st.runs[0];
+    var JOB = R.job || R.key;
+    var P = R.phases.length;
+    var W = 1100, SW = 100, PW = 164, NODE_Y = 56, NODE_H = 132, MID = NODE_Y + NODE_H / 2;
+    var gap = Math.min(110, (W - 40 - 2 * SW - P * PW) / (P + 1));
+    var total = 2 * SW + P * PW + (P + 1) * gap;
+    var x0 = (W - total) / 2;
+    var xs = [x0];
+    var cx = x0 + SW + gap;
+    R.phases.forEach(function () { xs.push(cx); cx += PW + gap; });
+    var endX = cx;
+    var runSt = runStatus(R);
+    var up = R.parent ? leadOf(R.parent) : null, upSt = up ? runStatus(up) : null;
+    var firstLive = R.phases.findIndex(function (p) { return p.st !== 'skipped'; }); if (firstLive < 0) firstLive = 0;
+    function approveAt(i) { return function () { self.setState({ phase: i, tab: 'chat', draft: '' }); }; }
+    var nodes = R.phases.map(function (p, i) {
+      var role = ROLE[p.role], s = S[p.st], on = st.phase === i;
+      var c = role.c;
+      return {
+        name: role.name, model: role.model, session: JOB + ' · ' + role.name, statusLabel: p.st === 'skipped' ? 'Bỏ qua · cấu hình team' : s.label,
+        time: p.time, cost: p.cost, ctx: p.ctx ? p.ctx + '%' : '—', icon: role.icon, pressed: on ? 'true' : 'false', multi: (p.rounds || 1) > 1, rounds: String(p.rounds || 1),
+        aria: 'Phase ' + role.name + ', ' + s.label,
+        avatarStyle: 'width:30px;height:30px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:' + c + ';background:' + hexA(c, 0.14) + ';border:1px solid ' + hexA(c, 0.4),
+        dotStyle: 'width:8px;height:8px;border-radius:50%;flex-shrink:0;background:' + s.c + (p.st === 'running' ? ';animation:dcpulse 1.4s ease-out infinite' : ''),
+        pillStyle: 'display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;color:' + s.c + ';background:' + hexA(s.c, 0.14),
+        pick: function () { self.setState({ phase: i, tab: 'chat', draft: '' }); },
+        style: 'position:absolute;left:' + xs[i + 1].toFixed(0) + 'px;top:' + NODE_Y + 'px;width:' + PW + 'px;height:' + NODE_H + 'px;box-sizing:border-box;padding:10px 12px;border-radius:14px;text-align:left;font:inherit;color:#E7E9EE;cursor:pointer;' +
+          (p.st === 'skipped' ? 'background:#12141A;border:1px dashed #3A404D;opacity:0.6' : 'background:linear-gradient(180deg,' + (on ? '#232A38' : '#1E222C') + ' 0%,#181B23 100%);border:1px solid ' + (on ? c : hexA(c, 0.35)) + ';border-top:3px solid ' + c + ';' + (on ? 'box-shadow:0 0 0 3px ' + hexA(c, 0.22) + ',0 14px 30px -12px ' + hexA(c, 0.6) : 'box-shadow:0 10px 24px -16px rgba(0,0,0,0.95)'))
+      };
+    });
+    var edges = [], cards = [];
+    var HC = { done: ['Đã bàn giao', '#5FD49C'], waiting: ['Chờ bạn duyệt', '#F2B33D'], pending: ['Chưa tới', '#6B7385'], skip: ['Bỏ qua phase', '#4A5160'] };
+    for (var i = 0; i <= P; i++) {
+      var ax = i === 0 ? xs[0] + SW : xs[i] + PW;
+      var bx = i === P ? endX : xs[i + 1];
+      var hs = null;
+      if (i === 0) hs = up ? (upSt === 'done' ? 'done' : 'pending') : (R.phases[0].st === 'pending' ? 'pending' : 'done');
+      else if (i === P) hs = runSt === 'done' ? 'done' : 'pending';
+      else hs = R.handoffs[i - 1] ? R.handoffs[i - 1].st : 'pending';
+      var col = HC[hs][1];
+      var nextRunning = i < P && R.phases[i].st === 'running';
+      var mxp = (ax + bx) / 2;
+      var isMidHand = (i > 0 && i < P) || (i === 0 && !!up);
+      edges.push({
+        d: 'M ' + ax.toFixed(0) + ' ' + MID + ' L ' + (bx - 8).toFixed(0) + ' ' + MID,
+        style: 'fill:none;stroke-width:2;stroke-linecap:round;stroke:' + col + (hs === 'pending' || hs === 'skip' ? ';stroke-dasharray:4 6' : (nextRunning ? ';stroke-dasharray:6 6;animation:dcflow 1s linear infinite' : '')),
+        drop: isMidHand ? 'M ' + mxp.toFixed(0) + ' ' + (MID + 4) + ' L ' + mxp.toFixed(0) + ' 228' : 'M 0 0',
+        dropStyle: isMidHand ? 'fill:none;stroke-width:1.5;stroke:' + hexA(col, 0.6) + ';stroke-dasharray:3 4' : 'stroke:none',
+        head: 'position:absolute;left:' + (bx - 9).toFixed(0) + 'px;top:' + (MID - 5) + 'px;width:0;height:0;border-top:5px solid transparent;border-bottom:5px solid transparent;border-left:8px solid ' + col
+      });
+      if (isMidHand) {
+        var h = i === 0 ? { st: upSt === 'done' ? 'done' : 'pending', at: upSt === 'done' ? up.doneAt : '', files: ['requirement.md', 'tasks.md'] } : R.handoffs[i - 1];
+        var cw = Math.min(176, PW + gap - 12);
+        cards.push({
+          label: (i === 0 ? 'Từ ' + R.parent + ' · ' : '') + (h.st === 'waiting' ? 'Chờ bạn xác nhận' : HC[h.st][0]) + (h.at ? ' · ' + h.at : '') + ' → ' + ROLE[R.phases[i === 0 ? firstLive : i].role].name,
+          files: h.files.length ? h.files : (h.st === 'skip' ? ['cấu hình team'] : ['—']),
+          canApprove: h.st === 'waiting', approve: approveAt(i - 1),
+          labelStyle: 'font-size:10px;font-weight:700;letter-spacing:0.03em;color:' + HC[h.st][1],
+          style: 'position:absolute;left:' + (mxp - cw / 2).toFixed(0) + 'px;top:228px;width:' + cw + 'px;box-sizing:border-box;padding:8px 10px;border-radius:10px;background:' + (h.st === 'waiting' ? 'rgba(242,179,61,0.08)' : '#161A21') + ';border:1px ' + (h.st === 'done' || h.st === 'waiting' ? 'solid' : 'dashed') + ' ' + hexA(HC[h.st][1], 0.5) + (h.st === 'waiting' ? ';animation:dcpulsea 1.8s ease-out infinite' : '')
+        });
+      }
+    }
+    var endDone = runSt === 'done';
+    var loops = (R.loops || []).map(function (l) {
+      var fx = xs[l.from + 1] + PW / 2, tx = xs[l.to + 1] + PW / 2;
+      return { d: 'M ' + fx.toFixed(0) + ' ' + NODE_Y + ' C ' + fx.toFixed(0) + ' 14, ' + tx.toFixed(0) + ' 14, ' + tx.toFixed(0) + ' ' + (NODE_Y - 8),
+        head: 'position:absolute;left:' + (tx - 5).toFixed(0) + 'px;top:' + (NODE_Y - 9) + 'px;width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-top:8px solid #F2B33D',
+        label: '↻ ' + ROLE[R.phases[l.from].role].name + ' trả về ' + l.at + ' · ' + ROLE[R.phases[l.to].role].name + ' dùng lại session cũ',
+        labelStyle: 'position:absolute;left:' + ((fx + tx) / 2 - 150).toFixed(0) + 'px;top:4px;width:300px;text-align:center;font-size:10px;font-weight:700;color:#F2B33D' };
+    });
+    var fl = {
+      loops: loops, nodes: nodes, edges: edges, cards: cards,
+      start: { cap: up ? 'TỪ ' + R.parent : 'START', label: up ? 'Team Lead' : R.key, aria: up ? 'Xem session Team Lead của ticket cha ' + R.parent : 'Bắt đầu ' + R.key,
+        capStyle: 'font-size:10px;font-weight:700;letter-spacing:0.06em;color:' + (up ? '#9CC2FF' : '#8A93A2'), labelStyle: 'font-size:12px;font-weight:700;' + (up ? 'color:' + ROLE.lead.c : 'font-family:JetBrains Mono,monospace;color:#9CC2FF'),
+        pick: function () { if (up) pickRun(up.id); },
+        style: 'position:absolute;left:' + xs[0].toFixed(0) + 'px;top:' + (MID - 30) + 'px;width:' + SW + 'px;height:60px;box-sizing:border-box;padding:0;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:inherit;' + (up ? 'cursor:pointer;background:' + hexA(ROLE.lead.c, 0.1) + ';border:1px solid ' + hexA(ROLE.lead.c, 0.55) : 'cursor:default;background:#161A21;border:1px solid #3A404D') },
+      end: { label: R.end, style: 'position:absolute;left:' + endX.toFixed(0) + 'px;top:' + (MID - 30) + 'px;width:' + SW + 'px;height:60px;box-sizing:border-box;padding:0 8px;border-radius:999px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;' + (endDone ? 'background:rgba(76,195,138,0.10);border:1px solid #4CC38A;color:#5FD49C' : 'background:#12141A;border:1px dashed #3A404D;color:#8A93A2') }
+    };
+
+    var events = [];
+    if (up && upSt === 'done') events.push({ t: up.doneAt, who: 'Team Lead', c: ROLE.lead.c, text: 'rã ticket cha ' + R.parent + ' và bàn giao requirement.md, tasks.md (phần ' + R.key + ') cho ' + ROLE[R.phases[firstLive].role].name + '.' });
+    R.phases.forEach(function (p, i) {
+      var role = ROLE[p.role];
+      if (p.st !== 'pending' && p.st !== 'skipped' && p.start) events.push({ t: p.start, who: role.name, c: role.c, text: 'bắt đầu session “' + JOB + ' · ' + role.name + '” để ' + role.task + '.' });
+      if (p.st === 'skipped') events.push({ t: '—', who: role.name, c: '#6B7385', text: 'được bỏ qua theo cấu hình team cho loại ' + R.type + '.' });
+      if (p.st === 'failed') events.push({ t: p.start, who: role.name, c: '#FF8F8F', text: 'báo lỗi: ' + (p.out[0] || 'xem session') + '.' });
+      var h = R.handoffs[i];
+      var fi = i; while (fi > 0 && R.phases[fi].st === 'skipped') fi--; var fr = ROLE[R.phases[fi].role];
+      if (h && h.st === 'done' && h.at) events.push({ t: h.at, who: fr.name, c: fr.c, text: 'bàn giao ' + h.files.join(', ') + ' cho ' + ROLE[R.phases[i + 1].role].name + '.' });
+      if (h && h.st === 'waiting') events.push({ t: 'bây giờ', who: fr.name, c: '#F2B33D', text: 'đã xong, AIDD chờ bạn xác nhận trong session để bàn giao ' + h.files.join(', ') + ' cho ' + ROLE[R.phases[i + 1].role].name + '.' });
+    });
+    (R.loops || []).forEach(function (l) { events.push({ t: l.at, who: ROLE[R.phases[l.from].role].name, c: '#F2B33D', text: 'trả về ' + ROLE[R.phases[l.to].role].name + ' (' + l.note + ') → ' + ROLE[R.phases[l.to].role].name + ' tiếp tục trong session cũ “' + JOB + ' · ' + ROLE[R.phases[l.to].role].name + '”, lượt 2.' }); });
+    if (endDone) events.push({ t: '✓', who: 'END', c: '#5FD49C', text: R.end + '.' });
+    events.sort(function (a, b) { return a.t < b.t ? -1 : (a.t > b.t ? 1 : 0); });
+    events = events.map(function (e) { return { t: e.t, who: e.who, text: e.text, whoStyle: 'font-weight:700;color:' + e.c, dotStyle: 'position:relative;z-index:1;width:10px;height:10px;margin-top:4px;border-radius:50%;flex-shrink:0;box-sizing:border-box;background:#14161D;border:2px solid ' + e.c }; });
+
+    var pi = Math.min(st.phase, P - 1);
+    var p0 = R.phases[pi], role0 = ROLE[p0.role], s0 = S[p0.st];
+    var key0 = R.id + ':' + pi;
+    var base = [];
+    if (p0.st !== 'pending' && p0.st !== 'skipped') {
+      var prevOut = pi > 0 && R.handoffs[pi - 1] ? R.handoffs[pi - 1].files : [];
+      base = [
+        ['from', pi === 0 ? (up ? 'Sub-task ' + R.key + ': ' + R.title + ' · nhận bàn giao từ ' + R.parent + ' · Team Lead: requirement.md, tasks.md' : 'Ticket ' + R.key + ': ' + R.title) : 'Nhận bàn giao: ' + (prevOut.join(', ') || '—')],
+        ['assistant', 'Mình là agent ' + role0.name + ', nhiệm vụ ' + role0.task + ' cho ' + R.key + '.'],
+        ['tool', 'Read ' + (pi === 0 ? 'Jira ' + R.key : '.planning/' + R.key + '/' + (prevOut[0] || 'tasks.md'))]
+      ];
+      if (p0.out.length) base.push(['tool', 'Write ' + p0.out.map(function (o) { return o.indexOf('PR') === 0 ? o : '.planning/' + R.key + '/' + o; }).join(', ')]);
+      if ((p0.rounds || 1) > 1) base.push(['from', 'Lượt 2 · phase được chạy lại sau khi QA trả về · tiếp tục trong cùng session này']);
+      if (p0.st === 'done') base.push(['result', 'Đã xong phase ' + role0.name + '. Bàn giao: ' + (p0.out.join(', ') || '—')]);
+      if (p0.st === 'running') base.push(['assistant', 'Đang làm… (' + p0.time + ', ' + p0.tokens + ' token)']);
+      if (p0.st === 'failed') base.push(['error', p0.out[0] || 'Có lỗi, xem log trong session.']);
+    }
+    var B = {
+      user: 'align-self:flex-end;max-width:85%;background:#23324D;border-radius:12px 12px 4px 12px;padding:9px 12px;font-size:13px;line-height:1.5',
+      assistant: 'align-self:flex-start;max-width:90%;background:#1B1F28;border:1px solid #2A2F3A;border-radius:12px 12px 12px 4px;padding:9px 12px;font-size:13px;line-height:1.5',
+      tool: 'background:#0A0B0E;border:1px solid #232731;border-radius:8px;padding:8px 10px;font-family:JetBrains Mono,monospace;font-size:12px;color:#C9CED8',
+      result: 'background:rgba(76,195,138,0.08);border:1px solid rgba(76,195,138,0.4);border-radius:8px;padding:9px 12px;font-size:13px',
+      error: 'background:rgba(255,127,127,0.08);border:1px solid rgba(255,127,127,0.45);border-radius:8px;padding:9px 12px;font-size:13px',
+      from: 'background:' + hexA(role0.c, 0.08) + ';border:1px solid ' + hexA(role0.c, 0.4) + ';border-radius:8px;padding:9px 12px;font-size:13px'
+    };
+    var LB = { tool: ['TOOL', '#8A93A2'], result: ['KẾT QUẢ', '#5FD49C'], error: ['LỖI', '#FF8F8F'], from: [pi === 0 ? 'ĐẦU VÀO' : 'NHẬN BÀN GIAO', role0.c] };
+    var chat = base.concat(st.extra[key0] || []).map(function (m) {
+      var lb = LB[m[0]];
+      return { text: m[1], style: B[m[0]], hasLabel: !!lb, label: lb ? lb[0] : '', labelStyle: 'font-size:10px;font-weight:700;letter-spacing:0.06em;margin-bottom:4px;color:' + (lb ? lb[1] : '#8A93A2') };
+    });
+    var outH = R.handoffs[pi];
+    var sel = {
+      name: role0.name, model: role0.model, session: JOB + ' · ' + role0.name, icon: role0.icon, statusLabel: p0.st === 'skipped' ? 'Bỏ qua' : s0.label,
+      isPending: p0.st === 'pending', isSkipped: p0.st === 'skipped', hasSession: p0.st !== 'pending' && p0.st !== 'skipped',
+      avatarStyle: 'width:40px;height:40px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:' + role0.c + ';background:' + hexA(role0.c, 0.14) + ';border:1px solid ' + hexA(role0.c, 0.4),
+      pillStyle: 'font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;color:' + s0.c + ';background:' + hexA(s0.c, 0.14),
+      metrics: [{ label: 'Thời gian', value: p0.time }, { label: 'Token', value: p0.tokens }, { label: 'Chi phí', value: p0.cost }, { label: 'Context', value: p0.ctx ? p0.ctx + '%' : '—' }],
+      chat: chat, placeholder: 'Nhắn cho agent ' + role0.name + '… (Enter để gửi)',
+      fromName: pi === 0 ? (up ? R.parent + ' · Team Lead' : 'START · ' + R.key) : ROLE[R.phases[pi - 1].role].name,
+      toName: pi === P - 1 ? 'END' : ROLE[R.phases[pi + 1].role].name,
+      inputs: pi === 0 ? (up ? ['Jira ' + R.key, R.parent + '/requirement.md', R.parent + '/tasks.md'] : ['Jira ' + R.key]) : ((R.handoffs[pi - 1] && R.handoffs[pi - 1].files.length) ? R.handoffs[pi - 1].files : ['—']),
+      outputs: p0.out.length ? p0.out : ['—'],
+      canApprove: !!(outH && outH.st === 'waiting'), approve: approveAt(pi),
+      info: [{ k: 'Team · plugin', v: R.team + ' · ' + R.plugin }, { k: 'Agent', v: role0.name }, { k: 'Model', v: role0.model + ' (theo plugin)' }, { k: 'Session', v: JOB + ' · ' + role0.name }, { k: 'Số lượt chạy', v: (p0.rounds || 1) + ((p0.rounds || 1) > 1 ? ' · dùng lại session cũ, không tạo mới' : '') }, { k: 'Bắt đầu', v: p0.start || '—' }, { k: 'Thư mục bàn giao', v: '.planning/' + R.key + '/' }, { k: 'Nhiệm vụ', v: role0.task }]
+    };
+    var tabs = [['chat', 'Chat'], ['handoff', 'Bàn giao'], ['info', 'Thông tin']].map(function (x) {
+      var on = st.tab === x[0];
+      return { label: x[1], selected: on ? 'true' : 'false', pick: function () { self.setState({ tab: x[0] }); },
+        style: 'flex:1;height:34px;border-radius:7px;border:0;font:inherit;font-size:13px;font-weight:600;cursor:pointer;' + (on ? 'background:#262B36;color:#E7E9EE' : 'background:transparent;color:#A0A8B6') };
+    });
+    function send() {
+      var txt = (self.state.draft || '').trim();
+      if (!txt) return;
+      var ex = clone(self.state.extra);
+      ex[key0] = (ex[key0] || []).concat([['user', txt], ['assistant', 'Đã nhận. Mình sẽ xử lý trong session ' + JOB + ' · ' + role0.name + '.']]);
+      self.setState({ extra: ex, draft: '', tab: 'chat' });
+    }
+
+    var counts = { runs: 0, phases: 0, waiting: 0, failed: 0 };
+    st.runs.forEach(function (r) {
+      var s = runStatus(r);
+      if (s === 'running' || s === 'waiting' || s === 'failed') counts.runs++;
+      r.phases.forEach(function (p) { if (p.st === 'running') counts.phases++; if (p.st === 'failed') counts.failed++; });
+      r.handoffs.forEach(function (h) { if (h.st === 'waiting') counts.waiting++; });
+    });
+    var kpis = [
+      { label: 'Lần chạy đang mở', value: String(counts.runs), c: '#7FB2FF' },
+      { label: 'Phase đang chạy', value: String(counts.phases), c: '#7FB2FF' },
+      { label: 'Chờ bạn xác nhận', value: String(counts.waiting), c: '#F2B33D' },
+      { label: 'Phase lỗi', value: String(counts.failed), c: '#FF8F8F' },
+      { label: 'Token hôm nay', value: '2.41M', c: '#A0A8B6' },
+      { label: 'Chi phí hôm nay', value: '$15.52', c: '#A0A8B6' }
+    ].map(function (k) { return Object.assign({}, k, { dotStyle: 'display:inline-block;width:8px;height:8px;border-radius:50%;background:' + k.c }); });
+    var roster = ['lead', 'design', 'dev', 'qa', 'supervisor', 'scribe', 'planner', 'assistant'].map(function (k) { var r = ROLE[k]; return { name: r.name, model: r.model, dotStyle: 'width:7px;height:7px;border-radius:50%;background:' + r.c, style: 'display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;font-size:11px;font-weight:600;color:#E7E9EE;background:#161920;border:1px solid #262A33' }; });
+    var legend = ['done', 'running', 'waiting', 'failed', 'pending', 'skipped'].map(function (k) { return { label: S[k].label, dotStyle: 'display:inline-block;width:8px;height:8px;border-radius:50%;' + (k === 'skipped' ? 'border:1.5px dashed #6B7385;box-sizing:border-box' : 'background:' + S[k].c) }; });
+
+    return {
+      activeRuns: String(counts.phases), roster: roster, kpis: kpis, legend: legend,
+      runCount: String(st.runs.length), runRows: runRows, noRuns: filtered.length === 0, rpg: rpg, rc: rc, q: st.q,
+      onQ: function (e) { self.setState({ q: e.target.value, page: 0 }); },
+      run: { hasParent: !!(R.parent || R.lead), parentKey: R.parent || (R.lead ? R.key : ''), parentTitle: R.parent ? leadOf(R.parent).title : R.title,
+        sibs: (R.parent || R.lead) ? st.runs.filter(function (x) { var k = R.parent || R.key; return x.parent === k || (x.lead && x.key === k); }).map(function (x) { var s = runStatus(x), on = x.id === R.id; return { key: x.lead ? x.key + ' · Team Lead' : x.key, label: x.title + ' · ' + curPhaseLabel(x), pressed: on ? 'true' : 'false', pick: function () { pickRun(x.id); }, dotStyle: 'width:7px;height:7px;border-radius:50%;background:' + S[s].c, style: 'display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;font:inherit;font-size:11px;font-weight:600;font-family:\'JetBrains Mono\',monospace;cursor:pointer;' + (on ? 'background:rgba(91,155,255,0.16);color:#9CC2FF;border:1px solid rgba(91,155,255,0.55)' : 'background:#161920;color:#C9CED8;border:1px solid #2A2F3A') }; }) : [],
+        key: R.key, title: R.title, plugin: R.plugin, sub: R.team + ' · plugin ' + R.plugin + ' · ' + R.type + ' · ' + R.date + ' · ' + P + ' phase · ' + curPhaseLabel(R) + ' · tổng ' + costOf(R) },
+      fl: fl, events: events, sel: sel, tabs: tabs, isChat: st.tab === 'chat', isHandoff: st.tab === 'handoff', isInfo: st.tab === 'info',
+      draft: st.draft, onDraft: function (e) { self.setState({ draft: e.target.value }); }, onKey: function (e) { if (e.key === 'Enter') send(); }, send: send,
+      navOpen: !!st.navOpen, navExpanded: st.navOpen ? 'true' : 'false', toggleNav: function () { self.setState({ navOpen: !self.state.navOpen }); }, closeNav: function () { self.setState({ navOpen: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

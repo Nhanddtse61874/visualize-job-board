@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Dev Cockpit · Lịch họp</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;display=swap">
+<style>
+body{margin:0;background:#0E1014}
+@media (min-width: 900px){.dc-nav{position:sticky;top:0;height:100vh;overflow-y:auto;align-self:flex-start;scrollbar-width:thin;scrollbar-color:#343A47 transparent}}
+.dc-nav::-webkit-scrollbar{width:6px}.dc-nav::-webkit-scrollbar-thumb{background:#343A47;border-radius:3px}
+a{color:#7FB2FF}a:hover{color:#A9CBFF}
+input::placeholder,textarea::placeholder{color:#8A93A2}
+@keyframes dcpulse{0%{box-shadow:0 0 0 0 rgba(127,178,255,0.7)}100%{box-shadow:0 0 0 7px rgba(127,178,255,0)}}
+@keyframes dcpulser{0%{box-shadow:0 0 0 0 rgba(255,143,143,0.7)}100%{box-shadow:0 0 0 7px rgba(255,143,143,0)}}
+@keyframes dcflow{to{stroke-dashoffset:-28}}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #0E1014; color: #E7E9EE; font-family: Inter, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+
+<nav class="dc-nav" aria-label="Điều hướng chính" style="flex: 1 1 220px; background: #12141A; border-right: 1px solid #232731; padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 12px 18px">
+<div style="width: 30px; height: 30px; border-radius: 8px; background: #5B9BFF; display: flex; align-items: center; justify-content: center; color: #0E1014; font-weight: 700; font-size: 14px">DC</div>
+<div style="font-weight: 700; font-size: 16px; letter-spacing: -0.01em">Dev Cockpit</div>
+</div>
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+Tổng quan</a>
+<a href="Agents.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"></rect><rect x="9" y="9" width="6" height="6"></rect><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"></path></svg>
+<span style="flex: 1">Agent &amp; phase</span>
+<span style="font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(91,155,255,0.16); color: #7FB2FF">3</span>
+</a>
+<a href="Tasks.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+Việc cá nhân</a>
+<a href="Grade.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M8.21 13.89L7 23l5-3 5 3-1.21-9.12"></path></svg>
+Grade roles</a>
+<a href="Main.dc.html#jira-title" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+Jira</a>
+<a href="Meetings.dc.html" aria-current="page" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; background: #1E2330; color: #E7E9EE; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+<span style="flex: 1">Lịch họp</span>
+<sc-if value="{{hasPending}}" hint-placeholder-val="{{true}}"><span style="font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(242,179,61,0.16); color: #F2B33D">{{pendingCount}}</span></sc-if>
+</a>
+<a href="Settings.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"></path></svg>
+Module &amp; cài đặt</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div>
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Lịch họp</h1>
+<p style="margin: 6px 0 0; font-size: 14px; color: #A0A8B6">Kỳ <span style="font-family: 'JetBrains Mono', monospace; color: #E7E9EE">FY2026_2nd</span> · 10/2026 – 03/2027 · đồng bộ từ Teams · họp bạn tạo: lấy transcript tự động · họp người khác tạo: bạn tải transcript tay</p>
+</div>
+<button type="button" onClick="{{fetchAll}}" style="{{fetchAllStyle}}">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3"></path></svg>
+{{fetchAllLabel}}</button>
+</header>
+
+<sc-if value="{{hasFailed}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; background: rgba(255,143,143,0.08); border: 1px solid rgba(255,143,143,0.45)">
+<span style="width: 10px; height: 10px; border-radius: 50%; background: #FF8F8F; animation: dcpulser 1.6s ease-out infinite"></span>
+<span style="flex: 1; min-width: 240px; font-size: 13px; color: #FFC2C2"><strong>{{failedCount}} cuộc họp không lấy được transcript.</strong> Bạn tải file transcript tay giúp mình, mình sẽ làm tiếp các bước còn lại.</span>
+<button type="button" onClick="{{showFailed}}" style="height: 34px; padding: 0 12px; border-radius: 8px; background: #FF8F8F; border: 0; color: #0B0D11; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer">Xem cuộc họp cần tải tay</button>
+</div>
+</sc-if>
+
+<section id="sec-kpi" aria-label="Thống kê" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px">
+<sc-for list="{{kpis}}" as="k" hint-placeholder-count="5">
+<div style="background: linear-gradient(180deg, #1A1E27 0%, #15181F 100%); border: 1px solid #262A33; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 16px 36px -28px rgba(0,0,0,0.9)">
+<div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A0A8B6"><span style="{{k.dotStyle}}"></span>{{k.label}}</div>
+<div style="font-size: 26px; font-weight: 700; font-family: 'JetBrains Mono', monospace">{{k.value}}</div>
+<div style="font-size: 11px; color: #8A93A2">{{k.sub}}</div>
+</div>
+</sc-for>
+</section>
+
+<section aria-labelledby="week-title" style="background: #12141A; border: 1px solid #262A33; border-radius: 14px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px">
+<div style="display: flex; align-items: center; gap: 10px">
+<button type="button" onClick="{{prevWeek}}" aria-label="Tuần trước" style="width: 34px; height: 34px; border-radius: 9px; background: #161920; border: 1px solid #2A2F3A; color: #C9CED8; font: inherit; cursor: pointer">‹</button>
+<h2 id="week-title" style="margin: 0; font-size: 16px; font-weight: 600">Tuần {{weekLabel}}</h2>
+<button type="button" onClick="{{nextWeek}}" aria-label="Tuần sau" style="width: 34px; height: 34px; border-radius: 9px; background: #161920; border: 1px solid #2A2F3A; color: #C9CED8; font: inherit; cursor: pointer">›</button>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: #A0A8B6">
+<sc-for list="{{legend}}" as="lg" hint-placeholder-count="6">
+<span style="display: flex; align-items: center; gap: 6px"><span style="{{lg.dotStyle}}"></span>{{lg.label}}</span>
+</sc-for>
+</div>
+</div>
+<div style="overflow-x: auto; border-top: 1px solid #232731">
+<div style="min-width: 820px; display: grid; grid-template-columns: 56px repeat(5, minmax(150px, 1fr))">
+<div style="border-bottom: 1px solid #232731"></div>
+<sc-for list="{{days}}" as="d" hint-placeholder-count="5">
+<div style="{{d.headStyle}}"><span style="font-size: 12px; color: #8A93A2">{{d.dow}}</span> <span style="font-size: 14px; font-weight: 700; font-family: 'JetBrains Mono', monospace">{{d.date}}</span></div>
+</sc-for>
+<div style="position: relative; height: 480px">
+<sc-for list="{{hours}}" as="h" hint-placeholder-count="10">
+<span style="{{h.style}}">{{h.label}}</span>
+</sc-for>
+</div>
+<sc-for list="{{days}}" as="d" hint-placeholder-count="5">
+<div style="{{d.colStyle}}">
+<sc-for list="{{d.blocks}}" as="b" hint-placeholder-count="2">
+<button type="button" onClick="{{b.pick}}" aria-pressed="{{b.pressed}}" aria-label="{{b.aria}}" style="{{b.style}}">
+<span style="display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 700; min-width: 0"><span style="{{b.dotStyle}}"></span><span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{b.title}}</span></span>
+<sc-if value="{{b.tall}}" hint-placeholder-val="{{true}}"><span style="display: block; font-size: 10px; font-family: 'JetBrains Mono', monospace; color: #A0A8B6; margin-top: 2px">{{b.time}} · {{b.statusLabel}}</span></sc-if>
+</button>
+</sc-for>
+<sc-if value="{{d.hasNow}}" hint-placeholder-val="{{false}}">
+<div style="{{d.nowStyle}}"><span style="position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: #FF8F8F"></span></div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start">
+
+<section aria-labelledby="list-title" style="flex: 3 1 600px; min-width: 0; background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; overflow: hidden; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px">
+<h2 id="list-title" style="margin: 0; font-size: 16px; font-weight: 600">Tất cả cuộc họp trong kỳ · {{totalCount}}</h2>
+<div role="tablist" aria-label="Lọc trạng thái" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="5">
+<button type="button" role="tab" aria-selected="{{f.selected}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}} <span style="font-family: 'JetBrains Mono', monospace; opacity: 0.8">{{f.count}}</span></button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 0 18px 14px">
+<label style="display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #8A93A2; flex: 1 1 200px">Tìm theo tên
+<input type="search" value="{{q}}" onChange="{{onQ}}" placeholder="VD: sprint, 1on1, khách hàng…" style="height: 36px; padding: 0 10px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; box-sizing: border-box">
+</label>
+<label style="display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #8A93A2">Từ ngày
+<input type="date" value="{{from}}" onChange="{{onFrom}}" min="2026-10-01" max="2027-03-31" style="height: 36px; padding: 0 8px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; color-scheme: dark; box-sizing: border-box">
+</label>
+<label style="display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #8A93A2">Đến ngày
+<input type="date" value="{{to}}" onChange="{{onTo}}" min="2026-10-01" max="2027-03-31" style="height: 36px; padding: 0 8px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; color-scheme: dark; box-sizing: border-box">
+</label>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{ranges}}" as="rg" hint-placeholder-count="4">
+<button type="button" onClick="{{rg.pick}}" aria-pressed="{{rg.pressed}}" style="{{rg.style}}">{{rg.label}}</button>
+</sc-for>
+</div>
+<sc-if value="{{isSearching}}" hint-placeholder-val="{{false}}">
+<span style="font-size: 12px; color: #9CC2FF; padding-bottom: 9px">{{resultInfo}}</span>
+</sc-if>
+</div>
+<div style="border-top: 1px solid #232731">
+<sc-for list="{{groups}}" as="gp" hint-placeholder-count="2">
+<div style="padding: 8px 18px; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #8A93A2; background: #12141A; border-bottom: 1px solid #232731">{{gp.label}}</div>
+<sc-for list="{{gp.rows}}" as="r" hint-placeholder-count="5">
+<div style="{{r.rowStyle}}">
+<button type="button" onClick="{{r.pick}}" aria-pressed="{{r.pressed}}" style="flex: 1 1 260px; min-width: 0; display: flex; align-items: center; gap: 12px; background: transparent; border: 0; padding: 0; font: inherit; color: #E7E9EE; cursor: pointer; text-align: left">
+<span style="width: 74px; flex-shrink: 0">
+<span style="display: block; font-size: 12px; font-weight: 700; font-family: 'JetBrains Mono', monospace">{{r.date}}</span>
+<span style="display: block; font-size: 11px; font-family: 'JetBrains Mono', monospace; color: #8A93A2; margin-top: 2px">{{r.time}}</span>
+</span>
+<span style="min-width: 0">
+<span style="display: flex; align-items: center; gap: 8px">
+<span style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.title}}</span>
+<span style="{{r.kindStyle}}">{{r.kind}}</span>
+<sc-if value="{{r.notMine}}" hint-placeholder-val="{{false}}"><span style="font-size: 10px; font-weight: 600; padding: 1px 7px; border-radius: 999px; flex-shrink: 0; white-space: nowrap; color: #E8A15B; border: 1px solid rgba(232,161,91,0.45)">{{r.orgLabel}}</span></sc-if>
+</span>
+<span style="display: flex; align-items: center; gap: 4px; margin-top: 6px">
+<sc-for list="{{r.steps}}" as="sp" hint-placeholder-count="4"><span style="{{sp.style}}" title="{{sp.label}}"></span></sc-for>
+<span style="{{r.statusStyle}}">{{r.statusLabel}}</span>
+</span>
+</span>
+</button>
+<span style="display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end">
+<sc-for list="{{r.actions}}" as="ac" hint-placeholder-count="2">
+<sc-if value="{{ac.isUpload}}" hint-placeholder-val="{{false}}">
+<label style="{{ac.style}}">{{ac.label}}<input type="file" accept=".vtt,.docx,.txt,.md" onChange="{{ac.run}}" aria-label="Chọn file transcript" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden"></label>
+</sc-if>
+<sc-if value="{{ac.isButton}}" hint-placeholder-val="{{true}}">
+<button type="button" onClick="{{ac.run}}" style="{{ac.style}}">{{ac.label}}</button>
+</sc-if>
+</sc-for>
+</span>
+</div>
+</sc-for>
+</sc-for>
+<sc-if value="{{emptyList}}" hint-placeholder-val="{{false}}">
+<div style="padding: 32px 18px; text-align: center; font-size: 13px; color: #8A93A2">Không có cuộc họp nào ở trạng thái này.</div>
+</sc-if>
+</div>
+<sc-if value="{{pg.show}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 18px; border-top: 1px solid #232731; background: #12141A">
+<span style="font-size: 12px; color: #8A93A2">{{pg.info}}</span>
+<div style="display: flex; gap: 4px">
+<button type="button" onClick="{{pg.prev}}" aria-label="Trang trước" style="{{pg.prevStyle}}">‹</button>
+<sc-for list="{{pg.pages}}" as="pp" hint-placeholder-count="3"><button type="button" onClick="{{pp.pick}}" aria-current="{{pp.current}}" aria-label="Trang {{pp.label}}" style="{{pp.style}}">{{pp.label}}</button></sc-for>
+<button type="button" onClick="{{pg.next}}" aria-label="Trang sau" style="{{pg.nextStyle}}">›</button>
+</div>
+</div>
+</sc-if>
+</section>
+
+<aside aria-labelledby="detail-title" style="flex: 2 1 420px; min-width: 0; background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 16px; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
+<div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="{{sel.kindStyle}}">{{sel.kind}}</span>
+<span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #8A93A2">{{sel.date}} · {{sel.time}} · {{sel.people}} người · người tạo: {{sel.org}}</span>
+</div>
+<h2 id="detail-title" style="margin: 8px 0 0; font-size: 19px; font-weight: 700">{{sel.title}}</h2>
+</div>
+
+<div style="background: #0D0F13; border: 1px solid #232731; border-radius: 12px; padding: 14px 10px; background-image: radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1.3px); background-size: 20px 20px">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0">
+<sc-for list="{{sel.steps}}" as="sp" hint-placeholder-count="4">
+<div style="position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+<sc-if value="{{sp.hasLine}}" hint-placeholder-val="{{true}}"><span style="{{sp.lineStyle}}"></span></sc-if>
+<span style="{{sp.nodeStyle}}">{{sp.icon}}</span>
+<span style="font-size: 11px; font-weight: 600; line-height: 1.3; color: #E7E9EE">{{sp.label}}</span>
+<span style="{{sp.subStyle}}">{{sp.sub}}</span>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="{{sel.msgStyle}}">
+<div style="font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: inherit">{{sel.msgTitle}}</div>
+<div style="font-size: 13px; line-height: 1.55; color: #E7E9EE; margin-top: 4px">{{sel.msg}}</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{sel.actions}}" as="ac" hint-placeholder-count="2">
+<sc-if value="{{ac.isUpload}}" hint-placeholder-val="{{false}}">
+<label style="{{ac.styleLg}}">{{ac.label}}<input type="file" accept=".vtt,.docx,.txt,.md" onChange="{{ac.run}}" aria-label="Chọn file transcript" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden"></label>
+</sc-if>
+<sc-if value="{{ac.isButton}}" hint-placeholder-val="{{true}}">
+<button type="button" onClick="{{ac.run}}" style="{{ac.styleLg}}">{{ac.label}}</button>
+</sc-if>
+</sc-for>
+</div>
+
+<sc-if value="{{sel.asking}}" hint-placeholder-val="{{false}}">
+<div style="padding: 14px; border-radius: 12px; background: rgba(155,140,255,0.08); border: 1px solid rgba(179,166,255,0.5); display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 14px; font-weight: 600">Bỏ qua log cuộc họp này. Bạn có cần ghi note thay cho log không?</div>
+<div style="font-size: 12px; color: #A0A8B6">Nếu có, note sẽ được sửa chính tả, phân loại và dùng như log của cuộc họp.</div>
+<div style="display: flex; gap: 8px; flex-wrap: wrap">
+<button type="button" onClick="{{noteYes}}" style="height: 38px; padding: 0 14px; border-radius: 9px; background: #B3A6FF; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Có, ghi note</button>
+<button type="button" onClick="{{noteNo}}" style="height: 38px; padding: 0 14px; border-radius: 9px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; cursor: pointer">Không, bỏ qua luôn</button>
+<button type="button" onClick="{{cancelAsk}}" style="height: 38px; padding: 0 14px; border-radius: 9px; background: transparent; border: 0; color: #A0A8B6; font: inherit; font-size: 13px; cursor: pointer">Hủy</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{sel.noting}}" hint-placeholder-val="{{false}}">
+<div style="padding: 14px; border-radius: 12px; background: #0D0F13; border: 1px solid #3A4A66; display: flex; flex-direction: column; gap: 10px">
+<label for="meeting-note" style="font-size: 13px; font-weight: 600">Note thay cho log</label>
+<textarea id="meeting-note" value="{{noteText}}" onChange="{{onNote}}" rows="4" placeholder="VD: Chốt demo cho khách hàng ngày 27/11, ưu tiên màn hình kết quả…" style="width: 100%; min-height: 96px; padding: 12px; border-radius: 10px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; line-height: 1.5; resize: vertical; box-sizing: border-box"></textarea>
+<div style="display: flex; gap: 8px">
+<button type="button" onClick="{{saveNote}}" style="height: 38px; padding: 0 14px; border-radius: 9px; background: #5B9BFF; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Lưu note và dùng thay log</button>
+<button type="button" onClick="{{cancelAsk}}" style="height: 38px; padding: 0 14px; border-radius: 9px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; cursor: pointer">Hủy</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{sel.hasLog}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div role="tablist" aria-label="Bản log" style="display: flex; gap: 4px; background: #0D0F13; border: 1px solid #232731; border-radius: 10px; padding: 4px">
+<sc-for list="{{logTabs}}" as="lt" hint-placeholder-count="2">
+<button type="button" role="tab" aria-selected="{{lt.selected}}" onClick="{{lt.pick}}" style="{{lt.style}}">{{lt.label}}</button>
+</sc-for>
+</div>
+<div style="font-size: 11px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF; word-break: break-all">{{sel.filePath}}</div>
+<sc-if value="{{isFull}}" hint-placeholder-val="{{true}}">
+<div style="max-height: 300px; overflow: auto; background: #0A0B0E; border: 1px solid #232731; border-radius: 10px; padding: 12px; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.75">
+<sc-for list="{{sel.full}}" as="ln" hint-placeholder-count="6">
+<div><span style="color: #6B7385">{{ln.t}}</span> <span style="{{ln.whoStyle}}">{{ln.who}}</span> <span style="color: #C9CED8">{{ln.text}}</span></div>
+</sc-for>
+</div>
+<div style="font-size: 11px; color: #8A93A2">{{sel.fixNote}}</div>
+</sc-if>
+<sc-if value="{{isSummary}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<sc-for list="{{sel.summary}}" as="sg" hint-placeholder-count="4">
+<div style="padding: 10px 12px; border-radius: 10px; background: #1B1F28; border: 1px solid #2A2F3A; border-left: 3px solid {{sg.color}}">
+<div style="font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: {{sg.color}}; margin-bottom: 4px">{{sg.title}}</div>
+<sc-for list="{{sg.items}}" as="si" hint-placeholder-count="2"><div style="font-size: 13px; line-height: 1.6; color: #E7E9EE">• {{si}}</div></sc-for>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<div style="padding: 10px 12px; border-radius: 10px; background: #12141A; border: 1px solid #2A2F3A; display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span style="font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2">PHÂN LOẠI</span>
+<sc-for list="{{sel.tags}}" as="tg" hint-placeholder-count="3"><span style="{{tg.style}}">{{tg.text}}</span></sc-for>
+</div>
+</div>
+</sc-if>
+</aside>
+</div>
+<div style="position: fixed; right: 24px; bottom: 24px; z-index: 50; display: flex; flex-direction: column; align-items: flex-end; gap: 10px">
+<sc-if value="{{navOpen}}" hint-placeholder-val="{{false}}">
+<nav aria-label="Đi tới mục" style="width: 250px; padding: 8px; border-radius: 14px; background: #161920; border: 1px solid #343A47; box-shadow: 0 20px 50px -12px rgba(0,0,0,0.85); display: flex; flex-direction: column; gap: 2px">
+<div style="padding: 6px 10px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2">ĐI TỚI MỤC</div>
+<a href="#sec-kpi" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #C9CED8"></span>Thống kê</a>
+<a href="#week-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #B3A6FF"></span>Lịch tuần</a>
+<a href="#list-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #F2B33D"></span>Danh sách cuộc họp</a>
+<a href="#detail-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #5FD49C"></span>Chi tiết cuộc họp</a>
+</nav>
+</sc-if>
+<button type="button" onClick="{{toggleNav}}" aria-label="Đi tới mục trên trang" aria-expanded="{{navExpanded}}" style="width: 52px; height: 52px; border-radius: 16px; background: #5B9BFF; border: 0; color: #0B0D11; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 14px 30px -10px rgba(91,155,255,0.85)">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"></path></svg>
+</button>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2200}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    function m(id, week, dow, date, start, end, title, kind, people, st, extra) {
+      var o = Object.assign({ id: id, week: week, dow: dow, date: date, start: start, end: end, title: title, kind: kind, people: people, st: st, org: 'me', source: null, fetch: 'ok', fail: null, note: '', upload: '' }, extra || {});
+      if (o.st === 'done' && !o.source) o.source = o.org === 'me' ? 'teams' : 'upload';
+      if (o.source === 'upload' && !o.upload) o.upload = 'transcript.vtt';
+      return o;
+    }
+    this.state = {
+      week: 1, selected: 'a4', filter: 'all', logTab: 'full', asking: null, noting: null, noteText: '', page: 0, navOpen: false,
+      meetings: [
+        m('o1', -1, 1, '06/10', 9.5, 11, 'Kickoff kỳ FY2026_2nd', 'meeting', 12, 'done', { org: 'Trưởng phòng' }),
+        m('o2', -1, 1, '20/10', 15, 16, 'Retro tháng 10', 'meeting', 8, 'done'),
+        m('o3', -1, 2, '28/10', 14, 15, 'Họp khách hàng tháng 10', 'meeting', 5, 'skipped'),
+        m('o4', -1, 1, '03/11', 14, 15, 'Incident: mất kết nối lobby', 'meeting', 6, 'done'),
+        m('o5', -1, 3, '05/11', 11, 11.5, '1on1 Minh Anh', '1on1', 2, 'done'),
+        m('o6', -1, 4, '06/11', 10, 11, 'Tech sync · kiến trúc realtime', 'meeting', 9, 'done', { org: 'Kiến trúc sư' }),
+        m('o7', -1, 4, '06/11', 16, 17, 'Lookback sprint 22', 'meeting', 8, 'done', { org: 'Team Lead' }),
+        m('k1', 0, 0, '09/11', 9.5, 10.5, 'Sprint planning 23', 'meeting', 8, 'done'),
+        m('k2', 0, 1, '10/11', 14, 15, 'Design review: endpoint bootstrap', 'meeting', 5, 'done'),
+        m('k3', 0, 2, '11/11', 10, 11, 'Họp khách hàng: yêu cầu v2', 'meeting', 6, 'done', { org: 'PM', source: 'note', note: 'Khách hàng muốn ưu tiên màn hình kết quả, chốt demo ngày 27/11.' }),
+        m('k7', 0, 3, '12/11', 11, 11.5, '1on1 Quang Huy', '1on1', 2, 'done'),
+        m('k4', 0, 3, '12/11', 15, 16.5, 'Sharing AIDD', 'sharing', 30, 'done', { org: 'Nhóm AIDD' }),
+        m('k5', 0, 4, '13/11', 9, 9.25, 'Daily standup', 'meeting', 7, 'skipped'),
+        m('k6', 0, 4, '13/11', 10.5, 11.5, 'Sprint Review 22', 'meeting', 9, 'done'),
+        m('a1', 1, 0, '16/11', 9, 9.25, 'Daily standup', 'meeting', 7, 'skipped'),
+        m('a2', 1, 0, '16/11', 14, 15, 'Design review: màn hình kết quả', 'meeting', 5, 'done'),
+        m('a3', 1, 1, '17/11', 10, 11, 'Sharing: System design cơ bản', 'sharing', 14, 'done', { org: 'Quang Huy' }),
+        m('a11', 1, 1, '17/11', 15, 16, 'Security review: API đăng nhập', 'meeting', 5, 'done', { org: 'Trưởng phòng' }),
+        m('a4', 1, 2, '18/11', 15, 16, 'Họp team mobile & backend', 'meeting', 6, 'failed', { fetch: 'no-transcript', fail: 'no-transcript' }),
+        m('a5', 1, 3, '19/11', 11, 11.5, '1on1 Minh Anh', '1on1', 2, 'done'),
+        m('a6', 1, 3, '19/11', 16, 17, 'Lookback sprint 23 · theo dõi action', 'meeting', 8, 'held', { org: 'Team Lead' }),
+        m('a7', 1, 4, '20/11', 9, 9.25, 'Daily standup', 'meeting', 7, 'held', { fetch: 'not-ready' }),
+        m('a8', 1, 4, '20/11', 10.5, 11.5, 'Sprint Review 23', 'meeting', 9, 'upcoming'),
+        m('a9', 1, 4, '20/11', 14, 14.5, '1on1 với Team Lead', '1on1', 2, 'upcoming', { org: 'Team Lead' }),
+        m('a10', 1, 4, '20/11', 16, 17, 'Tech sync · kiến trúc thông báo', 'meeting', 10, 'upcoming', { org: 'Kiến trúc sư' }),
+        m('n1', 2, 0, '23/11', 9.5, 10.5, 'Sprint planning 24', 'meeting', 8, 'upcoming'),
+        m('n2', 2, 2, '25/11', 15, 16, 'Sharing: testing (Minh Anh)', 'sharing', 20, 'upcoming', { org: 'Minh Anh' }),
+        m('n3', 2, 3, '26/11', 11, 11.5, '1on1 Quang Huy', '1on1', 2, 'upcoming'),
+        m('n4', 2, 4, '27/11', 14, 15.5, 'Demo khách hàng v2', 'meeting', 7, 'upcoming', { org: 'PM' })
+      ]
+    };
+  }
+  renderVals() {
+    var self = this;
+    var st = this.state;
+    function hexA(h, al) { var v = parseInt(h.slice(1), 16); return 'rgba(' + ((v >> 16) & 255) + ',' + ((v >> 8) & 255) + ',' + (v & 255) + ',' + al + ')'; }
+    function slug(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+    function hs(s) { var x = 7; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) % 1000003; return x; }
+    function pager(total, page, size, go) {
+      var pages = Math.max(1, Math.ceil(total / size));
+      var p = Math.min(page || 0, pages - 1);
+      var start = p * size, end = Math.min(total, start + size);
+      var B = 'min-width:32px;height:32px;padding:0 8px;border-radius:8px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;';
+      var en = 'background:#161920;color:#C9CED8;border:1px solid #2A2F3A', dis = 'background:transparent;color:#4A5160;border:1px solid #232731;cursor:default';
+      var list = [];
+      for (var i = 0; i < pages; i++) (function (i) { var on = i === p; list.push({ label: String(i + 1), current: on ? 'page' : 'false', pick: function () { go(i); }, style: B + (on ? 'background:#5B9BFF;color:#0B0D11;border:0' : en) }); })(i);
+      return { show: total > size, start: start, end: end, info: 'Hiển thị ' + (total ? start + 1 : 0) + '–' + end + ' / ' + total, pages: list,
+        prev: function () { if (p > 0) go(p - 1); }, next: function () { if (p < pages - 1) go(p + 1); },
+        prevStyle: B + (p > 0 ? en : dis), nextStyle: B + (p < pages - 1 ? en : dis) };
+    }
+    function fmtT(h) { var hh = Math.floor(h), mm = Math.round((h - hh) * 60); return (hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm; }
+
+    var S = {
+      upcoming: { label: 'Sắp họp', c: '#8A93A2' },
+      held: { label: 'Chờ lấy log', c: '#F2B33D' },
+      manual: { label: 'Chờ bạn tải tay', c: '#E8A15B' },
+      fetching: { label: 'Đang lấy transcript…', c: '#7FB2FF' },
+      spell: { label: 'Đang sửa chính tả…', c: '#7FB2FF' },
+      classify: { label: 'Đang phân loại…', c: '#7FB2FF' },
+      failed: { label: 'Không lấy được', c: '#FF8F8F' },
+      done: { label: 'Hoàn tất', c: '#5FD49C' },
+      note: { label: 'Dùng note thay log', c: '#4FD1C5' },
+      skipped: { label: 'Đã bỏ qua', c: '#6B7385' }
+    };
+    function key(mt) { if (mt.st === 'done' && mt.source === 'note') return 'note'; if (mt.st === 'held' && mt.org !== 'me') return 'manual'; return mt.st; }
+    var KIND = { meeting: ['Họp', '#B3A6FF', 'meeting'], sharing: ['Sharing', '#5FD49C', 'sharing'], '1on1': ['1on1', '#F2B33D', '1on1'] };
+    var FAIL = {
+      'no-transcript': ['KHÔNG LẤY ĐƯỢC TRANSCRIPT', 'Cuộc họp không bật transcript nên Teams không có bản ghi để lấy. Bạn tải file tay (nếu có ghi lại bằng cách khác), hoặc bỏ qua và ghi note thay log.'],
+      'not-ready': ['TEAMS CHƯA XỬ LÝ XONG', 'Teams chưa tạo xong transcript, thường mất vài phút sau khi họp. Bấm “Thử lại” sau ít phút, hoặc tải file tay.'],
+      '403': ['KHÔNG CÓ QUYỀN', 'Graph API trả lỗi 403. Kiểm tra quyền OnlineMeetingTranscript.Read.All, hoặc tải file tay từ Teams (Recap → Transcript → Download).']
+    };
+
+    function update(id, patch) {
+      var ms = self.state.meetings.map(function (x) { return x.id === id ? Object.assign({}, x, patch) : x; });
+      self.setState({ meetings: ms });
+    }
+    function getM(id) { return self.state.meetings.filter(function (x) { return x.id === id; })[0]; }
+    function runPipeline(id, source, extra) {
+      update(id, Object.assign({ st: 'spell', source: source, fail: null }, extra || {}));
+      setTimeout(function () { update(id, { st: 'classify' }); setTimeout(function () { update(id, { st: 'done' }); }, 900); }, 900);
+    }
+    function fetchOne(id) {
+      update(id, { st: 'fetching', fail: null });
+      setTimeout(function () {
+        var mt = getM(id);
+        if (mt.fetch === 'ok') runPipeline(id, 'teams');
+        else update(id, { st: 'failed', fail: mt.fetch, fetch: mt.fetch === 'not-ready' ? 'ok' : mt.fetch });
+      }, 1200);
+    }
+    function onUpload(id) { return function (e) { var f = e && e.target && e.target.files && e.target.files[0]; runPipeline(id, 'upload', { upload: f ? f.name : 'transcript.vtt' }); }; }
+    function ask(id) { self.setState({ selected: id, asking: id, noting: null, noteText: '' }); }
+
+    var BTN = 'position:relative;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;';
+    function btn(kind, sm) {
+      var size = sm ? 'height:30px;padding:0 10px;font-size:12px;' : 'height:38px;padding:0 14px;font-size:13px;';
+      if (kind === 'primary') return BTN + size + 'background:#5B9BFF;border:0;color:#0B0D11';
+      if (kind === 'danger') return BTN + size + 'background:#FF8F8F;border:0;color:#0B0D11';
+      return BTN + size + 'background:#262B36;border:1px solid #343A47;color:#E7E9EE;font-weight:500';
+    }
+    function actionsFor(mt) {
+      var A = [];
+      function add(label, kind, run, isUpload) { A.push({ label: label, run: run, isUpload: !!isUpload, isButton: !isUpload, style: btn(kind, true), styleLg: btn(kind, false) }); }
+      var k = key(mt);
+      if (k === 'held') { add('Lấy transcript', 'primary', function () { fetchOne(mt.id); }); add('Bỏ qua log', 'ghost', function () { ask(mt.id); }); }
+      if (k === 'manual') { add('Tải file transcript', 'primary', onUpload(mt.id), true); add('Bỏ qua log', 'ghost', function () { ask(mt.id); }); }
+      if (k === 'failed') {
+        add('Tải file tay', 'danger', onUpload(mt.id), true);
+        if (mt.fail === 'not-ready') add('Thử lại', 'ghost', function () { fetchOne(mt.id); });
+        add('Bỏ qua log', 'ghost', function () { ask(mt.id); });
+      }
+      if (k === 'done') add('Xem log', 'ghost', function () { self.setState({ selected: mt.id, asking: null, noting: null }); });
+      if (k === 'note' || k === 'skipped') add('Bổ sung log', 'ghost', function () { update(mt.id, { st: 'held', source: null, fail: null }); self.setState({ selected: mt.id, asking: null, noting: null }); });
+      return A;
+    }
+    function stepsFor(mt) {
+      var k = key(mt);
+      var src = mt.source;
+      var held = k === 'upcoming' ? 'pending' : 'done';
+      var fetch = 'pending', spell = 'pending', cls = 'pending';
+      if (k === 'held' || k === 'manual') fetch = 'todo';
+      if (k === 'fetching') fetch = 'active';
+      if (k === 'failed') fetch = 'error';
+      if (k === 'spell') { fetch = 'done'; spell = 'active'; }
+      if (k === 'classify') { fetch = 'done'; spell = 'done'; cls = 'active'; }
+      if (k === 'done' || k === 'note') { fetch = 'done'; spell = 'done'; cls = 'done'; }
+      if (k === 'skipped') { fetch = 'skip'; spell = 'skip'; cls = 'skip'; }
+      var mine = mt.org === 'me';
+      var fetchSub = { pending: mine ? '' : 'sẽ tải tay', todo: mine ? 'chờ bạn bấm' : 'chờ bạn tải file', active: 'đang lấy', error: 'không lấy được', done: src === 'upload' ? 'tải tay' : (src === 'note' ? 'note thay log' : 'từ Teams'), skip: 'bỏ qua' }[fetch];
+      return [
+        { label: 'Đã họp', state: held, sub: held === 'done' ? mt.date : 'chưa họp', icon: '1' },
+        { label: mine ? 'Lấy transcript' : 'Tải transcript', state: fetch, sub: fetchSub, icon: '2' },
+        { label: 'Sửa chính tả', state: spell, sub: { pending: '', active: 'đang sửa', done: (5 + hs(mt.id) % 30) + ' lỗi đã sửa', skip: 'bỏ qua' }[spell] || '', icon: '3' },
+        { label: 'Phân loại', state: cls, sub: { pending: '', active: 'đang phân loại', done: KIND[mt.kind][2] + '/', skip: 'bỏ qua' }[cls] || '', icon: '4' }
+      ];
+    }
+    var SC = { pending: '#3A404D', todo: '#F2B33D', active: '#7FB2FF', error: '#FF8F8F', done: '#5FD49C', skip: '#4A5160' };
+
+    var all = st.meetings;
+    var counts = { all: all.length, todo: 0, done: 0, skipped: 0, upcoming: 0 };
+    all.forEach(function (x) {
+      var k = key(x);
+      if (k === 'held' || k === 'manual' || k === 'failed') counts.todo++;
+      else if (k === 'done' || k === 'note') counts.done++;
+      else if (k === 'skipped') counts.skipped++;
+      else if (k === 'upcoming') counts.upcoming++;
+    });
+    var failedList = all.filter(function (x) { return x.st === 'failed'; });
+    var processing = all.filter(function (x) { return x.st === 'fetching' || x.st === 'spell' || x.st === 'classify'; }).length;
+    var weekMs = all.filter(function (x) { return x.week === st.week; });
+
+    var kpis = [
+      { label: 'Cuộc họp tuần này', value: String(weekMs.length), sub: 'tuần ' + ['09–13/11', '16–20/11', '23–27/11'][st.week], c: '#B3A6FF' },
+      { label: 'Cần xử lý log', value: String(counts.todo), sub: 'chờ lấy tự động hoặc chờ bạn tải tay', c: '#F2B33D' },
+      { label: 'Đang xử lý', value: String(processing), sub: 'lấy · sửa chính tả · phân loại', c: '#7FB2FF' },
+      { label: 'Đã có log', value: String(counts.done), sub: 'transcript hoặc note', c: '#5FD49C' },
+      { label: 'Đã bỏ qua', value: String(counts.skipped), sub: 'có thể bổ sung sau', c: '#6B7385' }
+    ].map(function (k) { return Object.assign({}, k, { dotStyle: 'display:inline-block;width:8px;height:8px;border-radius:50%;background:' + k.c }); });
+
+    var legend = ['upcoming', 'held', 'manual', 'fetching', 'failed', 'done', 'note', 'skipped'].map(function (k) { return { label: k === 'fetching' ? 'Đang xử lý' : S[k].label, dotStyle: 'display:inline-block;width:9px;height:9px;border-radius:3px;background:' + S[k].c }; });
+
+    var DOW = ['T2', 'T3', 'T4', 'T5', 'T6'];
+    var WEEKDATES = [['09/11', '10/11', '11/11', '12/11', '13/11'], ['16/11', '17/11', '18/11', '19/11', '20/11'], ['23/11', '24/11', '25/11', '26/11', '27/11']];
+    var HPX = 48, H0 = 8;
+    var days = DOW.map(function (dw, di) {
+      var isToday = st.week === 1 && di === 4;
+      var blocks = weekMs.filter(function (x) { return x.dow === di; }).map(function (x) {
+        var k = key(x), c = S[k].c;
+        var on = st.selected === x.id;
+        var top = (x.start - H0) * HPX + 1, h = Math.max(22, (x.end - x.start) * HPX - 3);
+        return {
+          title: x.title, time: fmtT(x.start), statusLabel: S[k].label, tall: h >= 40, pressed: on ? 'true' : 'false',
+          aria: x.title + ' ' + fmtT(x.start) + ', ' + S[k].label,
+          dotStyle: 'width:7px;height:7px;border-radius:50%;flex-shrink:0;background:' + c + (k === 'failed' ? ';animation:dcpulser 1.6s ease-out infinite' : ''),
+          pick: function () { self.setState({ selected: x.id, asking: null, noting: null }); },
+          style: 'position:absolute;left:4px;right:4px;top:' + top + 'px;height:' + h + 'px;box-sizing:border-box;padding:4px 7px;border-radius:8px;text-align:left;font:inherit;color:#E7E9EE;cursor:pointer;overflow:hidden;background:' + hexA(c, k === 'skipped' || k === 'upcoming' ? 0.08 : 0.16) + ';border:1px ' + (k === 'skipped' ? 'dashed' : 'solid') + ' ' + hexA(c, on ? 0.9 : 0.4) + ';border-left:3px solid ' + c + (on ? ';box-shadow:0 0 0 3px ' + hexA(c, 0.25) : '')
+        };
+      });
+      return {
+        dow: dw, date: WEEKDATES[st.week][di], blocks: blocks, hasNow: isToday,
+        nowStyle: 'position:absolute;left:0;right:0;top:' + ((10.25 - H0) * HPX) + 'px;height:2px;background:#FF8F8F;z-index:2',
+        headStyle: 'padding:10px 12px;border-bottom:1px solid #232731;border-left:1px solid #1E222B;' + (isToday ? 'background:rgba(91,155,255,0.08);color:#9CC2FF' : ''),
+        colStyle: 'position:relative;height:480px;border-left:1px solid #1E222B;background-image:repeating-linear-gradient(180deg,#1C2029 0,#1C2029 1px,transparent 1px,transparent ' + HPX + 'px);' + (isToday ? 'background-color:rgba(91,155,255,0.04)' : '')
+      };
+    });
+    var hours = [];
+    for (var hh = 8; hh < 18; hh++) hours.push({ label: (hh < 10 ? '0' : '') + hh + ':00', style: 'position:absolute;right:8px;top:' + ((hh - H0) * HPX - 6) + 'px;font-size:10px;font-family:JetBrains Mono,monospace;color:#6B7385' });
+
+    function iso(y) { var p = y.date.split('/'); return (+p[1] >= 10 ? '2026' : '2027') + '-' + p[1] + '-' + p[0]; }
+    function matches(x) {
+      var q = (st.q || '').trim().toLowerCase();
+      if (q && x.title.toLowerCase().indexOf(q) < 0 && KIND[x.kind][0].toLowerCase().indexOf(q) < 0) return false;
+      if (st.from && iso(x) < st.from) return false;
+      if (st.to && iso(x) > st.to) return false;
+      var k = key(x);
+      if (st.filter === 'todo') return k === 'held' || k === 'manual' || k === 'failed';
+      if (st.filter === 'done') return k === 'done' || k === 'note';
+      if (st.filter === 'skipped') return k === 'skipped';
+      if (st.filter === 'upcoming') return k === 'upcoming';
+      return true;
+    }
+    var FL = [['all', 'Tất cả'], ['todo', 'Cần xử lý'], ['done', 'Đã có log'], ['skipped', 'Đã bỏ qua'], ['upcoming', 'Sắp họp']];
+    var filters = FL.map(function (f) {
+      var on = st.filter === f[0];
+      return { label: f[1], count: String(counts[f[0]]), selected: on ? 'true' : 'false', pick: function () { self.setState({ filter: f[0], page: 0 }); },
+        style: 'height:32px;padding:0 11px;border-radius:999px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;' + (on ? 'background:#E7E9EE;color:#0E1014;border:1px solid #E7E9EE' : 'background:#12141A;color:#C9CED8;border:1px solid #2A2F3A') };
+    });
+    function rowOf(x) {
+      var k = key(x), c = S[k].c, kd = KIND[x.kind];
+      var on = st.selected === x.id;
+      return {
+        date: x.date, time: fmtT(x.start) + '–' + fmtT(x.end), title: x.title, kind: kd[0], pressed: on ? 'true' : 'false', notMine: x.org !== 'me', orgLabel: 'Người tạo: ' + x.org,
+        kindStyle: 'font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;flex-shrink:0;color:' + kd[1] + ';background:' + hexA(kd[1], 0.14),
+        statusLabel: S[k].label, statusStyle: 'margin-left:6px;font-size:11px;font-weight:600;color:' + c,
+        steps: stepsFor(x).map(function (sp) { return { label: sp.label, style: 'width:22px;height:5px;border-radius:999px;background:' + SC[sp.state] + (sp.state === 'active' ? ';animation:dcpulse 1.2s ease-out infinite' : '') }; }),
+        actions: actionsFor(x),
+        pick: function () { self.setState({ selected: x.id, asking: null, noting: null }); },
+        rowStyle: 'display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:11px 18px;border-bottom:1px solid #1E222B;' + (on ? 'background:rgba(91,155,255,0.07);box-shadow:inset 3px 0 0 #5B9BFF' : (k === 'failed' ? 'background:rgba(255,143,143,0.05)' : ''))
+      };
+    }
+    var listed = all.filter(matches).slice().sort(function (a, b) { var pa = a.date.split('/'), pb = b.date.split('/'); var va = +pa[1] * 100 + +pa[0] + a.start / 100, vb = +pb[1] * 100 + +pb[0] + b.start / 100; return vb - va; });
+    var listPager = pager(listed.length, st.page, 8, function (i) { self.setState({ page: i }); });
+    var pageItems = listed.slice(listPager.start, listPager.end);
+    var gmap = {}, gorder = [];
+    pageItems.forEach(function (x) { var mo = 'Tháng ' + x.date.split('/')[1] + '/2026'; if (!gmap[mo]) { gmap[mo] = []; gorder.push(mo); } gmap[mo].push(rowOf(x)); });
+    var groups = gorder.map(function (g) { return { label: g + ' · ' + gmap[g].length + ' cuộc họp', rows: gmap[g] }; });
+
+    var x = getM(st.selected) || all[0];
+    var k0 = key(x), kd0 = KIND[x.kind];
+    var steps = stepsFor(x).map(function (sp, i) {
+      var c = SC[sp.state];
+      var icon = sp.state === 'done' ? '✓' : (sp.state === 'error' ? '!' : (sp.state === 'skip' ? '–' : sp.icon));
+      return {
+        label: sp.label, sub: sp.sub || ' ', icon: icon, hasLine: i < 3,
+        lineStyle: 'position:absolute;top:17px;left:calc(50% + 20px);right:calc(-50% + 20px);height:2px;border-radius:2px;background:' + (sp.state === 'done' ? '#4CC38A' : '#2A2F3A'),
+        nodeStyle: 'position:relative;z-index:1;width:36px;height:36px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-family:JetBrains Mono,monospace;' +
+          (sp.state === 'done' ? 'background:#4CC38A;color:#0B0D11' : (sp.state === 'pending' || sp.state === 'skip' ? 'background:#12141A;color:#6B7385;border:1.5px ' + (sp.state === 'skip' ? 'dashed' : 'solid') + ' #3A404D' : 'background:' + hexA(c, 0.16) + ';color:' + c + ';border:1.5px solid ' + c + ';animation:' + (sp.state === 'error' ? 'dcpulser' : 'dcpulse') + ' 1.6s ease-out infinite')),
+        subStyle: 'font-size:10px;line-height:1.3;color:' + (sp.state === 'error' ? '#FF8F8F' : (sp.state === 'todo' ? '#F2B33D' : '#8A93A2'))
+      };
+    });
+    var MSG = {
+      upcoming: ['CHƯA HỌP', 'Cuộc họp chưa diễn ra. Sau khi họp xong, mình sẽ nhắc bạn lấy transcript.', '#8A93A2'],
+      held: ['CHỜ LẤY LOG', 'Cuộc họp đã kết thúc. Bấm “Lấy transcript” để lấy từ Teams, hoặc “Bỏ qua log” nếu không cần lưu log.', '#F2B33D'],
+      fetching: ['ĐANG LẤY TRANSCRIPT', 'Đang gọi Microsoft Graph để tải transcript (.vtt) của cuộc họp.', '#7FB2FF'],
+      spell: ['ĐANG SỬA CHÍNH TẢ', 'Đang sửa lỗi chính tả và lỗi nhận dạng giọng nói, giữ nguyên tên người nói và mốc thời gian.', '#7FB2FF'],
+      classify: ['ĐANG PHÂN LOẠI', 'Đang xác định loại log, đặt tên file, tạo bản tóm tắt và gắn liên kết với task, plan liên quan.', '#7FB2FF'],
+      done: ['HOÀN TẤT', 'Đã lưu 2 bản: bản đầy đủ (đã sửa chính tả) và bản tóm tắt để agent map ý sang các tính năng khác.', '#5FD49C'],
+      note: ['DÙNG NOTE THAY LOG', 'Cuộc họp không có transcript. Note của bạn đã được sửa chính tả, phân loại và lưu như log.', '#4FD1C5'],
+      skipped: ['ĐÃ BỎ QUA', 'Cuộc họp này không có log. Bạn có thể bấm “Bổ sung log” bất cứ lúc nào.', '#6B7385']
+    };
+    var msg = k0 === 'failed' ? FAIL[x.fail || 'no-transcript'].concat(['#FF8F8F']) : MSG[k0];
+    if (k0 === 'manual') msg = ['CHỜ BẠN TẢI TRANSCRIPT', 'Bạn không phải người tạo cuộc họp này (người tạo: ' + x.org + ') nên không lấy tự động được. Tải transcript từ Teams (Recap → Transcript → Download) hoặc xin người tạo gửi file, rồi tải lên đây. Mình sẽ làm tiếp bước sửa chính tả và phân loại.', '#E8A15B'];
+    if (k0 === 'upcoming' && x.org !== 'me') msg = ['CHƯA HỌP · NGƯỜI KHÁC TẠO', 'Người tạo: ' + x.org + '. Sau khi họp, mình sẽ nhắc bạn tải transcript tay vì không lấy tự động được.', '#8A93A2'];
+    if (k0 === 'done' && x.source === 'upload') msg = ['HOÀN TẤT · TẢI TAY', 'Đã nhận file ' + (x.upload || 'transcript.vtt') + ' và chạy tiếp các bước. Đã lưu bản đầy đủ và bản tóm tắt.', '#5FD49C'];
+
+    var hasLog = k0 === 'done' || k0 === 'note';
+    var folder = KIND[x.kind][2];
+    var sl = slug(x.title); if (sl.indexOf(folder + '-') === 0) sl = sl.slice(folder.length + 1);
+    var fname = folder + '_' + sl + '_2026' + x.date.split('/')[1] + x.date.split('/')[0] + '.md';
+    var full = [], summary = [];
+    if (hasLog) {
+      if (x.source === 'note') {
+        full = [{ t: '[note]', who: 'Bạn:', text: x.note || '(trống)', whoStyle: 'color:#4FD1C5' }];
+        summary = [{ title: 'Ý CHÍNH (TỪ NOTE)', color: '#4FD1C5', items: [x.note || '(trống)'] }];
+      } else {
+        var CUSTOM = {
+          a2: { full: [['00:00:10', 'Bạn', 'Hôm nay mình review thiết kế màn hình kết quả ván chơi.'], ['00:01:42', 'Minh Anh', 'Phần hiển thị vai trò nên tách thành component riêng để tái sử dụng.'], ['00:04:05', 'Designer', 'Màu của phe thắng cần nổi bật hơn, mình sẽ gửi bản sửa.'], ['00:07:30', 'Bạn', 'Chốt: tách RoleBadge, dùng dữ liệu từ endpoint bootstrap.'], ['00:09:12', 'QA', 'Mình cần test case cho trường hợp ván bị hủy giữa chừng.']],
+            sum: [['Ý CHÍNH', '#7FB2FF', ['Tách RoleBadge thành component riêng', 'Màn hình dùng dữ liệu từ endpoint bootstrap']], ['QUYẾT ĐỊNH', '#5FD49C', ['Chốt thiết kế, Designer gửi bản sửa màu phe thắng']], ['ACTION', '#F2B33D', ['Minh Anh: tách RoleBadge · hạn 20/11', 'QA: viết test case ván bị hủy · hạn 22/11']], ['LIÊN QUAN', '#B3A6FF', ['PROJ-148 · Màn hình kết quả ván chơi', 'Plan: Giảm thời gian vào lobby']]] },
+          a5: { full: [['00:00:05', 'Bạn', 'Tuần này em thấy thế nào?'], ['00:01:20', 'Minh Anh', 'Em xong tài liệu API lobby, còn review chéo thì mới được 1 PR/tuần.'], ['00:05:48', 'Minh Anh', 'Em muốn thử vai trò mentor cho bạn mới.'], ['00:08:10', 'Bạn', 'Tháng 12 em dẫn buổi sharing về testing nhé.']],
+            sum: [['REVIEW ACTION KỲ TRƯỚC', '#7FB2FF', ['Tài liệu API lobby · xong', 'Review chéo 2 PR/tuần · đang làm (mới 1 PR/tuần)']], ['NEXT ACTION', '#5FD49C', ['Dẫn buổi sharing về testing trong tháng 12', 'Làm reviewer chính cho module result']], ['LƯU Ý', '#F2B33D', ['Muốn thử vai trò mentor', 'Đang hơi quá tải vì 2 dự án song song']]] }
+        };
+        var c0 = CUSTOM[x.id];
+        if (c0) {
+          full = c0.full.map(function (l) { return { t: '[' + l[0] + ']', who: l[1] + ':', text: l[2], whoStyle: 'color:' + (l[1] === 'Bạn' ? '#9CC2FF' : '#C9B8FF') }; });
+          summary = c0.sum.map(function (s) { return { title: s[0], color: s[1], items: s[2] }; });
+        } else {
+          full = [
+            { t: '[00:00:08]', who: 'Bạn:', text: 'Bắt đầu buổi ' + x.title.toLowerCase() + '.', whoStyle: 'color:#9CC2FF' },
+            { t: '[00:03:21]', who: 'Thành viên:', text: 'Cập nhật tiến độ và các vấn đề đang gặp.', whoStyle: 'color:#C9B8FF' },
+            { t: '[00:12:40]', who: 'Bạn:', text: 'Chốt hướng xử lý và người phụ trách.', whoStyle: 'color:#9CC2FF' }
+          ];
+          summary = [{ title: 'Ý CHÍNH', color: '#7FB2FF', items: ['(Mẫu) Các ý chính của buổi ' + x.title.toLowerCase()] }, { title: 'ACTION', color: '#F2B33D', items: ['(Mẫu) Danh sách việc cần làm kèm người phụ trách và hạn'] }];
+        }
+      }
+    }
+    var tags = hasLog ? [
+      { text: 'Loại: ' + folder, c: KIND[x.kind][1] },
+      { text: 'logs/' + folder + '/', c: '#9CC2FF' },
+      { text: x.source === 'note' ? 'Nguồn: note' : (x.source === 'upload' ? 'Nguồn: tải tay' : 'Nguồn: Teams'), c: '#C9CED8' }
+    ].concat(x.id === 'a2' ? [{ text: 'PROJ-148', c: '#9CC2FF' }] : []).map(function (t) { return { text: t.text, style: 'font-size:11px;font-weight:600;padding:3px 9px;border-radius:999px;color:' + t.c + ';background:' + hexA(t.c, 0.12) }; }) : [];
+
+    var sel = {
+      title: x.title, kind: kd0[0], org: x.org === 'me' ? 'Bạn' : x.org, date: x.date + '/2026', time: fmtT(x.start) + '–' + fmtT(x.end), people: String(x.people),
+      kindStyle: 'font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;color:' + kd0[1] + ';background:' + hexA(kd0[1], 0.14),
+      steps: steps, msgTitle: msg[0], msg: msg[1],
+      msgStyle: 'padding:12px 14px;border-radius:12px;color:' + msg[2] + ';background:' + hexA(msg[2], 0.08) + ';border:1px solid ' + hexA(msg[2], 0.4),
+      actions: actionsFor(x), asking: st.asking === x.id, noting: st.noting === x.id, hasLog: hasLog,
+      filePath: st.logTab === 'full' ? 'Bản đầy đủ · logs/' + folder + '/' + fname : 'Bản tóm tắt · logs/' + folder + '/' + fname.replace(/\.md$/, '_summary.md'),
+      full: full, summary: summary, tags: tags,
+      fixNote: x.source === 'note' ? 'Note đã được sửa chính tả trước khi lưu.' : 'Đã sửa ' + (5 + hs(x.id) % 30) + ' lỗi chính tả và nhận dạng giọng nói · giữ nguyên tên người nói và mốc thời gian.'
+    };
+    var logTabs = [['full', 'Bản đầy đủ (đã sửa chính tả)'], ['summary', 'Bản tóm tắt']].map(function (t) {
+      var on = st.logTab === t[0];
+      return { label: t[1], selected: on ? 'true' : 'false', pick: function () { self.setState({ logTab: t[0] }); },
+        style: 'flex:1;height:34px;border-radius:7px;border:0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;' + (on ? 'background:#262B36;color:#E7E9EE' : 'background:transparent;color:#A0A8B6') };
+    });
+
+    var heldCount = all.filter(function (y) { return y.st === 'held' && y.org === 'me'; }).length;
+
+    return {
+      navOpen: !!self.state.navOpen, navExpanded: self.state.navOpen ? 'true' : 'false', toggleNav: function () { self.setState({ navOpen: !self.state.navOpen }); }, closeNav: function () { self.setState({ navOpen: false }); },
+      kpis: kpis, legend: legend, days: days, hours: hours, weekLabel: ['09/11 – 13/11', '16/11 – 20/11', '23/11 – 27/11'][st.week],
+      prevWeek: function () { self.setState({ week: Math.max(0, self.state.week - 1) }); },
+      nextWeek: function () { self.setState({ week: Math.min(2, self.state.week + 1) }); },
+      filters: filters, groups: groups, emptyList: listed.length === 0, totalCount: String(all.length),
+      sel: sel, logTabs: logTabs, isFull: st.logTab === 'full', isSummary: st.logTab === 'summary',
+      noteText: st.noteText, onNote: function (e) { self.setState({ noteText: e.target.value }); },
+      noteYes: function () { self.setState({ asking: null, noting: x.id, noteText: x.note || '' }); },
+      noteNo: function () { update(x.id, { st: 'skipped', source: null, fail: null }); self.setState({ asking: null }); },
+      cancelAsk: function () { self.setState({ asking: null, noting: null }); },
+      saveNote: function () { var t = (self.state.noteText || '').trim(); if (!t) return; self.setState({ noting: null, logTab: 'summary' }); runPipeline(x.id, 'note', { note: t }); },
+      hasFailed: failedList.length > 0, failedCount: String(failedList.length),
+      pg: listPager,
+      q: st.q || '', from: st.from || '', to: st.to || '',
+      onQ: function (e) { self.setState({ q: e.target.value, page: 0 }); },
+      onFrom: function (e) { self.setState({ from: e.target.value, page: 0 }); },
+      onTo: function (e) { self.setState({ to: e.target.value, page: 0 }); },
+      isSearching: !!((st.q || '').trim() || st.from || st.to),
+      resultInfo: 'Tìm thấy ' + listed.length + ' cuộc họp' + (st.from || st.to ? ' · ' + (st.from ? st.from.split('-').reverse().slice(0, 2).join('/') : '…') + ' → ' + (st.to ? st.to.split('-').reverse().slice(0, 2).join('/') : '…') : ''),
+      ranges: [['Tuần này', '2026-11-16', '2026-11-20'], ['Tháng 11', '2026-11-01', '2026-11-30'], ['Tháng 10', '2026-10-01', '2026-10-31'], ['Cả kỳ', '', '']].map(function (r) {
+        var on = (st.from || '') === r[1] && (st.to || '') === r[2];
+        return { label: r[0], pressed: on ? 'true' : 'false', pick: function () { self.setState({ from: r[1], to: r[2], page: 0 }); },
+          style: 'height:36px;padding:0 11px;border-radius:9px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;' + (on ? 'background:rgba(91,155,255,0.16);color:#9CC2FF;border:1px solid rgba(91,155,255,0.5)' : 'background:#12141A;color:#C9CED8;border:1px solid #2A2F3A') };
+      }),
+      showFailed: function () { self.setState({ filter: 'todo', page: 0, selected: failedList[0].id, week: failedList[0].week >= 0 ? failedList[0].week : self.state.week }); },
+      hasPending: counts.todo > 0, pendingCount: String(counts.todo),
+      fetchAllLabel: heldCount ? 'Lấy transcript các cuộc họp bạn tạo (' + heldCount + ')' : 'Không còn cuộc họp bạn tạo chờ lấy log',
+      fetchAllStyle: 'height:44px;padding:0 16px;border-radius:12px;border:0;font:inherit;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;cursor:pointer;' + (heldCount ? 'background:#5B9BFF;color:#0B0D11;box-shadow:0 10px 24px -12px rgba(91,155,255,0.8)' : 'background:#262B36;color:#6B7385'),
+      fetchAll: function () { self.state.meetings.filter(function (y) { return y.st === 'held' && y.org === 'me'; }).forEach(function (y) { fetchOne(y.id); }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
