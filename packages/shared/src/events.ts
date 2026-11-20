@@ -1,9 +1,15 @@
+import type { IntegrationStatus } from './integrations.js';
 import type { Settings } from './settings.js';
+import type { StorageInfo } from './storage.js';
+import type { Team } from './teams.js';
 
 /** Payload of every realtime event, keyed by event type. Modules extend this map. */
 export interface ServerEventPayloads {
   'settings.changed': Settings;
   'sync.changed': SyncStatus[];
+  'storage.changed': StorageInfo;
+  'teams.changed': Team[];
+  'integrations.changed': IntegrationStatus[];
 }
 
 export type ServerEventType = keyof ServerEventPayloads;

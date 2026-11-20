@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import { App } from './app/App';
+import { AppInfoProvider } from './app/AppInfo';
 import { realtime } from './lib/realtime';
 import './styles/global.css';
 
@@ -13,7 +14,9 @@ realtime.start();
 createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <AppInfoProvider>
+        <App />
+      </AppInfoProvider>
     </BrowserRouter>
   </StrictMode>,
 );

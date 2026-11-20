@@ -6,14 +6,14 @@ import {
   type SettingsGroup,
   type SettingsPatch,
 } from '@dev-cockpit/shared';
+import type { KvRepo } from '../../db/kv.repo.js';
 import type { EventBus } from '../../realtime/event-bus.js';
-import type { SettingsRepo } from './settings.repo.js';
 
 const GROUPS = Object.keys(DEFAULT_SETTINGS) as SettingsGroup[];
 
 export class SettingsService {
   constructor(
-    private readonly repo: SettingsRepo,
+    private readonly repo: KvRepo,
     private readonly bus: EventBus,
   ) {}
 

@@ -1,14 +1,21 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { DEFAULT_SETTINGS } from '@dev-cockpit/shared';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { AppLayout } from './AppLayout';
 
+const RESPONSES: Record<string, unknown> = {
+  '/api/settings': DEFAULT_SETTINGS,
+  '/api/storage': { rows: [], logFolders: {}, inbox: '' },
+  '/api/health': { status: 'ok', version: 'test', demo: false, address: '127.0.0.1:4000', now: null },
+};
+
 beforeEach(() => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response('[]', { status: 200, headers: { 'content-type': 'application/json' } })),
+    vi.fn(async (url: string) => new Response(JSON.stringify(RESPONSES[url] ?? []), { status: 200 })),
   );
 });
 

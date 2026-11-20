@@ -1,0 +1,42 @@
+# Spec: Dev Cockpit · `settings` — V1
+
+Màn hình "Module & cài đặt" (`design/prototype/Settings.dc.html`) chạy trên dữ liệu thật.
+
+## Objective
+
+Người dùng bật/tắt từng nguồn dữ liệu, agent và thông báo; xem dữ liệu local nằm ở đâu và đổi thư mục; khai báo team và plugin AIDD của team.
+
+## Phạm vi chức năng
+
+| Mục trên màn hình | Dữ liệu | Hành động |
+|---|---|---|
+| Luồng dữ liệu | 8 nguồn, 8 đầu ra từ cài đặt bật/tắt | Bấm node để bật/tắt |
+| Lưu trữ local | Đường dẫn thật, dung lượng database, số file, số repo | "Đổi thư mục" mở hộp thoại chọn thư mục của Windows |
+| Log theo mục | 8 mục log, thư mục thật của từng mục | Tự động, kèm _summary, thời gian giữ, "Đổi thư mục" |
+| Plugin AIDD theo team | Team và agent đọc từ thư mục plugin | "+ Thêm team" chọn thư mục plugin; "Quét lại plugin"; "Mở session để chỉnh" mở `claude` trong thư mục plugin |
+| Agent của dashboard | 4 agent | Model, effort, bật/tắt |
+| Nguồn dữ liệu | 9 nguồn | Bật/tắt; nguồn chưa cấu hình hiện "Chưa cấu hình", nguồn lỗi hiện "Lỗi kết nối" |
+| Thông báo | 7 quy tắc, 2 kênh | Bật/tắt |
+
+## Quyết định
+
+- **Đổi thư mục:** trình duyệt không lấy được đường dẫn thư mục, nên server mở hộp thoại của Windows. Đường dẫn chỉ đổi qua hộp thoại này, không nhận đường dẫn gửi từ trình duyệt.
+- **Chuyển dữ liệu khi đổi thư mục:** file được chuyển sang thư mục mới, không ghi đè file đã có. Database được sao chép bằng `VACUUM INTO` rồi dùng tiếp ngay, vị trí mới ghi vào `location.json`.
+- **Thư mục mới không được nằm trong thư mục cũ hoặc chứa thư mục cũ.**
+- **Tên team** lấy từ tên plugin: `aidd-game` → "Team Game". Agent đọc từ `agents/*.md` (frontmatter `name`, `model`, `description`).
+- **Trạng thái kết nối:** mỗi nguồn tự báo vào một sổ chung; nguồn chưa báo thì hiện nhãn của design.
+- **Chỉ nhận yêu cầu từ máy này:** server từ chối yêu cầu có `Origin` hoặc `Host` không phải localhost, để trang web khác không gọi được vào `127.0.0.1`.
+- **Chế độ demo:** database nằm trong bộ nhớ, không tạo gì trên đĩa, hiện đúng số liệu của design; các hành động đổi thư mục, thêm team, mở session không làm gì.
+
+## Success Criteria
+
+1. Chế độ demo hiện đủ 7 mục với số liệu của design, trừ các điểm lệch đã duyệt trong capability map.
+2. Bật/tắt một module đổi cả sơ đồ lẫn danh sách, còn nguyên sau khi tải lại trang, và tab thứ hai thấy trong vòng 1 giây.
+3. Đổi thư mục logs chuyển file sang thư mục mới; đổi thư mục database giữ nguyên dữ liệu và server tìm lại được sau khi khởi động lại.
+4. Thêm team từ một thư mục plugin hiện đúng danh sách agent; quét lại cập nhật sau khi sửa plugin.
+5. Yêu cầu từ `Origin` khác bị từ chối 403.
+
+## Out of Scope (Deferred)
+
+- `repos` và mô tả `flow` của team: chờ plugin AIDD thật (module `agent-runs`).
+- Nội dung thư mục logs, phân loại inbox: module `logs`.

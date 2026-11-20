@@ -33,7 +33,13 @@ describe('GET /api/health', () => {
     const app = await start();
     const response = await app.server.inject({ method: 'GET', url: '/api/health' });
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({ status: 'ok', version: '0.1.0', demo: false });
+    expect(response.json()).toEqual({
+      status: 'ok',
+      version: '0.1.0',
+      demo: false,
+      address: '127.0.0.1:0',
+      now: null,
+    });
   });
 });
 
