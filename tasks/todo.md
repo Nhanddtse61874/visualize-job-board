@@ -22,5 +22,5 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 - [ ] `sessions` — Claude Code hooks, đọc transcript `.jsonl`, mở session, nhắn cho agent
 - [ ] `agent-runs` — màn hình Agent & phase (cần plugin AIDD thật)
 - [ ] `overview` — màn hình Tổng quan
-- [ ] `notifications` — quy tắc và kênh desktop, âm thanh
+- [ ] `notifications` — lõi, kênh desktop/âm thanh, quy tắc PR và ticket đến hạn đã xong; còn nối quy tắc họp và phase
 - [ ] `mcp-server` — `list_tasks`, `get_plan`, `search_logs`

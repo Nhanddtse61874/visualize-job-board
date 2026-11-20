@@ -26,6 +26,13 @@ import { DiskLogStore, MemoryLogStore } from './modules/logs/log-store.js';
 import { seedDemoLogs } from './modules/logs/logs.demo.js';
 import { registerLogsRoutes } from './modules/logs/logs.routes.js';
 import { INBOX, LogsService } from './modules/logs/logs.service.js';
+import { WindowsDesktopNotifier, type DesktopNotifier } from './modules/notifications/desktop-notifier.js';
+import { NotificationRules } from './modules/notifications/notification-rules.js';
+import { seedDemoNotifications } from './modules/notifications/notifications.demo.js';
+import {
+  NotificationsService,
+  notificationsMigrations,
+} from './modules/notifications/notifications.service.js';
 import { AgentRunError, AgentRunner } from './modules/own-agents/agent-runner.js';
 import { seedDemoOwnRuns } from './modules/own-agents/own-runs.demo.js';
 import { OwnRunsService, ownRunsMigrations } from './modules/own-agents/own-runs.service.js';
@@ -62,12 +69,15 @@ export interface AppOptions {
   jiraSource?: JiraSource;
   /** Opens the browser for sign-in pages; tests pass a fake. */
   openUrl?: UrlOpener;
+  /** Replaces OS notifications and sound; tests pass a fake. */
+  desktop?: DesktopNotifier;
 }
 
 export interface App {
   server: FastifyInstance;
   db: DbHandle;
   bus: EventBus;
+  kv: KvRepo;
   clock: Clock;
   sync: SyncStatusRegistry;
   integrations: IntegrationRegistry;
@@ -79,6 +89,8 @@ export interface App {
   agents: AgentRunner;
   prs: PrsService;
   jira: JiraService;
+  notifications: NotificationsService;
+  notificationRules: NotificationRules;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -141,7 +153,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const { config } = options;
   const paths = config.demo ? demoHome(config.home) : ensureHome(config.home);
   const db = new DbHandle(paths.database);
-  migrate(db.get(), [...kvMigrations, ...teamsMigrations, ...ownRunsMigrations]);
+  migrate(db.get(), [...kvMigrations, ...teamsMigrations, ...ownRunsMigrations, ...notificationsMigrations]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
   const system = options.system ?? new WindowsSystemBridge();
@@ -201,6 +213,17 @@ export async function createApp(options: AppOptions): Promise<App> {
   );
   if (config.demo) jira.replace(DEMO_JIRA_ISSUES, new Date(clock.now().getTime() - 2 * MINUTE_MS));
 
+  const notifications = new NotificationsService(
+    db,
+    bus,
+    settings,
+    config.demo ? null : (options.desktop ?? new WindowsDesktopNotifier()),
+    clock,
+  );
+  const notificationRules = new NotificationRules(notifications, kv, clock);
+  if (config.demo) seedDemoNotifications(notifications);
+  else notificationRules.listen(bus);
+
   // Switching Jira on is the user's cue that they are ready to sign in.
   let jiraWasOn = settings.getAll().on.jira;
   bus.subscribe((event) => {
@@ -214,6 +237,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     new Poller(() => prs.refresh(), 5 * MINUTE_MS),
     // Only the very first refresh after installation may open the Atlassian sign-in page by itself.
     new Poller(() => jira.refresh({ interactive: jira.takeFirstSignInOffer() }), 2 * MINUTE_MS),
+    new Poller(async () => notificationRules.checkDueTickets(jira.list()), MINUTE_MS),
   ];
   const background = createBackground({ demo: config.demo, bus, storage, logs, settings, pollers });
 
@@ -267,6 +291,8 @@ export async function createApp(options: AppOptions): Promise<App> {
   server.get('/api/prs', async () => prs.list());
   server.post('/api/prs/refresh', async () => prs.refresh());
   registerJiraRoutes(server, jira, atlassian);
+  server.get('/api/notifications', async () => notifications.state());
+  server.post('/api/notifications/read-all', async () => notifications.markAllRead());
 
   const webDir =
     options.webDir && existsSync(path.join(options.webDir, 'index.html')) ? options.webDir : null;
@@ -285,6 +311,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     server,
     db,
     bus,
+    kv,
     clock,
     sync,
     integrations,
@@ -296,6 +323,8 @@ export async function createApp(options: AppOptions): Promise<App> {
     agents,
     prs,
     jira,
+    notifications,
+    notificationRules,
     paths,
     startBackground: background.start,
   };
