@@ -1,0 +1,65 @@
+# Capability Map: Dev Cockpit — V1
+
+Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc: làm đúng design, không thêm, không bỏ, trừ các điểm lệch đã được duyệt bên dưới.
+
+## Đã chốt
+
+| # | Quyết định |
+|---|---|
+| 1 | Gọi Claude bằng Claude Agent SDK, dùng đăng nhập Claude Code sẵn có trên máy. Không dùng API key. |
+| 2 | Thông tin kết nối nhập qua file `.env`. Màn hình Cài đặt không thêm ô nhập. |
+| 3 | Jira đọc qua MCP của Atlassian. Backend là MCP client, đăng nhập một lần qua trình duyệt, polling không tốn token Claude. |
+| 4 | Lịch họp đọc từ Outlook trên máy (Outlook classic đã cài, đọc qua COM), không cần token. |
+| 5 | PR & CI đọc từ GitHub bằng đăng nhập `gh` sẵn có trên máy. |
+| 6 | Tiêu chí Grade dùng nội dung mẫu trong design, lưu ở một file riêng để thay sau. |
+| 7 | "Mở session" mở terminal mới chạy `claude --resume <session-id>` trong thư mục repo. |
+| 8 | Có chế độ demo bật bằng `.env` để đối chiếu với design. Trạng thái trống chỉ hiện một dòng chữ theo style có sẵn. |
+| 9 | TypeScript toàn bộ · Node.js + Fastify tại `127.0.0.1:4000` · SQLite · WebSocket · React + Vite. |
+| 10 | Dữ liệu lưu ở `~/dev-cockpit/` (`data.db`, `logs/`, `exports/`). |
+
+## Điểm lệch so với design (đã duyệt hoặc là hệ quả của câu trả lời)
+
+| Trong design | Trong app | Lý do |
+|---|---|---|
+| Thông báo "Kênh: Claude app" và chữ "desktop · Claude app" ở sơ đồ luồng | Bỏ kênh này; sơ đồ ghi "desktop" | Bạn yêu cầu bỏ |
+| Jira "REST · polling 2 phút", "REST API · …" | "MCP · polling 2 phút", "MCP Atlassian · …" | Jira đi qua MCP |
+| Lịch Teams "Graph · calendarView", "Microsoft Graph · /me/calendarView · …" và cảnh báo quyền Calendars.Read | "Outlook · trên máy", bỏ cảnh báo quyền | Lịch đọc từ Outlook |
+| PR & CI "qua MCP có sẵn", chip "Qua MCP", "repo ở đâu cũng được (GitHub, GitLab, Azure DevOps…)" | "qua GitHub CLI", chip "Đã kết nối", "repo trên GitHub" | PR đi qua `gh` |
+
+## Giả định chưa được xác nhận
+
+1. **Transcript Teams:** Outlook và Copilot M365 không cho app local lấy transcript, nên mọi cuộc họp đi theo luồng "tải transcript tay" có sẵn trong design. Luồng lấy tự động qua Microsoft Graph vẫn được làm, và bật lên khi `.env` có tenant ID và client ID.
+2. **Plugin AIDD:** cho tới khi bạn gửi plugin, `agent-runs` đọc theo định dạng plugin chuẩn của Claude Code (`agents/*.md` có `name`, `model`) và thư mục `.planning/<công việc>/` trong repo.
+
+## Module
+
+| Module id | Trách nhiệm | Phụ thuộc |
+|---|---|---|
+| `foundation` | Server local, SQLite, đọc `.env`, bật/tắt module, kênh realtime, khung giao diện (thanh điều hướng, màu, font, thành phần dùng chung, nút "Đi tới mục") | — |
+| `settings` | Màn hình Module & cài đặt: sơ đồ luồng dữ liệu, lưu trữ local, log theo mục, team và plugin, model và effort của 4 agent, nguồn dữ liệu, thông báo | `foundation` |
+| `sessions` | Nhận Claude Code hooks, đọc transcript `.jsonl` (chat, tool, token, chi phí, context), nhận diện session thuộc agent nào, mở session, nhắn cho agent | `foundation` |
+| `agent-runs` | Quét plugin AIDD theo team, đọc file bàn giao trong `.planning/`, dựng lần chạy và phase; màn hình Agent & phase | `sessions`, `settings` |
+| `logs` | Thư mục logs: theo dõi `inbox/`, phân loại, đặt tên theo quy tắc, thời gian giữ, xuất `.md` | `foundation`, `settings` |
+| `own-agents` | Chạy Supervisor, Scribe, Planner, Assistant qua Claude Agent SDK; mỗi lần chạy là một session và một lần chạy trong `agent-runs` | `sessions`, `logs` |
+| `tasks-plan` | Màn hình Việc cá nhân & Plan: group, task, việc đơn, plan Purpose/Problem-driven + PDCA, phiên bản và hoàn tác, nhật ký hằng ngày, đề xuất của Planner | `own-agents`, `logs` |
+| `jira` | MCP client tới Atlassian, polling, ticket và sub-task của bạn | `foundation` |
+| `pr-ci` | Danh sách PR và trạng thái CI từ GitHub qua `gh` | `foundation` |
+| `meetings` | Lịch từ Outlook, tải transcript tay, lấy transcript qua Graph khi có cấu hình, note thay log, Scribe tạo bản đầy đủ và tóm tắt; màn hình Lịch họp | `own-agents`, `logs` |
+| `grade` | Màn hình Grade roles: thành viên, tiêu chí, điểm, đề xuất của Supervisor, evidence, trao đổi với agent, 1on1, radar, liên kết giữa các topic | `own-agents`, `logs`, `tasks-plan` |
+| `overview` | Màn hình Tổng quan: chỉ số, phase đang chạy, dòng thời gian, bảng Jira, PR & CI, cần bạn xử lý, việc cá nhân, Trợ lý AI, tìm kiếm, "Giao việc cho agent" | `agent-runs`, `jira`, `pr-ci`, `meetings`, `tasks-plan` |
+| `notifications` | Quy tắc thông báo và 2 kênh: desktop, âm thanh | `agent-runs`, `jira`, `pr-ci`, `meetings` |
+| `mcp-server` | MCP server của dashboard cho các session: `list_tasks`, `get_plan`, `search_logs` | `tasks-plan`, `logs`, `jira` |
+
+## Thứ tự làm
+
+`foundation` → `settings` → `sessions` → `logs` → `own-agents` → `tasks-plan` → `jira`, `pr-ci` → `meetings` → `grade` → `agent-runs` → `overview` → `notifications` → `mcp-server`
+
+`agent-runs` được lùi xuống sau `grade` để chờ plugin AIDD. Nếu plugin tới sớm hơn, module này quay lại ngay sau `sessions`.
+
+Mỗi module đi qua: spec riêng (`spec/SPEC-<module id>.md`) → kế hoạch → task → implement → kiểm chứng → commit.
+
+## Câu hỏi còn mở
+
+1. Plugin AIDD: bạn sẽ gửi sau. Cần trước khi làm `agent-runs`.
+2. MCP của Atlassian đang được cấu hình ở đâu? Tôi không tìm thấy trong cấu hình Claude Code hay Claude Desktop trên máy, nên đoán là connector của tài khoản claude.ai. Cần trước khi làm `jira`.
+3. File `support.js` mà các file prototype tham chiếu không có trong repo, nên prototype không mở được trên trình duyệt. Nếu bạn có file này hoặc ảnh chụp 6 màn hình, tôi có ảnh gốc để so sánh.
