@@ -1,13 +1,13 @@
 import { defineConfig } from 'vitest/config';
 
-const resolve = { conditions: ['source'] };
+const resolve = { conditions: ['dev-cockpit-source'] };
 
 export default defineConfig({
   test: {
     projects: [
       {
         resolve,
-        ssr: { resolve: { conditions: ['source'] } },
+        ssr: { resolve: { conditions: ['dev-cockpit-source'] } },
         test: {
           name: 'node',
           environment: 'node',

@@ -1,6 +1,7 @@
 export * from './api.js';
 export * from './events.js';
 export * from './integrations.js';
+export * from './jira.js';
 export * from './logs.js';
 export * from './period.js';
 export * from './prs.js';

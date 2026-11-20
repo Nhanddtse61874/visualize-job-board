@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch --conditions=source src/index.ts",
+    "dev": "tsx watch --conditions=dev-cockpit-source src/index.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
@@ -13,6 +13,7 @@
     "@dev-cockpit/shared": "*",
     "@fastify/static": "^10.1.12",
     "@fastify/websocket": "^11.3.7",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "better-sqlite3": "^13.2.0",
     "fastify": "^5.12.8",
     "zod": "^4.6.7"

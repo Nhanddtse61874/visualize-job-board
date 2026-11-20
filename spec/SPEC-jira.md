@@ -1,0 +1,39 @@
+# Spec: Dev Cockpit · `jira` — V1
+
+Ticket Jira của bạn cho mục "Task Jira của tôi" ở Tổng quan và cho các chỉ số, thông báo.
+
+## Phạm vi chức năng
+
+- **Nguồn:** MCP server của Atlassian (`https://mcp.atlassian.com/v2/mcp`), công cụ `searchJiraIssuesUsingJql`. Backend là MCP client, nên polling không tốn token Claude.
+- **Ticket được lấy:** ticket giao cho bạn chưa xong, ticket bạn xong trong hôm nay, và sub-task của các ticket đó (kể cả sub-task giao cho người khác).
+- **Mỗi ticket:** key, tiêu đề, loại, ưu tiên (Cao / TB / Thấp), trạng thái, hạn, ticket cha, sprint đang chạy (nếu team dùng sprint), link mở trong Jira.
+- **Đồng bộ:** 2 phút một lần khi Jira đang bật; `POST /api/jira/refresh` để đọc lại ngay. Thời điểm đồng bộ hiện ở chân thanh điều hướng.
+- **Lưu tạm:** danh sách gần nhất được lưu, nên màn hình có dữ liệu sau khi khởi động lại.
+
+## Đăng nhập
+
+Hai cách, không cần sửa giao diện:
+
+1. **Đăng nhập trình duyệt (mặc định):** lần chạy đầu tiên, hoặc mỗi khi bạn tắt rồi bật lại Jira ở Module & cài đặt, trình duyệt mở trang đăng nhập Atlassian. Đăng nhập xong, Atlassian chuyển về `http://localhost:<cổng>/api/jira/oauth/callback` và dashboard bắt đầu đọc ticket. Token được lưu trong database local và tự gia hạn.
+2. **API token:** điền `ATLASSIAN_EMAIL` và `ATLASSIAN_API_TOKEN` trong `.env`. Cách này cần admin của tổ chức bật API token cho Rovo MCP server.
+
+Khi chưa đăng nhập, nguồn Jira ở Cài đặt hiện "Chưa cấu hình" kèm hướng dẫn.
+
+## Quyết định
+
+- Tham số gọi công cụ được dựng theo schema mà server công bố, nên tham số tùy chọn mà server không biết thì không gửi.
+- Kết quả từ Atlassian là dữ liệu ngoài: chỉ đọc các trường đã biết, key sai dạng bị bỏ, và chỉ key đã kiểm tra mới được đưa vào câu JQL kế tiếp.
+- Mã trả về từ trang đăng nhập chỉ được nhận khi `state` khớp với lần đăng nhập do chính dashboard khởi tạo.
+- Token không bao giờ xuất hiện trong API, log hay kênh realtime.
+
+## Đã kiểm chứng và chưa kiểm chứng
+
+- **Đã chạy thật:** tìm điểm xác thực, đăng ký client và tạo đường dẫn đăng nhập tới `auth.atlassian.com` (PKCE S256, redirect về localhost được chấp nhận).
+- **Chưa chạy thật:** bước bạn bấm đồng ý trên trình duyệt, đổi mã lấy token, và lệnh tìm ticket thật. Các bước này cần bạn đăng nhập; phần xử lý kết quả đang được test bằng dữ liệu giả theo tên công cụ trong tài liệu Atlassian.
+
+## Success Criteria
+
+1. Ticket và sub-task hiện đúng; sub-task của người khác được đánh dấu không phải của bạn.
+2. Chưa đăng nhập: server không lỗi, nguồn Jira báo "Chưa cấu hình".
+3. Tắt Jira thì không còn kết nối nào tới Atlassian.
+4. Chế độ demo hiện 7 ticket và 7 sub-task của design, đồng bộ "2 phút trước".

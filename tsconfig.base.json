@@ -10,6 +10,6 @@
     "forceConsistentCasingInFileNames": true,
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
-    "customConditions": ["source"]
+    "customConditions": ["dev-cockpit-source"]
   }
 }

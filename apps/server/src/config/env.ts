@@ -3,17 +3,37 @@ import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 
+export const DEFAULT_ATLASSIAN_MCP_URL = 'https://mcp.atlassian.com/v2/mcp';
+
+const optionalText = z.string().trim().min(1).optional();
+
 const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
-  DEV_COCKPIT_HOME: z.string().trim().min(1).optional(),
+  DEV_COCKPIT_HOME: optionalText,
   DEMO: z.enum(['0', '1']).default('0'),
+  ATLASSIAN_MCP_URL: z.url().default(DEFAULT_ATLASSIAN_MCP_URL),
+  ATLASSIAN_EMAIL: optionalText,
+  ATLASSIAN_API_TOKEN: optionalText,
+  ATLASSIAN_SITE: optionalText,
 });
+
+/** How to reach Jira through Atlassian's MCP server. */
+export interface AtlassianConfig {
+  mcpUrl: string;
+  /** With `apiToken`: sign in with an API token instead of the browser. */
+  email?: string;
+  /** Secret. Never returned by the API, logged or sent over the realtime channel. */
+  apiToken?: string;
+  /** Part of the Jira site URL to use when the account can see several sites. */
+  site?: string;
+}
 
 export interface AppConfig {
   port: number;
   /** Root folder of local data: data.db, logs/, exports/. */
   home: string;
   demo: boolean;
+  atlassian?: AtlassianConfig;
 }
 
 export class ConfigError extends Error {}
@@ -31,6 +51,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: parsed.data.PORT,
     home: path.resolve(parsed.data.DEV_COCKPIT_HOME ?? path.join(os.homedir(), 'dev-cockpit')),
     demo: parsed.data.DEMO === '1',
+    atlassian: {
+      mcpUrl: parsed.data.ATLASSIAN_MCP_URL,
+      email: parsed.data.ATLASSIAN_EMAIL,
+      apiToken: parsed.data.ATLASSIAN_API_TOKEN,
+      site: parsed.data.ATLASSIAN_SITE,
+    },
   };
 }
 

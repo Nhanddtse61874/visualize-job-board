@@ -56,3 +56,13 @@ export class WindowsSystemBridge implements SystemBridge {
     });
   }
 }
+
+/** Opens a URL in the default browser. The URL is passed as an argument, never through a shell. */
+export async function openInBrowser(url: string): Promise<void> {
+  const parsed = new URL(url);
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')
+    throw new Error('Only web URLs can be opened');
+  await execFileAsync('rundll32.exe', ['url.dll,FileProtocolHandler', parsed.toString()], {
+    windowsHide: true,
+  });
+}

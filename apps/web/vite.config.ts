@@ -5,7 +5,7 @@ const SERVER = 'http://127.0.0.1:4000';
 
 export default defineConfig({
   plugins: [react()],
-  resolve: { conditions: ['source'] },
+  resolve: { conditions: ['dev-cockpit-source'] },
   server: {
     host: '127.0.0.1',
     port: 5173,

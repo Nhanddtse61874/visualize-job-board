@@ -1,4 +1,5 @@
 import type { IntegrationStatus } from './integrations.js';
+import type { JiraIssue } from './jira.js';
 import type { LogsOverview } from './logs.js';
 import type { PullRequest } from './prs.js';
 import type { OwnRun } from './runs.js';
@@ -16,6 +17,7 @@ export interface ServerEventPayloads {
   'logs.changed': LogsOverview;
   'own-runs.changed': OwnRun[];
   'prs.changed': PullRequest[];
+  'jira.changed': JiraIssue[];
 }
 
 export type ServerEventType = keyof ServerEventPayloads;

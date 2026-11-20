@@ -15,7 +15,7 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 ## Tiếp theo
 
 - [ ] `tasks-plan` — màn hình Việc cá nhân & Plan
-- [ ] `jira` — MCP Atlassian (cần biết MCP được cấu hình ở đâu)
+- [x] `jira` — MCP Atlassian (cần bạn đăng nhập một lần trên trình duyệt để kiểm chứng bước cuối)
 - [x] `pr-ci` — GitHub qua `gh`
 - [ ] `meetings` — màn hình Lịch họp; lịch từ Outlook, transcript tải tay hoặc qua Graph
 - [ ] `grade` — màn hình Grade roles

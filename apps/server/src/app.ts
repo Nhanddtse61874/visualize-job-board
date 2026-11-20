@@ -7,13 +7,19 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { Poller } from './background/poller.js';
 import { DEMO_NOW, fixedClock, systemClock, type Clock } from './clock.js';
-import type { AppConfig } from './config/env.js';
+import { DEFAULT_ATLASSIAN_MCP_URL, type AppConfig } from './config/env.js';
 import { DbHandle, migrate } from './db/database.js';
 import { KvRepo, kvMigrations } from './db/kv.repo.js';
 import { IntegrationRegistry } from './integrations/registry.js';
 import { ClaudeAgentSdkClient } from './llm/claude-agent-sdk.client.js';
 import { DemoLlmClient } from './llm/demo-llm.client.js';
 import type { LlmClient } from './llm/llm-client.js';
+import { AtlassianMcpConnector, type UrlOpener } from './modules/jira/atlassian-mcp.js';
+import type { JiraSource } from './modules/jira/jira-source.js';
+import { DEMO_JIRA_ISSUES } from './modules/jira/jira.demo.js';
+import { registerJiraRoutes } from './modules/jira/jira.routes.js';
+import { JiraService } from './modules/jira/jira.service.js';
+import { AtlassianMcpJiraSource } from './modules/jira/mcp-jira-source.js';
 import { ExportsService } from './modules/logs/exports.service.js';
 import { InboxWatcher } from './modules/logs/inbox-watcher.js';
 import { DiskLogStore, MemoryLogStore } from './modules/logs/log-store.js';
@@ -38,7 +44,7 @@ import { EventBus } from './realtime/event-bus.js';
 import { SyncStatusRegistry } from './realtime/sync-status.js';
 import { registerLocalOnlyGuard } from './security/local-only.js';
 import { demoHome, ensureHome, type HomePaths } from './storage/home.js';
-import { WindowsSystemBridge, type SystemBridge } from './system/system.js';
+import { WindowsSystemBridge, openInBrowser, type SystemBridge } from './system/system.js';
 import { APP_VERSION } from './version.js';
 
 export interface AppOptions {
@@ -52,6 +58,10 @@ export interface AppOptions {
   llm?: LlmClient;
   /** Replaces the GitHub CLI; tests pass a fake. */
   prSource?: PrSource;
+  /** Replaces the Atlassian MCP server; tests pass a fake. */
+  jiraSource?: JiraSource;
+  /** Opens the browser for sign-in pages; tests pass a fake. */
+  openUrl?: UrlOpener;
 }
 
 export interface App {
@@ -68,6 +78,7 @@ export interface App {
   ownRuns: OwnRunsService;
   agents: AgentRunner;
   prs: PrsService;
+  jira: JiraService;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -173,7 +184,37 @@ export async function createApp(options: AppOptions): Promise<App> {
   );
   if (config.demo) prs.replace(DEMO_PRS);
 
-  const pollers = [new Poller(() => prs.refresh(), 5 * MINUTE_MS)];
+  const atlassian = new AtlassianMcpConnector(
+    config.atlassian ?? { mcpUrl: DEFAULT_ATLASSIAN_MCP_URL },
+    kv,
+    `http://localhost:${config.port}/api/jira/oauth/callback`,
+    options.openUrl ?? openInBrowser,
+  );
+  const jira = new JiraService(
+    options.jiraSource ??
+      (config.demo ? null : new AtlassianMcpJiraSource(atlassian.connect, config.atlassian?.site)),
+    kv,
+    bus,
+    settings,
+    integrations,
+    sync,
+  );
+  if (config.demo) jira.replace(DEMO_JIRA_ISSUES, new Date(clock.now().getTime() - 2 * MINUTE_MS));
+
+  // Switching Jira on is the user's cue that they are ready to sign in.
+  let jiraWasOn = settings.getAll().on.jira;
+  bus.subscribe((event) => {
+    if (event.type !== 'settings.changed') return;
+    const isOn = event.payload.on.jira;
+    if (isOn && !jiraWasOn) void jira.refresh({ interactive: true });
+    jiraWasOn = isOn;
+  });
+
+  const pollers = [
+    new Poller(() => prs.refresh(), 5 * MINUTE_MS),
+    // Only the very first refresh after installation may open the Atlassian sign-in page by itself.
+    new Poller(() => jira.refresh({ interactive: jira.takeFirstSignInOffer() }), 2 * MINUTE_MS),
+  ];
   const background = createBackground({ demo: config.demo, bus, storage, logs, settings, pollers });
 
   const server = Fastify({ logger: options.logger ?? false });
@@ -225,6 +266,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   server.get('/api/own-runs', async () => ownRuns.list());
   server.get('/api/prs', async () => prs.list());
   server.post('/api/prs/refresh', async () => prs.refresh());
+  registerJiraRoutes(server, jira, atlassian);
 
   const webDir =
     options.webDir && existsSync(path.join(options.webDir, 'index.html')) ? options.webDir : null;
@@ -253,6 +295,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ownRuns,
     agents,
     prs,
+    jira,
     paths,
     startBackground: background.start,
   };
