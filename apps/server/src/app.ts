@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
-import type { ApiErrorBody, HealthResponse } from '@dev-cockpit/shared';
+import type { ApiErrorBody, HealthResponse, LogCategoryId } from '@dev-cockpit/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
 import { DEMO_NOW, fixedClock, systemClock, type Clock } from './clock.js';
@@ -10,6 +10,12 @@ import type { AppConfig } from './config/env.js';
 import { DbHandle, migrate } from './db/database.js';
 import { KvRepo, kvMigrations } from './db/kv.repo.js';
 import { IntegrationRegistry } from './integrations/registry.js';
+import { ExportsService } from './modules/logs/exports.service.js';
+import { InboxWatcher } from './modules/logs/inbox-watcher.js';
+import { DiskLogStore, MemoryLogStore } from './modules/logs/log-store.js';
+import { seedDemoLogs } from './modules/logs/logs.demo.js';
+import { registerLogsRoutes } from './modules/logs/logs.routes.js';
+import { INBOX, LogsService } from './modules/logs/logs.service.js';
 import { registerSettingsRoutes } from './modules/settings/settings.routes.js';
 import { SettingsService } from './modules/settings/settings.service.js';
 import { DEMO_STORAGE_INFO } from './modules/storage/storage.demo.js';
@@ -44,7 +50,10 @@ export interface App {
   settings: SettingsService;
   storage: StorageService;
   teams: TeamsService;
+  logs: LogsService;
   paths: HomePaths;
+  /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
+  startBackground(): void;
 }
 
 /** Paths owned by the server; anything else falls back to the web app. */
@@ -53,6 +62,45 @@ const HOST = '127.0.0.1';
 
 function errorBody(code: string, message: string): ApiErrorBody {
   return { error: { code, message } };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Work that runs without a request: the inbox watcher and the daily retention sweep. */
+function createBackground(deps: {
+  demo: boolean;
+  bus: EventBus;
+  storage: StorageService;
+  logs: LogsService;
+  settings: SettingsService;
+}): { start(): void; stop(): void } {
+  const watcher = new InboxWatcher(
+    () => deps.storage.inboxDir(),
+    () => deps.logs.changed(),
+  );
+  let timer: ReturnType<typeof setInterval> | null = null;
+  let unsubscribe: (() => void) | null = null;
+  const sweep = (): void => {
+    deps.logs.applyRetention(deps.settings.getAll().logs);
+  };
+  return {
+    start() {
+      if (deps.demo || timer) return;
+      watcher.start();
+      unsubscribe = deps.bus.subscribe((event) => {
+        if (event.type === 'storage.changed') watcher.restart();
+      });
+      sweep();
+      timer = setInterval(sweep, DAY_MS);
+      timer.unref();
+    },
+    stop() {
+      watcher.stop();
+      unsubscribe?.();
+      if (timer) clearInterval(timer);
+      timer = null;
+    },
+  };
 }
 
 /** The composition root: builds every service and registers every route. */
@@ -72,13 +120,25 @@ export async function createApp(options: AppOptions): Promise<App> {
   const storage = new StorageService(paths, db, kv, bus, system);
   const teams = new TeamsService(db, bus, system);
 
+  const logStore = config.demo
+    ? new MemoryLogStore()
+    : new DiskLogStore((folder) =>
+        folder === INBOX ? storage.inboxDir() : storage.logCategoryDir(folder as LogCategoryId),
+      );
+  const logs = new LogsService(logStore, bus, clock);
+  const exportsService = new ExportsService(config.demo ? null : () => storage.exportsDir());
+
   if (config.demo) {
     storage.useDemoInfo(DEMO_STORAGE_INFO);
     seedDemoTeams(teams);
+    seedDemoLogs(logs);
   }
+
+  const background = createBackground({ demo: config.demo, bus, storage, logs, settings });
 
   const server = Fastify({ logger: options.logger ?? false });
   server.addHook('onClose', async () => {
+    background.stop();
     db.close();
   });
   registerLocalOnlyGuard(server);
@@ -117,6 +177,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   registerSettingsRoutes(server, settings);
   registerStorageRoutes(server, storage);
   registerTeamsRoutes(server, teams, { clock, demo: config.demo });
+  registerLogsRoutes(server, logs, exportsService);
 
   const webDir =
     options.webDir && existsSync(path.join(options.webDir, 'index.html')) ? options.webDir : null;
@@ -131,5 +192,18 @@ export async function createApp(options: AppOptions): Promise<App> {
     return reply.status(404).send(errorBody('not_found', 'Không tìm thấy'));
   });
 
-  return { server, db, bus, clock, sync, integrations, settings, storage, teams, paths };
+  return {
+    server,
+    db,
+    bus,
+    clock,
+    sync,
+    integrations,
+    settings,
+    storage,
+    teams,
+    logs,
+    paths,
+    startBackground: background.start,
+  };
 }

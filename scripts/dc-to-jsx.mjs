@@ -38,10 +38,13 @@ function attrName(name) {
 
 function attrValue(name, value) {
   const pure = value.match(PURE);
-  if (name === 'style') return `{css(${pure ? expr(pure[1]) : JSON.stringify(value.replace(/\s+/g, ' ').trim())})}`;
+  if (name === 'style')
+    return `{css(${pure ? expr(pure[1]) : JSON.stringify(value.replace(/\s+/g, ' ').trim())})}`;
   if (pure) return `{${expr(pure[1])}}`;
   if (value.includes('{{')) {
-    const template = value.replace(/`/g, '\\`').replace(/\{\{([^}]+)\}\}/g, (_, inner) => '${' + expr(inner) + '}');
+    const template = value
+      .replace(/`/g, '\\`')
+      .replace(/\{\{([^}]+)\}\}/g, (_, inner) => '${' + expr(inner) + '}');
     return '{`' + template + '`}';
   }
   if (NUMERIC_ATTRS.has(name)) return `{${value}}`;

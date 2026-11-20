@@ -1,4 +1,5 @@
 import type { IntegrationStatus } from './integrations.js';
+import type { LogsOverview } from './logs.js';
 import type { Settings } from './settings.js';
 import type { StorageInfo } from './storage.js';
 import type { Team } from './teams.js';
@@ -10,6 +11,7 @@ export interface ServerEventPayloads {
   'storage.changed': StorageInfo;
   'teams.changed': Team[];
   'integrations.changed': IntegrationStatus[];
+  'logs.changed': LogsOverview;
 }
 
 export type ServerEventType = keyof ServerEventPayloads;

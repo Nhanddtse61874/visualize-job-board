@@ -18,6 +18,7 @@ async function main(): Promise<void> {
   process.on('SIGTERM', shutdown);
 
   await app.server.listen({ host: HOST, port: config.port });
+  app.startBackground();
 }
 
 main().catch((error: unknown) => {
