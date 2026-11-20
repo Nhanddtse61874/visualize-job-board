@@ -10,7 +10,7 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 ## Đang làm
 
 - [x] `logs` — thư mục logs: cấu trúc mục, quy tắc tên file, inbox, đọc/ghi/tìm, thời gian giữ, xuất `.md`
-- [ ] `own-agents` — chạy Supervisor, Scribe, Planner, Assistant qua Claude Agent SDK; ghi nhận mỗi lần chạy
+- [x] `own-agents` — chạy Supervisor, Scribe, Planner, Assistant qua Claude Agent SDK; ghi nhận mỗi lần chạy
 
 ## Tiếp theo
 

@@ -10,12 +10,18 @@ import type { AppConfig } from './config/env.js';
 import { DbHandle, migrate } from './db/database.js';
 import { KvRepo, kvMigrations } from './db/kv.repo.js';
 import { IntegrationRegistry } from './integrations/registry.js';
+import { ClaudeAgentSdkClient } from './llm/claude-agent-sdk.client.js';
+import { DemoLlmClient } from './llm/demo-llm.client.js';
+import type { LlmClient } from './llm/llm-client.js';
 import { ExportsService } from './modules/logs/exports.service.js';
 import { InboxWatcher } from './modules/logs/inbox-watcher.js';
 import { DiskLogStore, MemoryLogStore } from './modules/logs/log-store.js';
 import { seedDemoLogs } from './modules/logs/logs.demo.js';
 import { registerLogsRoutes } from './modules/logs/logs.routes.js';
 import { INBOX, LogsService } from './modules/logs/logs.service.js';
+import { AgentRunError, AgentRunner } from './modules/own-agents/agent-runner.js';
+import { seedDemoOwnRuns } from './modules/own-agents/own-runs.demo.js';
+import { OwnRunsService, ownRunsMigrations } from './modules/own-agents/own-runs.service.js';
 import { registerSettingsRoutes } from './modules/settings/settings.routes.js';
 import { SettingsService } from './modules/settings/settings.service.js';
 import { DEMO_STORAGE_INFO } from './modules/storage/storage.demo.js';
@@ -38,6 +44,8 @@ export interface AppOptions {
   logger?: boolean;
   /** Replaces native dialogs and terminals; tests pass a fake. */
   system?: SystemBridge;
+  /** Replaces the calls to Claude; tests pass a fake. */
+  llm?: LlmClient;
 }
 
 export interface App {
@@ -51,6 +59,8 @@ export interface App {
   storage: StorageService;
   teams: TeamsService;
   logs: LogsService;
+  ownRuns: OwnRunsService;
+  agents: AgentRunner;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -108,7 +118,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const { config } = options;
   const paths = config.demo ? demoHome(config.home) : ensureHome(config.home);
   const db = new DbHandle(paths.database);
-  migrate(db.get(), [...kvMigrations, ...teamsMigrations]);
+  migrate(db.get(), [...kvMigrations, ...teamsMigrations, ...ownRunsMigrations]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
   const system = options.system ?? new WindowsSystemBridge();
@@ -128,7 +138,14 @@ export async function createApp(options: AppOptions): Promise<App> {
   const logs = new LogsService(logStore, bus, clock);
   const exportsService = new ExportsService(config.demo ? null : () => storage.exportsDir());
 
+  const demoLlm = new DemoLlmClient();
+  const llm = options.llm ?? (config.demo ? demoLlm : new ClaudeAgentSdkClient());
+  const ownRuns = new OwnRunsService(db, bus);
+  const agents = new AgentRunner(settings, llm, ownRuns, clock);
+  if (!config.demo) ownRuns.failInterrupted();
+
   if (config.demo) {
+    seedDemoOwnRuns(ownRuns);
     storage.useDemoInfo(DEMO_STORAGE_INFO);
     seedDemoTeams(teams);
     seedDemoLogs(logs);
@@ -149,6 +166,10 @@ export async function createApp(options: AppOptions): Promise<App> {
         .map((issue) => `${issue.path.join('.') || 'body'}: ${issue.message}`)
         .join('; ');
       return reply.status(400).send(errorBody('invalid_request', detail));
+    }
+    if (error instanceof AgentRunError) {
+      // An agent run failed: the message says why and is safe to show.
+      return reply.status(502).send(errorBody('agent_failed', error.message));
     }
     const status = (error as { statusCode?: number }).statusCode ?? 500;
     if (status >= 500) {
@@ -178,6 +199,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   registerStorageRoutes(server, storage);
   registerTeamsRoutes(server, teams, { clock, demo: config.demo });
   registerLogsRoutes(server, logs, exportsService);
+  server.get('/api/own-runs', async () => ownRuns.list());
 
   const webDir =
     options.webDir && existsSync(path.join(options.webDir, 'index.html')) ? options.webDir : null;
@@ -203,6 +225,8 @@ export async function createApp(options: AppOptions): Promise<App> {
     storage,
     teams,
     logs,
+    ownRuns,
+    agents,
     paths,
     startBackground: background.start,
   };
