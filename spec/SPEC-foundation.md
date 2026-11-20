@@ -22,9 +22,9 @@ Người dùng là một developer, chạy app trên máy của chính mình (Wi
 | Ngôn ngữ | TypeScript (strict) cho cả server và giao diện |
 | Runtime | Node.js 24 (đang có trên máy: 24.14.1), npm workspaces |
 | Server | Fastify, `@fastify/websocket`, `@fastify/static` |
-| Database | SQLite qua `better-sqlite3`, migration bằng file `.sql` đánh số |
+| Database | SQLite qua `better-sqlite3`; mỗi module khai báo migration đánh số của mình trong mã TypeScript |
 | Kiểm tra dữ liệu | `zod` cho `.env`, cho body của API và cho sự kiện realtime |
-| Giao diện | React + Vite, React Router, CSS Modules |
+| Giao diện | React + Vite, React Router; style giữ nguyên chuỗi inline của prototype qua helper `css()`, quy tắc chung nằm trong `global.css` |
 | Font | Inter và JetBrains Mono, như design |
 | Test | Vitest (unit, API), Testing Library (component), Playwright (chạy trên trình duyệt) |
 | Lint | ESLint + Prettier |
@@ -51,12 +51,12 @@ apps/server/src/
   index.ts            → khởi động server
   config/             → đọc và kiểm tra .env
   db/                 → kết nối SQLite, chạy migration
-  db/migrations/      → 0001_init.sql, …
+  test/               → tiện ích dùng chung cho test
   realtime/           → kênh WebSocket, kiểu sự kiện
   modules/<id>/       → mỗi module trong capability map một thư mục (route, service, repo)
 apps/web/src/
   app/                → router, layout, thanh điều hướng
-  styles/tokens.css   → màu, font, bo góc lấy từ design
+  styles/global.css   → quy tắc chung và keyframes lấy từ design
   components/         → thành phần dùng chung
   pages/<id>/         → mỗi màn hình một thư mục
   lib/                → gọi API, hook realtime
