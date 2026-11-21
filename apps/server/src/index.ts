@@ -7,7 +7,8 @@ const HOST = '127.0.0.1';
 const repoRoot = path.resolve(import.meta.dirname, '../../..');
 
 async function main(): Promise<void> {
-  loadEnvFile(path.join(repoRoot, '.env'));
+  // Offline runs (browser tests) take everything from their own environment, never the user's .env.
+  if (process.env.DEV_COCKPIT_OFFLINE !== '1') loadEnvFile(path.join(repoRoot, '.env'));
   const config = loadConfig();
   const app = await createApp({ config, webDir: path.join(repoRoot, 'apps/web/dist'), logger: true });
 

@@ -175,6 +175,8 @@ function createBackground(deps: {
 /** The composition root: builds every service and registers every route. */
 export async function createApp(options: AppOptions): Promise<App> {
   const { config } = options;
+  /** Whether real external sources (Claude, gh, Atlassian, the desktop) may be used at all. */
+  const external = !config.demo && !config.offline;
   const paths = config.demo ? demoHome(config.home) : ensureHome(config.home);
   const db = new DbHandle(paths.database);
   migrate(db.get(), [
@@ -187,7 +189,11 @@ export async function createApp(options: AppOptions): Promise<App> {
   ]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
-  const system = options.system ?? new WindowsSystemBridge();
+  const system =
+    options.system ??
+    (config.offline
+      ? { pickFolder: async () => null, openTerminal: async () => undefined }
+      : new WindowsSystemBridge());
   const bus = new EventBus();
   const kv = new KvRepo(db);
   const sync = new SyncStatusRegistry(bus);
@@ -208,7 +214,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const llm = options.llm ?? (config.demo ? demoLlm : new ClaudeAgentSdkClient());
   const ownRuns = new OwnRunsService(db, bus);
   // Demo mode answers from canned data and never reaches Claude, so the switch does not apply to it.
-  const agents = new AgentRunner(settings, llm, ownRuns, clock, config.demo || !config.claudeOff);
+  const agents = new AgentRunner(settings, llm, ownRuns, clock, config.demo || !config.offline);
   if (!config.demo) ownRuns.failInterrupted();
   const tasksStore = new TasksPlanStore(db);
   const tasks = new TasksPlanService({ store: tasksStore, bus, clock, settings, logs, agents, ownRuns });
@@ -222,7 +228,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   }
 
   const prs = new PrsService(
-    options.prSource ?? (config.demo ? null : new GhPrSource()),
+    options.prSource ?? (external ? new GhPrSource() : null),
     kv,
     bus,
     settings,
@@ -235,11 +241,11 @@ export async function createApp(options: AppOptions): Promise<App> {
     config.atlassian ?? { mcpUrl: DEFAULT_ATLASSIAN_MCP_URL },
     kv,
     `http://localhost:${config.port}/api/jira/oauth/callback`,
-    options.openUrl ?? openInBrowser,
+    options.openUrl ?? (external ? openInBrowser : async () => undefined),
   );
   const jira = new JiraService(
     options.jiraSource ??
-      (config.demo ? null : new AtlassianMcpJiraSource(atlassian.connect, config.atlassian?.site)),
+      (external ? new AtlassianMcpJiraSource(atlassian.connect, config.atlassian?.site) : null),
     kv,
     bus,
     settings,
@@ -252,7 +258,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     db,
     bus,
     settings,
-    config.demo ? null : (options.desktop ?? new WindowsDesktopNotifier()),
+    config.demo ? null : (options.desktop ?? (external ? new WindowsDesktopNotifier() : null)),
     clock,
   );
   const notificationRules = new NotificationRules(notifications, kv, clock);
@@ -275,7 +281,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const assistant = new AssistantService(
     db,
     agents,
-    config.demo ? null : (options.launcher ?? new WindowsSessionLauncher()),
+    config.demo ? null : (options.launcher ?? (external ? new WindowsSessionLauncher() : null)),
     {
       snapshot: () => ({
         now: localStamp(clock.now()),

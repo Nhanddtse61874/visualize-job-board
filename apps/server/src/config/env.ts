@@ -11,7 +11,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(4000),
   DEV_COCKPIT_HOME: optionalText,
   DEMO: z.enum(['0', '1']).default('0'),
-  DEV_COCKPIT_CLAUDE: z.enum(['on', 'off']).default('on'),
+  DEV_COCKPIT_OFFLINE: z.enum(['0', '1']).default('0'),
   ATLASSIAN_MCP_URL: z.url().default(DEFAULT_ATLASSIAN_MCP_URL),
   ATLASSIAN_EMAIL: optionalText,
   ATLASSIAN_API_TOKEN: optionalText,
@@ -34,8 +34,11 @@ export interface AppConfig {
   /** Root folder of local data: data.db, logs/, exports/. */
   home: string;
   demo: boolean;
-  /** True when the dashboard's own agents must not call Claude; browser tests run this way. */
-  claudeOff?: boolean;
+  /**
+   * Real storage and logic, but nothing leaves the process: no Claude, GitHub CLI, Atlassian,
+   * desktop notification, terminal or native dialog. Browser tests run this way.
+   */
+  offline?: boolean;
   atlassian?: AtlassianConfig;
 }
 
@@ -54,7 +57,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     port: parsed.data.PORT,
     home: path.resolve(parsed.data.DEV_COCKPIT_HOME ?? path.join(os.homedir(), 'dev-cockpit')),
     demo: parsed.data.DEMO === '1',
-    claudeOff: parsed.data.DEV_COCKPIT_CLAUDE === 'off',
+    offline: parsed.data.DEV_COCKPIT_OFFLINE === '1',
     atlassian: {
       mcpUrl: parsed.data.ATLASSIAN_MCP_URL,
       email: parsed.data.ATLASSIAN_EMAIL,

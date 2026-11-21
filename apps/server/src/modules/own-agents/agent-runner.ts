@@ -25,7 +25,7 @@ export class AgentDisabledError extends Error {
 export class ClaudeOffError extends Error {
   readonly statusCode = 400;
   constructor() {
-    super('Claude đang tắt trên máy này (DEV_COCKPIT_CLAUDE=off).');
+    super('Claude đang tắt trên máy này (DEV_COCKPIT_OFFLINE=1).');
   }
 }
 

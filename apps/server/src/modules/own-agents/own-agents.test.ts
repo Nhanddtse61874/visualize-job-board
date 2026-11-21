@@ -12,7 +12,7 @@ const temp = makeTempHome();
 const apps: App[] = [];
 
 async function start(
-  options: { llm?: DemoLlmClient; demo?: boolean; home?: string; claudeOff?: boolean } = {},
+  options: { llm?: DemoLlmClient; demo?: boolean; home?: string; offline?: boolean } = {},
 ) {
   const llm = options.llm ?? new DemoLlmClient();
   const app = await createApp({
@@ -20,7 +20,7 @@ async function start(
       port: 4000,
       home: options.home ?? temp.create(),
       demo: options.demo ?? false,
-      claudeOff: options.claudeOff,
+      offline: options.offline,
     },
     system: { pickFolder: async () => null, openTerminal: async () => undefined },
     llm: options.demo ? undefined : llm,
@@ -119,8 +119,8 @@ describe('AgentRunner', () => {
     expect(llm.requests).toEqual([]);
   });
 
-  it('treats every agent as switched off while Claude is off for the whole server', async () => {
-    const { app, llm } = await start({ claudeOff: true });
+  it('treats every agent as switched off while the server is offline', async () => {
+    const { app, llm } = await start({ offline: true });
 
     expect(app.agents.isEnabled('scribe')).toBe(false);
     await expect(app.agents.run(job)).rejects.toBeInstanceOf(ClaudeOffError);

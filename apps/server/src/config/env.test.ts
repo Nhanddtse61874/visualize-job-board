@@ -39,9 +39,9 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ATLASSIAN_MCP_URL: 'not a url' })).toThrow('ATLASSIAN_MCP_URL');
   });
 
-  it('lets Claude be switched off for the whole server', () => {
-    expect(loadConfig({}).claudeOff).toBe(false);
-    expect(loadConfig({ DEV_COCKPIT_CLAUDE: 'off' }).claudeOff).toBe(true);
+  it('reads the offline switch used by browser tests', () => {
+    expect(loadConfig({}).offline).toBe(false);
+    expect(loadConfig({ DEV_COCKPIT_OFFLINE: '1' }).offline).toBe(true);
   });
 
   it('treats blank values as missing', () => {
