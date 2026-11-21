@@ -14,6 +14,11 @@ import { IntegrationRegistry } from './integrations/registry.js';
 import { ClaudeAgentSdkClient } from './llm/claude-agent-sdk.client.js';
 import { DemoLlmClient } from './llm/demo-llm.client.js';
 import type { LlmClient } from './llm/llm-client.js';
+import { loadCriteria } from './modules/grade/grade.criteria.js';
+import { seedDemoGrade } from './modules/grade/grade.demo.js';
+import { GradeRepo, gradeMigrations } from './modules/grade/grade.repo.js';
+import { registerGradeRoutes } from './modules/grade/grade.routes.js';
+import { GradeService } from './modules/grade/grade.service.js';
 import { AtlassianMcpConnector, type UrlOpener } from './modules/jira/atlassian-mcp.js';
 import type { JiraSource } from './modules/jira/jira-source.js';
 import { DEMO_JIRA_ISSUES } from './modules/jira/jira.demo.js';
@@ -105,6 +110,7 @@ export interface App {
   notificationRules: NotificationRules;
   assistant: AssistantService;
   overview: OverviewService;
+  grade: GradeService;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -173,6 +179,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ...ownRunsMigrations,
     ...notificationsMigrations,
     ...assistantMigrations,
+    ...gradeMigrations,
   ]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
@@ -277,6 +284,19 @@ export async function createApp(options: AppOptions): Promise<App> {
   if (config.demo) seedDemoAssistant(assistant, demoLlm);
   else assistant.failInterrupted();
 
+  const gradeRepo = new GradeRepo(db);
+  const grade = new GradeService(gradeRepo, agents, ownRuns, logs, bus, clock, {
+    criteria: () => loadCriteria(paths.home, config.demo),
+    logsDir: () => (config.demo ? undefined : storage.logsDir()),
+    // The design shows the running state for a moment before the proposals appear.
+    evaluateDelayMs: config.demo ? 1600 : 0,
+  });
+  if (config.demo) seedDemoGrade(grade, gradeRepo, logs, demoLlm);
+  else {
+    grade.ensureDefaults();
+    grade.failInterrupted();
+  }
+
   // Whatever a module announces may be shown on the Overview, so the screen is told to reload.
   const NOT_ON_OVERVIEW = new Set([
     'overview.changed',
@@ -348,6 +368,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   server.post('/api/prs/refresh', async () => prs.refresh());
   registerJiraRoutes(server, jira, atlassian);
   registerOverviewRoutes(server, overview, assistant);
+  registerGradeRoutes(server, grade);
   server.get('/api/notifications', async () => notifications.state());
   server.post('/api/notifications/read-all', async () => notifications.markAllRead());
 
@@ -384,6 +405,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     notificationRules,
     assistant,
     overview,
+    grade,
     paths,
     startBackground: background.start,
   };

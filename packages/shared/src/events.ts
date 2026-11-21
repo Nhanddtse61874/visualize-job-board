@@ -1,3 +1,4 @@
+import type { GradeState } from './grade.js';
 import type { IntegrationStatus } from './integrations.js';
 import type { JiraIssue } from './jira.js';
 import type { LogsOverview } from './logs.js';
@@ -22,6 +23,7 @@ export interface ServerEventPayloads {
   'notifications.changed': NotificationsState;
   /** Something the Overview shows changed; the screen reloads its data. */
   'overview.changed': { at: string };
+  'grade.changed': GradeState;
 }
 
 export type ServerEventType = keyof ServerEventPayloads;
