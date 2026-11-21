@@ -48,6 +48,20 @@ import { registerOverviewRoutes } from './modules/overview/overview.routes.js';
 import { OverviewService } from './modules/overview/overview.service.js';
 import { WindowsSessionLauncher } from './modules/overview/session-launcher.js';
 import { registerMcpServer } from './modules/mcp-server/mcp-server.js';
+import { DisabledCalendarSource, type CalendarSource } from './modules/meetings/calendar-source.js';
+import { CalendarSync, createMeetingsJobs } from './modules/meetings/calendar-sync.js';
+import {
+  DEMO_PACE,
+  DemoTranscriptSource,
+  demoScribeAnswer,
+  seedDemoMeetings,
+} from './modules/meetings/meetings.demo.js';
+import { meetingsOverviewPart } from './modules/meetings/meetings-adapters.js';
+import { registerMeetingsRoutes } from './modules/meetings/meetings.routes.js';
+import { MeetingsService, meetingsMigrations } from './modules/meetings/meetings.service.js';
+import { OutlookCalendarSource } from './modules/meetings/outlook-calendar-source.js';
+import { SCRIBE_MEETING_LOG_TASK } from './modules/meetings/scribe-log.js';
+import { UnavailableTranscriptSource, type TranscriptSource } from './modules/meetings/transcript-source.js';
 import { AgentRunError, AgentRunner } from './modules/own-agents/agent-runner.js';
 import { seedDemoOwnRuns } from './modules/own-agents/own-runs.demo.js';
 import { OwnRunsService, ownRunsMigrations } from './modules/own-agents/own-runs.service.js';
@@ -105,6 +119,10 @@ export interface AppOptions {
   claudeHome?: string | null;
   /** Sends messages into Claude Code sessions (default: the Claude Agent SDK). Tests pass a fake; null switches sending off. */
   messenger?: SessionMessenger | null;
+  /** Replaces Outlook as the calendar; tests pass a fake. */
+  calendar?: CalendarSource;
+  /** Replaces the source of Teams transcripts; tests pass a fake. */
+  transcripts?: TranscriptSource;
 }
 
 export interface App {
@@ -131,6 +149,8 @@ export interface App {
   tasks: TasksPlanService;
   sessions: SessionsService;
   agentRuns: AgentRunsService;
+  meetings: MeetingsService;
+  calendarSync: CalendarSync;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -156,6 +176,8 @@ function createBackground(deps: {
   settings: SettingsService;
   /** Sources that are read on an interval. */
   pollers: Poller[];
+  /** Background work of other modules, started and stopped together with the rest. */
+  jobs: { start(): void; stop(): void }[];
 }): { start(): void; stop(): void } {
   const watcher = new InboxWatcher(
     () => deps.storage.inboxDir(),
@@ -177,11 +199,13 @@ function createBackground(deps: {
       sweep();
       timer = setInterval(sweep, DAY_MS);
       timer.unref();
+      for (const job of deps.jobs) job.start();
     },
     stop() {
       watcher.stop();
       for (const poller of deps.pollers) poller.stop();
       unsubscribe?.();
+      for (const job of deps.jobs) job.stop();
       if (timer) clearInterval(timer);
       timer = null;
     },
@@ -206,6 +230,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ...assistantMigrations,
     ...tasksPlanMigrations,
     ...sessionsMigrations,
+    ...meetingsMigrations,
   ]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
@@ -241,12 +266,32 @@ export async function createApp(options: AppOptions): Promise<App> {
   const tasksStore = new TasksPlanStore(db);
   const tasks = new TasksPlanService({ store: tasksStore, bus, clock, settings, logs, agents, ownRuns });
 
+  const calendar =
+    options.calendar ?? (external ? new OutlookCalendarSource() : new DisabledCalendarSource());
+  const transcripts =
+    options.transcripts ?? (config.demo ? new DemoTranscriptSource() : new UnavailableTranscriptSource());
+  const meetings = new MeetingsService({
+    db,
+    bus,
+    clock,
+    settings,
+    logs,
+    agents,
+    ownRuns,
+    transcripts,
+    pace: config.demo ? DEMO_PACE : undefined,
+  });
+  const calendarSync = new CalendarSync({ source: calendar, meetings, settings, sync, integrations, clock });
+  if (!config.demo) meetings.recoverInterrupted();
+
   if (config.demo) {
     seedDemoOwnRuns(ownRuns);
     storage.useDemoInfo(DEMO_STORAGE_INFO);
     seedDemoTeams(teams);
     seedDemoLogs(logs);
     seedDemoTasksPlan(tasksStore, demoLlm);
+    seedDemoMeetings({ meetings, logs, sync, clock });
+    demoLlm.register(SCRIBE_MEETING_LOG_TASK, demoScribeAnswer);
   }
 
   const prs = new PrsService(
@@ -337,6 +382,7 @@ export async function createApp(options: AppOptions): Promise<App> {
         ...EMPTY_SOURCES,
         ...tasksOverviewPart(tasks, clock),
         ...agentRunsOverviewPart(agentRuns, clock),
+        ...meetingsOverviewPart(meetings),
       };
   const assistant = new AssistantService(
     db,
@@ -390,6 +436,9 @@ export async function createApp(options: AppOptions): Promise<App> {
     // Followed by agent-runs.changed whenever it matters to the Overview.
     'sessions.changed',
     'agent-runs.notice',
+    // Reminders; meetings.changed covers what the Overview shows.
+    'meetings.starting',
+    'meetings.transcript-needed',
     'settings.changed',
     'storage.changed',
     'teams.changed',
@@ -406,7 +455,17 @@ export async function createApp(options: AppOptions): Promise<App> {
     new Poller(() => assistant.launchDue(), MINUTE_MS),
     new Poller(() => dailyBrief.ensureToday(), 10 * MINUTE_MS),
   ];
-  const background = createBackground({ demo: config.demo, bus, storage, logs, settings, pollers });
+  const background = createBackground({
+    demo: config.demo,
+    bus,
+    storage,
+    logs,
+    settings,
+    pollers,
+    jobs: [
+      createMeetingsJobs({ calendar: calendarSync, meetings, transcripts, integrations, settings, bus }),
+    ],
+  });
 
   const server = Fastify({ logger: options.logger ?? false });
   server.addHook('onClose', async () => {
@@ -466,6 +525,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   registerTasksPlanRoutes(server, tasks);
   registerSessionsRoutes(server, sessions);
   registerAgentRunsRoutes(server, agentRuns);
+  registerMeetingsRoutes(server, meetings);
 
   const webDir =
     options.webDir && existsSync(path.join(options.webDir, 'index.html')) ? options.webDir : null;
@@ -504,6 +564,8 @@ export async function createApp(options: AppOptions): Promise<App> {
     tasks,
     sessions,
     agentRuns,
+    meetings,
+    calendarSync,
     paths,
     startBackground: () => {
       background.start();

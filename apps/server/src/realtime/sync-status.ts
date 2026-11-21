@@ -1,6 +1,13 @@
 import type { SyncStatus } from '@dev-cockpit/shared';
 import type { EventBus } from './event-bus.js';
 
+/** Order of the sources in the footer of the design: Jira, Teams, Claude hooks. Others follow. */
+const DISPLAY_ORDER = ['jira', 'cal', 'hooks'];
+const rank = (id: string): number => {
+  const index = DISPLAY_ORDER.indexOf(id);
+  return index < 0 ? DISPLAY_ORDER.length : index;
+};
+
 /** Shared ledger where each data source reports its last synchronisation. */
 export class SyncStatusRegistry {
   private readonly sources = new Map<string, SyncStatus>();
@@ -31,6 +38,6 @@ export class SyncStatusRegistry {
   }
 
   list(): SyncStatus[] {
-    return [...this.sources.values()];
+    return [...this.sources.values()].sort((a, b) => rank(a.id) - rank(b.id));
   }
 }

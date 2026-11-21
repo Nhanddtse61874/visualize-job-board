@@ -1,4 +1,10 @@
-import { toIsoDate, type JiraIssue, type PhaseNotice, type PullRequest } from '@dev-cockpit/shared';
+import {
+  toIsoDate,
+  type JiraIssue,
+  type Meeting,
+  type PhaseNotice,
+  type PullRequest,
+} from '@dev-cockpit/shared';
 import type { Clock } from '../../clock.js';
 import type { KvRepo } from '../../db/kv.repo.js';
 import type { EventBus } from '../../realtime/event-bus.js';
@@ -25,6 +31,8 @@ export class NotificationRules {
     return bus.subscribe((event) => {
       if (event.type === 'prs.changed') this.onPullRequests(event.payload);
       if (event.type === 'agent-runs.notice') this.onPhase(event.payload);
+      if (event.type === 'meetings.starting') this.onMeetingStarting(event.payload);
+      if (event.type === 'meetings.transcript-needed') this.onTranscriptNeeded(event.payload);
     });
   }
 
@@ -54,6 +62,32 @@ export class NotificationRules {
         link,
       });
     }
+  }
+
+  /** "Họp sắp bắt đầu": 10 minutes before the start, with the Teams link. */
+  onMeetingStarting(meeting: Meeting): void {
+    const start = new Date(meeting.startAt);
+    const time = `${String(start.getHours()).padStart(2, '0')}:${String(start.getMinutes()).padStart(2, '0')}`;
+    this.notifications.notify({
+      rule: 'nMeet',
+      title: 'Họp sắp bắt đầu',
+      body: `${meeting.title} lúc ${time}${meeting.joinUrl ? ' trên Teams' : ''}`,
+      link: meeting.joinUrl ?? '/meetings',
+      dedupeKey: `meet:${meeting.id}:${meeting.startAt}`,
+    });
+  }
+
+  /** "Cần tải transcript tay": a meeting somebody else organised ended, or the automatic fetch failed. */
+  onTranscriptNeeded(meeting: Meeting): void {
+    this.notifications.notify({
+      rule: 'nTranscript',
+      title: 'Cần tải transcript tay',
+      body:
+        meeting.state === 'failed'
+          ? `${meeting.title}: lấy transcript tự động bị lỗi`
+          : `${meeting.title} đã họp xong`,
+      link: '/meetings',
+    });
   }
 
   /** "PR chờ review / CI lỗi": a PR newly waiting for the user's review, or a CI run that just failed. */

@@ -4,6 +4,7 @@ import type { JiraIssue } from './jira.js';
 import type { LogsOverview } from './logs.js';
 import type { PullRequest } from './prs.js';
 import type { NotificationsState } from './notifications.js';
+import type { Meeting, MeetingsOverview } from './meetings.js';
 import type { OwnRun } from './runs.js';
 import type { SessionInfo } from './sessions.js';
 import type { Settings } from './settings.js';
@@ -29,6 +30,11 @@ export interface ServerEventPayloads {
   'sessions.changed': SessionInfo[];
   'agent-runs.changed': AgentRunsOverview;
   'agent-runs.notice': PhaseNotice;
+  'meetings.changed': MeetingsOverview;
+  /** A meeting starts within the next 10 minutes. Sent once per meeting. */
+  'meetings.starting': Meeting;
+  /** A meeting is over (or its automatic fetch failed) and its transcript must be uploaded by hand. */
+  'meetings.transcript-needed': Meeting;
 }
 
 export type ServerEventType = keyof ServerEventPayloads;

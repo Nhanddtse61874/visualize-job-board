@@ -4,6 +4,7 @@ import { css } from '../lib/css';
 import { OverviewPage } from '../pages/overview/OverviewPage';
 import { AgentsPage } from '../pages/agents/AgentsPage';
 import { useRunningPhases } from '../pages/agents/use-agent-runs';
+import { MeetingsPage } from '../pages/meetings/MeetingsPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { TasksPage } from '../pages/tasks/TasksPage';
 import { AppLayout } from './AppLayout';
@@ -32,7 +33,7 @@ export function App() {
         <Route path="agents" element={<AgentsPage />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="grade" element={<TitleOnlyPage title="Grade roles" />} />
-        <Route path="meetings" element={<TitleOnlyPage title="Lịch họp" />} />
+        <Route path="meetings" element={<MeetingsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<TitleOnlyPage title="Không tìm thấy trang" />} />
       </Route>

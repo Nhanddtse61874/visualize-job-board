@@ -31,7 +31,7 @@ async function waitForHealth(url: string): Promise<void> {
 
 /**
  * Runs the built server against a temporary data folder, so e2e never touches ~/dev-cockpit.
- * The server runs offline: a browser test must never call Claude, GitHub or Atlassian, show a
+ * The server runs offline: a browser test must never call Claude, GitHub, Atlassian or Outlook, show a
  * desktop notification or open a window. The repository's .env is not read either.
  */
 export async function startTestServer(
