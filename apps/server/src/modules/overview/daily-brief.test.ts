@@ -80,6 +80,8 @@ describe('daily brief', () => {
     expect(llm.requests).toHaveLength(1);
     expect(brief.today()).toMatchObject(BRIEF);
     expect(llm.requests[0]?.prompt).toContain('PROJ-144');
+    // Local time, not UTC: the agent plans around the time of day the user sees.
+    expect(llm.requests[0]?.prompt).toContain('"now": "Thứ sáu 2026-11-20 08:00"');
     expect(llm.requests[0]?.tools).toBeUndefined();
 
     expect(app.ownRuns.list()[0]).toMatchObject({

@@ -41,6 +41,7 @@ import {
 import { DailyBriefService } from './modules/overview/daily-brief.service.js';
 import { EMPTY_SOURCES, type OverviewSources } from './modules/overview/overview-sources.js';
 import { DEMO_OVERVIEW_SOURCES, seedDemoAssistant } from './modules/overview/overview.demo.js';
+import { localStamp, meetingForPrompt } from './modules/overview/prompt-time.js';
 import { registerOverviewRoutes } from './modules/overview/overview.routes.js';
 import { OverviewService } from './modules/overview/overview.service.js';
 import { WindowsSessionLauncher } from './modules/overview/session-launcher.js';
@@ -277,10 +278,10 @@ export async function createApp(options: AppOptions): Promise<App> {
     config.demo ? null : (options.launcher ?? new WindowsSessionLauncher()),
     {
       snapshot: () => ({
-        now: clock.now().toISOString(),
+        now: localStamp(clock.now()),
         tickets: jira.list(),
         pullRequests: prs.list(),
-        meetingsToday: overviewSources.meetingsToday(),
+        meetingsToday: overviewSources.meetingsToday().map(meetingForPrompt),
         todos: overviewSources.todos(),
         repos: storage.repos().map((dir) => path.basename(dir)),
       }),
@@ -296,7 +297,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ownRuns,
     {
       snapshot: () => ({
-        meetings: overviewSources.meetingsToday(),
+        meetings: overviewSources.meetingsToday().map(meetingForPrompt),
         tickets: jira.list().filter((issue) => issue.mine && issue.statusCategory !== 'done'),
         todos: overviewSources.todos().filter((todo) => !todo.done),
       }),
