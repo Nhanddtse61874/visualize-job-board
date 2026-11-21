@@ -1,5 +1,6 @@
 import type { IntegrationStatus } from './integrations.js';
 import type { LogsOverview } from './logs.js';
+import type { Meeting, MeetingsOverview } from './meetings.js';
 import type { OwnRun } from './runs.js';
 import type { Settings } from './settings.js';
 import type { StorageInfo } from './storage.js';
@@ -14,6 +15,11 @@ export interface ServerEventPayloads {
   'integrations.changed': IntegrationStatus[];
   'logs.changed': LogsOverview;
   'own-runs.changed': OwnRun[];
+  'meetings.changed': MeetingsOverview;
+  /** A meeting starts within the next 10 minutes. Sent once per meeting. */
+  'meetings.starting': Meeting;
+  /** A meeting is over (or its automatic fetch failed) and its transcript must be uploaded by hand. */
+  'meetings.transcript-needed': Meeting;
 }
 
 export type ServerEventType = keyof ServerEventPayloads;

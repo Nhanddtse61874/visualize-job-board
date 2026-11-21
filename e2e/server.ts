@@ -40,7 +40,14 @@ export async function startTestServer(
 
   async function start(): Promise<void> {
     child = spawn(process.execPath, [ENTRY], {
-      env: { ...process.env, PORT: String(port), DEV_COCKPIT_HOME: home, ...extraEnv },
+      // CALENDAR_SOURCE=off: e2e must never reach the Outlook installed on this machine.
+      env: {
+        ...process.env,
+        PORT: String(port),
+        DEV_COCKPIT_HOME: home,
+        CALENDAR_SOURCE: 'off',
+        ...extraEnv,
+      },
       stdio: 'ignore',
     });
     await waitForHealth(url);

@@ -19,6 +19,19 @@ import { DiskLogStore, MemoryLogStore } from './modules/logs/log-store.js';
 import { seedDemoLogs } from './modules/logs/logs.demo.js';
 import { registerLogsRoutes } from './modules/logs/logs.routes.js';
 import { INBOX, LogsService } from './modules/logs/logs.service.js';
+import { DisabledCalendarSource, type CalendarSource } from './modules/meetings/calendar-source.js';
+import { CalendarSync, createMeetingsJobs } from './modules/meetings/calendar-sync.js';
+import {
+  DEMO_PACE,
+  DemoTranscriptSource,
+  demoScribeAnswer,
+  seedDemoMeetings,
+} from './modules/meetings/meetings.demo.js';
+import { registerMeetingsRoutes } from './modules/meetings/meetings.routes.js';
+import { MeetingsService, meetingsMigrations } from './modules/meetings/meetings.service.js';
+import { OutlookCalendarSource, isCalendarSwitchedOff } from './modules/meetings/outlook-calendar-source.js';
+import { SCRIBE_MEETING_LOG_TASK } from './modules/meetings/scribe-log.js';
+import { UnavailableTranscriptSource, type TranscriptSource } from './modules/meetings/transcript-source.js';
 import { AgentRunError, AgentRunner } from './modules/own-agents/agent-runner.js';
 import { seedDemoOwnRuns } from './modules/own-agents/own-runs.demo.js';
 import { OwnRunsService, ownRunsMigrations } from './modules/own-agents/own-runs.service.js';
@@ -46,6 +59,10 @@ export interface AppOptions {
   system?: SystemBridge;
   /** Replaces the calls to Claude; tests pass a fake. */
   llm?: LlmClient;
+  /** Replaces Outlook as the calendar; tests pass a fake. */
+  calendar?: CalendarSource;
+  /** Replaces the source of Teams transcripts; tests pass a fake. */
+  transcripts?: TranscriptSource;
 }
 
 export interface App {
@@ -61,6 +78,8 @@ export interface App {
   logs: LogsService;
   ownRuns: OwnRunsService;
   agents: AgentRunner;
+  meetings: MeetingsService;
+  calendarSync: CalendarSync;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -83,6 +102,8 @@ function createBackground(deps: {
   storage: StorageService;
   logs: LogsService;
   settings: SettingsService;
+  /** Background work of other modules, started and stopped together with the rest. */
+  jobs: { start(): void; stop(): void }[];
 }): { start(): void; stop(): void } {
   const watcher = new InboxWatcher(
     () => deps.storage.inboxDir(),
@@ -103,10 +124,12 @@ function createBackground(deps: {
       sweep();
       timer = setInterval(sweep, DAY_MS);
       timer.unref();
+      for (const job of deps.jobs) job.start();
     },
     stop() {
       watcher.stop();
       unsubscribe?.();
+      for (const job of deps.jobs) job.stop();
       if (timer) clearInterval(timer);
       timer = null;
     },
@@ -118,7 +141,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const { config } = options;
   const paths = config.demo ? demoHome(config.home) : ensureHome(config.home);
   const db = new DbHandle(paths.database);
-  migrate(db.get(), [...kvMigrations, ...teamsMigrations, ...ownRunsMigrations]);
+  migrate(db.get(), [...kvMigrations, ...teamsMigrations, ...ownRunsMigrations, ...meetingsMigrations]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
   const system = options.system ?? new WindowsSystemBridge();
@@ -144,14 +167,45 @@ export async function createApp(options: AppOptions): Promise<App> {
   const agents = new AgentRunner(settings, llm, ownRuns, clock);
   if (!config.demo) ownRuns.failInterrupted();
 
+  // Automated tests never reach Outlook: Vitest and `CALENDAR_SOURCE=off` (the e2e servers) get no calendar.
+  const calendarOff = config.demo || isCalendarSwitchedOff(process.env) || Boolean(process.env.VITEST);
+  const calendar =
+    options.calendar ?? (calendarOff ? new DisabledCalendarSource() : new OutlookCalendarSource());
+  const transcripts =
+    options.transcripts ?? (config.demo ? new DemoTranscriptSource() : new UnavailableTranscriptSource());
+  const meetings = new MeetingsService({
+    db,
+    bus,
+    clock,
+    settings,
+    logs,
+    agents,
+    ownRuns,
+    transcripts,
+    pace: config.demo ? DEMO_PACE : undefined,
+  });
+  const calendarSync = new CalendarSync({ source: calendar, meetings, settings, sync, integrations, clock });
+  if (!config.demo) meetings.recoverInterrupted();
+
   if (config.demo) {
     seedDemoOwnRuns(ownRuns);
     storage.useDemoInfo(DEMO_STORAGE_INFO);
     seedDemoTeams(teams);
     seedDemoLogs(logs);
+    seedDemoMeetings({ meetings, logs, sync, clock });
+    demoLlm.register(SCRIBE_MEETING_LOG_TASK, demoScribeAnswer);
   }
 
-  const background = createBackground({ demo: config.demo, bus, storage, logs, settings });
+  const background = createBackground({
+    demo: config.demo,
+    bus,
+    storage,
+    logs,
+    settings,
+    jobs: [
+      createMeetingsJobs({ calendar: calendarSync, meetings, transcripts, integrations, settings, bus }),
+    ],
+  });
 
   const server = Fastify({ logger: options.logger ?? false });
   server.addHook('onClose', async () => {
@@ -200,6 +254,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   registerTeamsRoutes(server, teams, { clock, demo: config.demo });
   registerLogsRoutes(server, logs, exportsService);
   server.get('/api/own-runs', async () => ownRuns.list());
+  registerMeetingsRoutes(server, meetings);
 
   const webDir =
     options.webDir && existsSync(path.join(options.webDir, 'index.html')) ? options.webDir : null;
@@ -227,6 +282,8 @@ export async function createApp(options: AppOptions): Promise<App> {
     logs,
     ownRuns,
     agents,
+    meetings,
+    calendarSync,
     paths,
     startBackground: background.start,
   };
