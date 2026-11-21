@@ -15,3 +15,4 @@ export * from './teams.js';
 export * from './tasks.js';
 export * from './agent-runs.js';
 export * from './sessions.js';
+export * from './grade.js';

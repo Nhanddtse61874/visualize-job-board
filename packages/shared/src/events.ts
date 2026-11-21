@@ -1,4 +1,5 @@
 import type { AgentRunsOverview, PhaseNotice } from './agent-runs.js';
+import type { GradeState } from './grade.js';
 import type { IntegrationStatus } from './integrations.js';
 import type { JiraIssue } from './jira.js';
 import type { LogsOverview } from './logs.js';
@@ -35,6 +36,7 @@ export interface ServerEventPayloads {
   'meetings.starting': Meeting;
   /** A meeting is over (or its automatic fetch failed) and its transcript must be uploaded by hand. */
   'meetings.transcript-needed': Meeting;
+  'grade.changed': GradeState;
 }
 
 export type ServerEventType = keyof ServerEventPayloads;

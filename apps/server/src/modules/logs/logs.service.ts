@@ -72,6 +72,7 @@ export interface WriteLogInput {
  */
 export class LogsService {
   private demoBase: LogsOverview | null = null;
+  private demoTarget: LogsOverview | null = null;
 
   constructor(
     private readonly store: LogStore,
@@ -79,9 +80,29 @@ export class LogsService {
     private readonly clock: Clock,
   ) {}
 
-  /** Adds the counts shown in the design on top of what the (in-memory) store holds. */
-  useDemoBase(base: LogsOverview): void {
-    this.demoBase = base;
+  /** Demo mode: the overview shows these counts of the design, whatever sample files the store holds. */
+  useDemoBase(target: LogsOverview): void {
+    this.demoTarget = target;
+    this.rebaseDemo();
+  }
+
+  /**
+   * Called by a demo seed after it wrote sample files: they are part of the counts the design
+   * shows, not on top of them. Files written later (by the user) do add to the counts.
+   */
+  rebaseDemo(): void {
+    const target = this.demoTarget;
+    if (!target) return;
+    const inInbox = new Set(this.store.list(INBOX));
+    this.demoBase = {
+      inbox: target.inbox.filter((name) => !inInbox.has(name)),
+      folders: Object.fromEntries(
+        LOG_CATEGORY_IDS.map((id) => [
+          id,
+          Math.max(0, target.folders[id] - this.store.list(id).filter((name) => !isSummary(name)).length),
+        ]),
+      ) as Record<LogCategoryId, number>,
+    };
   }
 
   overview(): LogsOverview {

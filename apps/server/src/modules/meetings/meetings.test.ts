@@ -930,7 +930,8 @@ describe('demo mode', () => {
   it('keeps the log counts of the design: the sample logs are part of them', async () => {
     const app = await demoApp();
     expect(app.logs.overview().folders).toMatchObject({ meeting: 14, sharing: 3, oneonone: 6 });
-    expect(app.logs.list('oneonone').filter((file) => !file.summary)).toHaveLength(3);
+    // Three sample 1on1 logs of this screen and two of "Grade roles"; the design counts six.
+    expect(app.logs.list('oneonone').filter((file) => !file.summary)).toHaveLength(5);
     expect(app.ownRuns.list()).toHaveLength(5);
   });
 

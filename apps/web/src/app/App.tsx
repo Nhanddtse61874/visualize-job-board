@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router';
 import { PAGE_TITLE_STYLE, PageMain } from '../components/PageMain';
 import { css } from '../lib/css';
+import { GradePage } from '../pages/grade/GradePage';
 import { OverviewPage } from '../pages/overview/OverviewPage';
 import { AgentsPage } from '../pages/agents/AgentsPage';
 import { useRunningPhases } from '../pages/agents/use-agent-runs';
@@ -32,7 +33,7 @@ export function App() {
         <Route index element={<OverviewPage />} />
         <Route path="agents" element={<AgentsPage />} />
         <Route path="tasks" element={<TasksPage />} />
-        <Route path="grade" element={<TitleOnlyPage title="Grade roles" />} />
+        <Route path="grade" element={<GradePage />} />
         <Route path="meetings" element={<MeetingsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<TitleOnlyPage title="Không tìm thấy trang" />} />

@@ -1,5 +1,4 @@
 import {
-  LOG_CATEGORY_IDS,
   MEETING_KIND_CATEGORY,
   type LogCategoryId,
   type MeetingKind,
@@ -240,7 +239,6 @@ export function seedDemoMeetings(deps: {
   clock: Clock;
 }): void {
   const { meetings, logs } = deps;
-  const before = logs.overview();
 
   for (const sample of DEMO_MEETINGS) {
     const mine = sample.org === undefined;
@@ -311,23 +309,7 @@ export function seedDemoMeetings(deps: {
   }
 
   // The sample logs are part of the log counts the design shows, not on top of them.
-  const inStore = (name: string): boolean => {
-    try {
-      logs.readInbox(name);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  logs.useDemoBase({
-    inbox: before.inbox.filter((name) => !inStore(name)),
-    folders: Object.fromEntries(
-      LOG_CATEGORY_IDS.map((id) => [
-        id,
-        Math.max(0, before.folders[id] - logs.list(id).filter((file) => !file.summary).length),
-      ]),
-    ) as Record<LogCategoryId, number>,
-  });
+  logs.rebaseDemo();
 
   // "Teams · 6 phút trước" in the navigation of design/prototype/Main.dc.html.
   deps.sync.register(CALENDAR_SYNC_ID, CALENDAR_SYNC_LABEL);
