@@ -60,6 +60,16 @@ export interface AgentOutcome<T> {
 }
 
 /**
+ * The answer format as JSON Schema. The `$schema` dialect marker is left out: Claude Code validates
+ * the schema it is given and rejects a dialect it has not loaded.
+ */
+export function outputSchemaOf(schema: z.ZodType): Record<string, unknown> {
+  const jsonSchema = z.toJSONSchema(schema) as Record<string, unknown>;
+  delete jsonSchema.$schema;
+  return jsonSchema;
+}
+
+/**
  * Runs one job on one of the dashboard's agents: applies the model and effort chosen on the
  * Settings screen, records the run, calls Claude and validates the answer.
  */
@@ -102,7 +112,7 @@ export class AgentRunner {
         effort,
         system: job.system,
         prompt: job.prompt,
-        schema: z.toJSONSchema(job.schema) as Record<string, unknown>,
+        schema: outputSchemaOf(job.schema),
         title: `${run.key} · ${AGENT_NAMES[job.agent]}`,
         cwd: job.readFrom,
         tools: job.readFrom ? READ_ONLY_TOOLS : undefined,

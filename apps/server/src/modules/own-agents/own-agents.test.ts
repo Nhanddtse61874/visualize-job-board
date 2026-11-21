@@ -83,6 +83,8 @@ describe('AgentRunner', () => {
       title: 'LOG · Scribe',
     });
     expect(llm.requests[0]?.schema).toMatchObject({ type: 'object', required: ['summary', 'tags'] });
+    // Claude Code refuses a schema that names a JSON Schema dialect.
+    expect(llm.requests[0]?.schema).not.toHaveProperty('$schema');
     expect(llm.requests[0]?.tools).toBeUndefined();
     // running → done
     expect(events.filter((event) => event.type === 'own-runs.changed')).toHaveLength(2);
