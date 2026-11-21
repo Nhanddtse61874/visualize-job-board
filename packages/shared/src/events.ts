@@ -3,6 +3,7 @@ import type { LogsOverview } from './logs.js';
 import type { OwnRun } from './runs.js';
 import type { Settings } from './settings.js';
 import type { StorageInfo } from './storage.js';
+import type { TasksBoard } from './tasks.js';
 import type { Team } from './teams.js';
 
 /** Payload of every realtime event, keyed by event type. Modules extend this map. */
@@ -14,6 +15,7 @@ export interface ServerEventPayloads {
   'integrations.changed': IntegrationStatus[];
   'logs.changed': LogsOverview;
   'own-runs.changed': OwnRun[];
+  'tasks.changed': TasksBoard;
 }
 
 export type ServerEventType = keyof ServerEventPayloads;

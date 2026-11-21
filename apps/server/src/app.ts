@@ -27,6 +27,10 @@ import { SettingsService } from './modules/settings/settings.service.js';
 import { DEMO_STORAGE_INFO } from './modules/storage/storage.demo.js';
 import { registerStorageRoutes } from './modules/storage/storage.routes.js';
 import { StorageService } from './modules/storage/storage.service.js';
+import { seedDemoTasksPlan } from './modules/tasks-plan/tasks-plan.demo.js';
+import { registerTasksPlanRoutes } from './modules/tasks-plan/tasks-plan.routes.js';
+import { TasksPlanService } from './modules/tasks-plan/tasks-plan.service.js';
+import { TasksPlanStore, tasksPlanMigrations } from './modules/tasks-plan/tasks-plan.store.js';
 import { seedDemoTeams } from './modules/teams/teams.demo.js';
 import { registerTeamsRoutes } from './modules/teams/teams.routes.js';
 import { TeamsService, teamsMigrations } from './modules/teams/teams.service.js';
@@ -61,6 +65,7 @@ export interface App {
   logs: LogsService;
   ownRuns: OwnRunsService;
   agents: AgentRunner;
+  tasks: TasksPlanService;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -118,7 +123,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const { config } = options;
   const paths = config.demo ? demoHome(config.home) : ensureHome(config.home);
   const db = new DbHandle(paths.database);
-  migrate(db.get(), [...kvMigrations, ...teamsMigrations, ...ownRunsMigrations]);
+  migrate(db.get(), [...kvMigrations, ...teamsMigrations, ...ownRunsMigrations, ...tasksPlanMigrations]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
   const system = options.system ?? new WindowsSystemBridge();
@@ -143,12 +148,15 @@ export async function createApp(options: AppOptions): Promise<App> {
   const ownRuns = new OwnRunsService(db, bus);
   const agents = new AgentRunner(settings, llm, ownRuns, clock);
   if (!config.demo) ownRuns.failInterrupted();
+  const tasksStore = new TasksPlanStore(db);
+  const tasks = new TasksPlanService({ store: tasksStore, bus, clock, settings, logs, agents, ownRuns });
 
   if (config.demo) {
     seedDemoOwnRuns(ownRuns);
     storage.useDemoInfo(DEMO_STORAGE_INFO);
     seedDemoTeams(teams);
     seedDemoLogs(logs);
+    seedDemoTasksPlan(tasksStore, demoLlm);
   }
 
   const background = createBackground({ demo: config.demo, bus, storage, logs, settings });
@@ -200,6 +208,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   registerTeamsRoutes(server, teams, { clock, demo: config.demo });
   registerLogsRoutes(server, logs, exportsService);
   server.get('/api/own-runs', async () => ownRuns.list());
+  registerTasksPlanRoutes(server, tasks);
 
   const webDir =
     options.webDir && existsSync(path.join(options.webDir, 'index.html')) ? options.webDir : null;
@@ -227,6 +236,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     logs,
     ownRuns,
     agents,
+    tasks,
     paths,
     startBackground: background.start,
   };

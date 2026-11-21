@@ -7,3 +7,4 @@ export * from './runs.js';
 export * from './settings.js';
 export * from './storage.js';
 export * from './teams.js';
+export * from './tasks.js';
