@@ -3,6 +3,7 @@ import { PAGE_TITLE_STYLE, PageMain } from '../components/PageMain';
 import { css } from '../lib/css';
 import { OverviewPage } from '../pages/overview/OverviewPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
+import { TasksPage } from '../pages/tasks/TasksPage';
 import { AppLayout } from './AppLayout';
 
 /** Screen that only has its heading so far; replaced as each module lands. */
@@ -22,7 +23,7 @@ export function App() {
       <Route element={<AppLayout />}>
         <Route index element={<OverviewPage />} />
         <Route path="agents" element={<TitleOnlyPage title="Agent & phase" />} />
-        <Route path="tasks" element={<TitleOnlyPage title="Việc cá nhân & Plan" />} />
+        <Route path="tasks" element={<TasksPage />} />
         <Route path="grade" element={<TitleOnlyPage title="Grade roles" />} />
         <Route path="meetings" element={<TitleOnlyPage title="Lịch họp" />} />
         <Route path="settings" element={<SettingsPage />} />

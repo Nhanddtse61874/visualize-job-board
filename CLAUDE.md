@@ -55,4 +55,5 @@ Definition of done for every change: `npm test`, `npm run typecheck`, `npm run l
 - In the Bash tool, a heredoc whose content contains backticks fails to parse. Create such files with the Write tool.
 - `npx prettier --write` rewrites files; re-read a file before editing it afterwards.
 - Tests must never read or write the real `~/dev-cockpit`; use `makeTempHome()` / `startTestServer()`.
+- Tests must never call Claude. Unit tests pass `llm` (a `DemoLlmClient`) to `createApp`; `startTestServer()` sets `DEV_COCKPIT_CLAUDE=off`, which makes every own agent count as switched off.
 - The prototype files cannot be opened in a browser (`support.js` is missing). Fidelity is checked against their source.

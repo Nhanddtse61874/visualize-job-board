@@ -5,5 +5,5 @@ package-lock.json
 test-results
 playwright-report
 .claude
-spec
-tasks
+/spec
+/tasks

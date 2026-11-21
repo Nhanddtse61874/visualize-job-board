@@ -29,7 +29,10 @@ async function waitForHealth(url: string): Promise<void> {
   throw new Error(`Server did not start at ${url}`);
 }
 
-/** Runs the built server against a temporary data folder, so e2e never touches ~/dev-cockpit. */
+/**
+ * Runs the built server against a temporary data folder, so e2e never touches ~/dev-cockpit.
+ * The dashboard's own agents are switched off: a browser test must never call Claude.
+ */
 export async function startTestServer(
   port: number,
   extraEnv: Record<string, string> = {},
@@ -40,7 +43,13 @@ export async function startTestServer(
 
   async function start(): Promise<void> {
     child = spawn(process.execPath, [ENTRY], {
-      env: { ...process.env, PORT: String(port), DEV_COCKPIT_HOME: home, ...extraEnv },
+      env: {
+        ...process.env,
+        PORT: String(port),
+        DEV_COCKPIT_HOME: home,
+        DEV_COCKPIT_CLAUDE: 'off',
+        ...extraEnv,
+      },
       stdio: 'ignore',
     });
     await waitForHealth(url);

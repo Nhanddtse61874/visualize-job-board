@@ -44,7 +44,7 @@ import { DEMO_OVERVIEW_SOURCES, seedDemoAssistant } from './modules/overview/ove
 import { registerOverviewRoutes } from './modules/overview/overview.routes.js';
 import { OverviewService } from './modules/overview/overview.service.js';
 import { WindowsSessionLauncher } from './modules/overview/session-launcher.js';
-import { EMPTY_MCP_SOURCES, registerMcpServer } from './modules/mcp-server/mcp-server.js';
+import { registerMcpServer } from './modules/mcp-server/mcp-server.js';
 import { AgentRunError, AgentRunner } from './modules/own-agents/agent-runner.js';
 import { seedDemoOwnRuns } from './modules/own-agents/own-runs.demo.js';
 import { OwnRunsService, ownRunsMigrations } from './modules/own-agents/own-runs.service.js';
@@ -56,6 +56,11 @@ import { SettingsService } from './modules/settings/settings.service.js';
 import { DEMO_STORAGE_INFO } from './modules/storage/storage.demo.js';
 import { registerStorageRoutes } from './modules/storage/storage.routes.js';
 import { StorageService } from './modules/storage/storage.service.js';
+import { tasksMcpSources, tasksOverviewPart } from './modules/tasks-plan/tasks-adapters.js';
+import { seedDemoTasksPlan } from './modules/tasks-plan/tasks-plan.demo.js';
+import { registerTasksPlanRoutes } from './modules/tasks-plan/tasks-plan.routes.js';
+import { TasksPlanService } from './modules/tasks-plan/tasks-plan.service.js';
+import { TasksPlanStore, tasksPlanMigrations } from './modules/tasks-plan/tasks-plan.store.js';
 import { seedDemoTeams } from './modules/teams/teams.demo.js';
 import { registerTeamsRoutes } from './modules/teams/teams.routes.js';
 import { TeamsService, teamsMigrations } from './modules/teams/teams.service.js';
@@ -108,6 +113,7 @@ export interface App {
   assistant: AssistantService;
   dailyBrief: DailyBriefService;
   overview: OverviewService;
+  tasks: TasksPlanService;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -176,6 +182,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ...ownRunsMigrations,
     ...notificationsMigrations,
     ...assistantMigrations,
+    ...tasksPlanMigrations,
   ]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
@@ -199,14 +206,18 @@ export async function createApp(options: AppOptions): Promise<App> {
   const demoLlm = new DemoLlmClient();
   const llm = options.llm ?? (config.demo ? demoLlm : new ClaudeAgentSdkClient());
   const ownRuns = new OwnRunsService(db, bus);
-  const agents = new AgentRunner(settings, llm, ownRuns, clock);
+  // Demo mode answers from canned data and never reaches Claude, so the switch does not apply to it.
+  const agents = new AgentRunner(settings, llm, ownRuns, clock, config.demo || !config.claudeOff);
   if (!config.demo) ownRuns.failInterrupted();
+  const tasksStore = new TasksPlanStore(db);
+  const tasks = new TasksPlanService({ store: tasksStore, bus, clock, settings, logs, agents, ownRuns });
 
   if (config.demo) {
     seedDemoOwnRuns(ownRuns);
     storage.useDemoInfo(DEMO_STORAGE_INFO);
     seedDemoTeams(teams);
     seedDemoLogs(logs);
+    seedDemoTasksPlan(tasksStore, demoLlm);
   }
 
   const prs = new PrsService(
@@ -256,7 +267,10 @@ export async function createApp(options: AppOptions): Promise<App> {
     jiraWasOn = isOn;
   });
 
-  const overviewSources: OverviewSources = config.demo ? DEMO_OVERVIEW_SOURCES : EMPTY_SOURCES;
+  // Demo mode shows the Overview exactly as drawn in the design; otherwise each module provides its part.
+  const overviewSources: OverviewSources = config.demo
+    ? DEMO_OVERVIEW_SOURCES
+    : { ...EMPTY_SOURCES, ...tasksOverviewPart(tasks, clock) };
   const assistant = new AssistantService(
     db,
     agents,
@@ -375,9 +389,10 @@ export async function createApp(options: AppOptions): Promise<App> {
   server.post('/api/prs/refresh', async () => prs.refresh());
   registerJiraRoutes(server, jira, atlassian);
   registerOverviewRoutes(server, overview, assistant);
-  registerMcpServer(server, { sources: EMPTY_MCP_SOURCES, jira, logs, settings });
+  registerMcpServer(server, { sources: tasksMcpSources(tasks), jira, logs, settings });
   server.get('/api/notifications', async () => notifications.state());
   server.post('/api/notifications/read-all', async () => notifications.markAllRead());
+  registerTasksPlanRoutes(server, tasks);
 
   const webDir =
     options.webDir && existsSync(path.join(options.webDir, 'index.html')) ? options.webDir : null;
@@ -413,6 +428,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     assistant,
     dailyBrief,
     overview,
+    tasks,
     paths,
     startBackground: background.start,
   };

@@ -6,6 +6,7 @@ import type { NotificationsState } from './notifications.js';
 import type { OwnRun } from './runs.js';
 import type { Settings } from './settings.js';
 import type { StorageInfo } from './storage.js';
+import type { TasksBoard } from './tasks.js';
 import type { Team } from './teams.js';
 
 /** Payload of every realtime event, keyed by event type. Modules extend this map. */
@@ -22,6 +23,7 @@ export interface ServerEventPayloads {
   'notifications.changed': NotificationsState;
   /** Something the Overview shows changed; the screen reloads its data. */
   'overview.changed': { at: string };
+  'tasks.changed': TasksBoard;
 }
 
 export type ServerEventType = keyof ServerEventPayloads;

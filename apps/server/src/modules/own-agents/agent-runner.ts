@@ -22,6 +22,13 @@ export class AgentDisabledError extends Error {
   }
 }
 
+export class ClaudeOffError extends Error {
+  readonly statusCode = 400;
+  constructor() {
+    super('Claude đang tắt trên máy này (DEV_COCKPIT_CLAUDE=off).');
+  }
+}
+
 export class AgentRunError extends Error {
   readonly statusCode = 502;
   constructor(
@@ -62,14 +69,17 @@ export class AgentRunner {
     private readonly llm: LlmClient,
     private readonly runs: OwnRunsService,
     private readonly clock: Clock,
+    /** False when Claude must not be called at all: every agent then counts as switched off. */
+    private readonly claudeAvailable = true,
   ) {}
 
   isEnabled(agent: OwnAgentId): boolean {
-    return this.settings.getAll().on[agent];
+    return this.claudeAvailable && this.settings.getAll().on[agent];
   }
 
   async run<T>(job: AgentJob<T>): Promise<AgentOutcome<T>> {
     const settings = this.settings.getAll();
+    if (!this.claudeAvailable) throw new ClaudeOffError();
     if (!settings.on[job.agent]) throw new AgentDisabledError(job.agent);
 
     const model = settings.models[job.agent];

@@ -39,6 +39,11 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ATLASSIAN_MCP_URL: 'not a url' })).toThrow('ATLASSIAN_MCP_URL');
   });
 
+  it('lets Claude be switched off for the whole server', () => {
+    expect(loadConfig({}).claudeOff).toBe(false);
+    expect(loadConfig({ DEV_COCKPIT_CLAUDE: 'off' }).claudeOff).toBe(true);
+  });
+
   it('treats blank values as missing', () => {
     expect(loadConfig({ PORT: '', DEV_COCKPIT_HOME: '', DEMO: '' }).port).toBe(4000);
   });

@@ -6,15 +6,22 @@ import { createApp, type App } from '../../app.js';
 import { DemoLlmClient } from '../../llm/demo-llm.client.js';
 import { LlmError } from '../../llm/llm-client.js';
 import { makeTempHome } from '../../test/temp-home.js';
-import { AgentDisabledError, AgentRunError, type AgentJob } from './agent-runner.js';
+import { AgentDisabledError, AgentRunError, ClaudeOffError, type AgentJob } from './agent-runner.js';
 
 const temp = makeTempHome();
 const apps: App[] = [];
 
-async function start(options: { llm?: DemoLlmClient; demo?: boolean; home?: string } = {}) {
+async function start(
+  options: { llm?: DemoLlmClient; demo?: boolean; home?: string; claudeOff?: boolean } = {},
+) {
   const llm = options.llm ?? new DemoLlmClient();
   const app = await createApp({
-    config: { port: 4000, home: options.home ?? temp.create(), demo: options.demo ?? false },
+    config: {
+      port: 4000,
+      home: options.home ?? temp.create(),
+      demo: options.demo ?? false,
+      claudeOff: options.claudeOff,
+    },
     system: { pickFolder: async () => null, openTerminal: async () => undefined },
     llm: options.demo ? undefined : llm,
   });
@@ -106,6 +113,15 @@ describe('AgentRunner', () => {
 
     await expect(app.agents.run(job)).rejects.toBeInstanceOf(AgentDisabledError);
     expect(app.agents.isEnabled('scribe')).toBe(false);
+    expect(app.ownRuns.list()).toEqual([]);
+    expect(llm.requests).toEqual([]);
+  });
+
+  it('treats every agent as switched off while Claude is off for the whole server', async () => {
+    const { app, llm } = await start({ claudeOff: true });
+
+    expect(app.agents.isEnabled('scribe')).toBe(false);
+    await expect(app.agents.run(job)).rejects.toBeInstanceOf(ClaudeOffError);
     expect(app.ownRuns.list()).toEqual([]);
     expect(llm.requests).toEqual([]);
   });

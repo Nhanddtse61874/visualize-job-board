@@ -221,14 +221,17 @@ describe('real data', () => {
     expect(app.logs.overview().inbox[0]).toMatch(/^note_cache-leaderboard-bang-redis_\d{8}\.md$/);
   });
 
-  it('rejects an empty to-do and reports that plain tasks are not available yet', async () => {
+  it('rejects an empty to-do and keeps anything else as a personal task', async () => {
     const { app } = await start();
     const post = (text: string) =>
       app.server.inject({ method: 'POST', url: '/api/overview/todos', payload: { text } });
     expect((await post('   ')).statusCode).toBe(400);
     const plain = await post('Gửi báo cáo tuần');
-    expect(plain.statusCode).toBe(400);
-    expect(plain.json().error.message).toBe('Chưa thêm được việc cá nhân');
+    expect(plain.statusCode).toBe(200);
+    expect((plain.json() as Overview).todos).toEqual([
+      { text: 'Gửi báo cáo tuần', tag: 'Việc cá nhân · việc đơn', done: false, hot: false },
+    ]);
+    expect(app.tasks.listTasks().map((task) => task.title)).toEqual(['Gửi báo cáo tuần']);
   });
 
   it('tells the screen to reload when a module announces a change', async () => {
