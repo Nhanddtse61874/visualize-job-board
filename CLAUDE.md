@@ -54,6 +54,7 @@ Definition of done for every change: `npm test`, `npm run typecheck`, `npm run l
 
 - In the Bash tool, a heredoc whose content contains backticks fails to parse. Create such files with the Write tool.
 - `npx prettier --write` rewrites files; re-read a file before editing it afterwards.
+- Run `npm test` from PowerShell. From Git Bash after `cd /e/...`, Vitest loads itself twice and every file fails with "failed to find the current suite" / "Invalid Chai property".
 - Tests must never read or write the real `~/dev-cockpit`; use `makeTempHome()` / `startTestServer()`.
 - Tests must never reach outside the process (Claude, `gh`, Atlassian, Outlook, toasts, terminals, dialogs). Unit tests pass fakes to `createApp`; `startTestServer()` sets `DEV_COCKPIT_OFFLINE=1` (`config.offline`), which swaps every external source for nothing and skips `.env`. A new external source must be the default only when `external` is true in `app.ts` (false in demo mode, offline, and under Vitest).
 - The prototype files cannot be opened in a browser (`support.js` is missing). Fidelity is checked against their source.

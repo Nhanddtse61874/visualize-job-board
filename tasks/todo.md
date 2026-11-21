@@ -6,21 +6,38 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 
 - [x] `foundation` — server, SQLite, realtime, khung giao diện, thành phần dùng chung
 - [x] `settings` — màn hình Module & cài đặt, lưu trữ, team, chế độ demo
-
-## Đang làm
-
 - [x] `logs` — thư mục logs: cấu trúc mục, quy tắc tên file, inbox, đọc/ghi/tìm, thời gian giữ, xuất `.md`
 - [x] `own-agents` — chạy Supervisor, Scribe, Planner, Assistant qua Claude Agent SDK; ghi nhận mỗi lần chạy
-
-## Tiếp theo
-
-- [x] `tasks-plan` — màn hình Việc cá nhân & Plan (Planner chưa chạy thử với Claude thật)
-- [x] `jira` — MCP Atlassian (cần bạn đăng nhập một lần trên trình duyệt để kiểm chứng bước cuối)
+- [x] `tasks-plan` — màn hình Việc cá nhân & Plan
+- [x] `jira` — MCP Atlassian
 - [x] `pr-ci` — GitHub qua `gh`
-- [ ] `meetings` — màn hình Lịch họp; lịch từ Outlook, transcript tải tay hoặc qua Graph
-- [ ] `grade` — màn hình Grade roles
-- [ ] `sessions` — Claude Code hooks, đọc transcript `.jsonl`, mở session, nhắn cho agent
-- [ ] `agent-runs` — màn hình Agent & phase (cần plugin AIDD thật)
-- [ ] `overview` — màn hình và trợ lý đã xong với Jira, PR, thông báo; đã nối tasks-plan; còn nối dữ liệu của agent-runs, meetings
-- [ ] `notifications` — lõi, kênh desktop/âm thanh, quy tắc PR và ticket đến hạn đã xong; còn nối quy tắc họp và phase
-- [x] `mcp-server` — ba công cụ, đã nối việc cá nhân và plan
+- [x] `meetings` — màn hình Lịch họp; lịch từ Outlook đang mở, transcript tải tay
+- [x] `grade` — màn hình Grade roles
+- [x] `sessions` — Claude Code hooks, đọc transcript `.jsonl`, mở session, nhắn cho agent
+- [x] `agent-runs` — màn hình Agent & phase
+- [x] `overview` — màn hình Tổng quan và Trợ lý AI, nối đủ Jira, PR, việc cá nhân, lịch họp, agent & phase
+- [x] `notifications` — kênh desktop/âm thanh; quy tắc phase, AIDD chờ xác nhận, họp, transcript, PR, ticket đến hạn
+- [x] `mcp-server` — ba công cụ, nối việc cá nhân và plan
+
+## Đã chạy thật với Claude (một lần mỗi việc, 21/11/2026)
+
+- Planner đề xuất cập nhật plan từ nhật ký
+- Trợ lý trả lời câu hỏi có đọc log; gợi ý buổi sáng
+- Scribe tạo log họp và bản tóm tắt từ transcript tải tay
+- Supervisor đánh giá grade roles
+
+## Chưa kiểm chứng với dịch vụ thật
+
+- [ ] Jira: bước bạn bấm đồng ý trên trang Atlassian và lệnh tìm ticket thật
+- [ ] Lịch họp: đọc Outlook đang mở và đã đăng nhập (người tạo, số người, link Teams)
+- [ ] Claude Code hooks: `npm run hooks:install` vào `~/.claude` thật và nhận sự kiện từ một session thật
+- [ ] Agent & phase với plugin AIDD thật: các giả định A1–A11 trong `spec/SPEC-agent-runs.md`
+- [ ] Nhắn cho agent và "Mở session" với một session thật
+- [ ] Kênh âm thanh của thông báo
+- [ ] Ba việc của Assistant trên Grade roles (trích 1on1, phân loại inbox, trích bước) và "Trao đổi với agent"
+
+## Để sau
+
+- Lấy transcript Teams tự động qua Microsoft Graph (cần app registration)
+- "Xuất báo cáo" trên Grade roles (design ghi "chưa có template")
+- Tên thật của bạn cho Supervisor: log gọi bạn bằng tên, màn hình gọi là "Tôi", nên Supervisor đánh dấu evidence là "yếu"

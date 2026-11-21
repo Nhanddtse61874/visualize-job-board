@@ -44,7 +44,7 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | `tasks-plan` | Màn hình Việc cá nhân & Plan: group, task, việc đơn, plan Purpose/Problem-driven + PDCA, phiên bản và hoàn tác, nhật ký hằng ngày, đề xuất của Planner | `own-agents`, `logs` |
 | `jira` | MCP client tới Atlassian, polling, ticket và sub-task của bạn | `foundation` |
 | `pr-ci` | Danh sách PR và trạng thái CI từ GitHub qua `gh` | `foundation` |
-| `meetings` | Lịch từ Outlook, tải transcript tay, lấy transcript qua Graph khi có cấu hình, note thay log, Scribe tạo bản đầy đủ và tóm tắt; màn hình Lịch họp | `own-agents`, `logs` |
+| `meetings` | Lịch từ Outlook đang mở, tải transcript tay (lấy qua Graph để sau), note thay log, Scribe tạo bản đầy đủ và tóm tắt; màn hình Lịch họp | `own-agents`, `logs` |
 | `grade` | Màn hình Grade roles: thành viên, tiêu chí, điểm, đề xuất của Supervisor, evidence, trao đổi với agent, 1on1, radar, liên kết giữa các topic | `own-agents`, `logs`, `tasks-plan` |
 | `overview` | Màn hình Tổng quan: chỉ số, phase đang chạy, dòng thời gian, bảng Jira, PR & CI, cần bạn xử lý, việc cá nhân, Trợ lý AI, tìm kiếm, "Giao việc cho agent" | `agent-runs`, `jira`, `pr-ci`, `meetings`, `tasks-plan` |
 | `notifications` | Quy tắc thông báo và 2 kênh: desktop, âm thanh | `agent-runs`, `jira`, `pr-ci`, `meetings` |

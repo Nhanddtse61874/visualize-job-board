@@ -30,7 +30,7 @@ Sao chép `.env.example` thành `.env`. Mọi dòng đều tùy chọn; thiếu 
 | Claude (4 agent của dashboard, Trợ lý AI) | Không cần gì thêm ngoài Claude Code đã đăng nhập                                                                                                           |
 | PR & CI                                   | `gh auth login` một lần                                                                                                                                    |
 | Jira                                      | Lần đầu bật Jira, trình duyệt mở trang đăng nhập Atlassian; đăng nhập xong là dùng được. Hoặc điền `ATLASSIAN_EMAIL` và `ATLASSIAN_API_TOKEN` trong `.env` |
-| Lịch họp                                  | Outlook classic đã có tài khoản công ty                                                                                                                    |
+| Lịch họp                                  | Mở Outlook classic (đã đăng nhập tài khoản công ty) trong lúc dùng dashboard. Dashboard không tự mở Outlook; Outlook đóng thì lịch báo "Chưa cấu hình"     |
 | Claude Code hooks                         | `npm run hooks:install` một lần (thêm hook vào `~/.claude/settings.json`, có sao lưu)                                                                      |
 
 ## Cho session Claude Code tra cứu dashboard
@@ -55,4 +55,6 @@ npm run typecheck
 npm run lint
 ```
 
-Cấu trúc mã nguồn và quy ước: `CLAUDE.md`. Phạm vi và quyết định của từng phần: thư mục `spec/`.
+Test không bao giờ gọi dịch vụ ngoài: test unit dùng bản giả, server của test trình duyệt chạy với `DEV_COCKPIT_OFFLINE=1` (không Claude, GitHub, Atlassian, Outlook, thông báo, và không đọc `.env`).
+
+Cấu trúc mã nguồn và quy ước: `CLAUDE.md`. Phạm vi và quyết định của từng phần: thư mục `spec/`. Việc còn phải kiểm chứng với dịch vụ thật: `tasks/todo.md`.

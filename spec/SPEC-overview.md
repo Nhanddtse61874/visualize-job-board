@@ -53,6 +53,15 @@ Mỗi ngày một lần, từ 8:00, agent Assistant xem lịch họp, ticket và
 - "Thêm việc đơn": việc mới vào group loại "Cá nhân" đầu tiên, nếu không có thì group đầu tiên; chưa có group nào thì tạo group "Việc cá nhân". Design không quy định điểm này.
 - Chế độ demo vẫn hiện đúng danh sách cố định của design.
 
-## Còn phải nối
+## Agent & phase (đã nối với `agent-runs`)
 
-- Dữ liệu thật của `agent-runs`, `meetings` (đang làm ở nhánh riêng).
+- "Phase đang chạy": mỗi phase đang chạy, chờ bạn xác nhận hoặc lỗi là một thẻ. Thanh tiến độ = vị trí phase trong lần chạy (phase 2/3 là 66%); phase lỗi là 100%.
+- Bảng Jira: ticket có sub-task hiện "Team Lead ✓ · n chờ bạn · n lỗi · n đang chạy"; sub-task hiện phase hiện tại.
+- Dòng thời gian: lúc Team Lead rã một ticket thành sub-task trong hôm nay.
+- "Cần bạn xử lý": phase chờ xác nhận bàn giao và phase lỗi.
+- "Hoàn thành hôm nay · bởi agent": số ticket có phase cuối xong trong hôm nay.
+
+## Lịch họp (đã nối với `meetings`)
+
+- Cuộc họp hôm nay vào chỉ số, dòng thời gian và ngữ cảnh của Trợ lý. Trong 30 phút trước giờ họp, cuộc họp kế tiếp có nút "Tham gia Teams" và một mục ở "Cần bạn xử lý".
+- Giờ gửi cho Trợ lý là giờ địa phương.
