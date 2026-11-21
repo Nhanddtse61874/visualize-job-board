@@ -25,6 +25,7 @@ MCP server của dashboard, để một session Claude Code tra cứu task, plan
 3. Tham số sai bị từ chối.
 4. Tắt công tắc: 503.
 
-## Còn phải nối
+## Nối với `tasks-plan`
 
-- Việc cá nhân và plan hiện tại từ module `tasks-plan`.
+- `list_tasks` trả việc cá nhân (tên, group, trạng thái, hạn, có plan hay không).
+- `get_plan` trả plan hiện tại theo tên task (khớp chính xác, sau đó khớp không dấu); không có thì lấy bản mới nhất trong thư mục logs.

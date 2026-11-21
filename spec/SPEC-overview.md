@@ -47,6 +47,12 @@ Mỗi ngày một lần, từ 8:00, agent Assistant xem lịch họp, ticket và
 3. Hỏi trợ lý: câu hỏi hiện ngay, câu trả lời hiện khi Claude xong; trợ lý tắt thì câu trả lời nói rõ lý do.
 4. Một đề xuất giao việc chỉ quyết định được một lần.
 
+## Việc cá nhân (đã nối với `tasks-plan`)
+
+- Danh sách gồm: việc đơn (`Hạn dd/MM · <group> · việc đơn`, màu đỏ khi hạn là hôm nay, ngày mai hoặc đã quá), mục checklist của việc đơn (`<task> · checklist n/m`), mục PDCA đang làm của pha hiện tại (`<task> · PDCA <pha>`). Dòng đã xong chỉ hiện trong ngày nó được đánh dấu xong.
+- "Thêm việc đơn": việc mới vào group loại "Cá nhân" đầu tiên, nếu không có thì group đầu tiên; chưa có group nào thì tạo group "Việc cá nhân". Design không quy định điểm này.
+- Chế độ demo vẫn hiện đúng danh sách cố định của design.
+
 ## Còn phải nối
 
-- Dữ liệu thật của `agent-runs`, `meetings`, `tasks-plan` (đang làm ở nhánh riêng).
+- Dữ liệu thật của `agent-runs`, `meetings` (đang làm ở nhánh riêng).

@@ -14,13 +14,13 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 
 ## Tiếp theo
 
-- [ ] `tasks-plan` — màn hình Việc cá nhân & Plan
+- [x] `tasks-plan` — màn hình Việc cá nhân & Plan (Planner chưa chạy thử với Claude thật)
 - [x] `jira` — MCP Atlassian (cần bạn đăng nhập một lần trên trình duyệt để kiểm chứng bước cuối)
 - [x] `pr-ci` — GitHub qua `gh`
 - [ ] `meetings` — màn hình Lịch họp; lịch từ Outlook, transcript tải tay hoặc qua Graph
 - [ ] `grade` — màn hình Grade roles
 - [ ] `sessions` — Claude Code hooks, đọc transcript `.jsonl`, mở session, nhắn cho agent
 - [ ] `agent-runs` — màn hình Agent & phase (cần plugin AIDD thật)
-- [ ] `overview` — màn hình và trợ lý đã xong với Jira, PR, thông báo; còn nối dữ liệu của agent-runs, meetings, tasks-plan
+- [ ] `overview` — màn hình và trợ lý đã xong với Jira, PR, thông báo; đã nối tasks-plan; còn nối dữ liệu của agent-runs, meetings
 - [ ] `notifications` — lõi, kênh desktop/âm thanh, quy tắc PR và ticket đến hạn đã xong; còn nối quy tắc họp và phase
-- [ ] `mcp-server` — ba công cụ đã chạy; còn nối việc cá nhân và plan từ tasks-plan
+- [x] `mcp-server` — ba công cụ, đã nối việc cá nhân và plan
