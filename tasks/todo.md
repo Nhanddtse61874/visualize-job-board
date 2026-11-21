@@ -23,4 +23,4 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 - [ ] `agent-runs` — màn hình Agent & phase (cần plugin AIDD thật)
 - [ ] `overview` — màn hình và trợ lý đã xong với Jira, PR, thông báo; còn nối dữ liệu của agent-runs, meetings, tasks-plan
 - [ ] `notifications` — lõi, kênh desktop/âm thanh, quy tắc PR và ticket đến hạn đã xong; còn nối quy tắc họp và phase
-- [ ] `mcp-server` — `list_tasks`, `get_plan`, `search_logs`
+- [ ] `mcp-server` — ba công cụ đã chạy; còn nối việc cá nhân và plan từ tasks-plan

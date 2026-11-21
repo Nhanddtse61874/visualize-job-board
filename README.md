@@ -33,6 +33,14 @@ Sao chép `.env.example` thành `.env`. Mọi dòng đều tùy chọn; thiếu 
 | Lịch họp                                  | Outlook classic đã có tài khoản công ty                                                                                                                    |
 | Claude Code hooks                         | `npm run hooks:install` một lần (thêm hook vào `~/.claude/settings.json`, có sao lưu)                                                                      |
 
+## Cho session Claude Code tra cứu dashboard
+
+Dashboard có một MCP server chỉ đọc (`list_tasks`, `get_plan`, `search_logs`). Kết nối một lần:
+
+```
+claude mcp add --transport http dev-cockpit http://127.0.0.1:4000/mcp
+```
+
 ## Dữ liệu nằm ở đâu
 
 Mặc định trong `~/dev-cockpit/`: `data.db` (SQLite), `logs/`, `exports/`. Đổi vị trí từng phần bằng nút "Đổi thư mục" ở Module & cài đặt, hoặc đổi cả thư mục gốc bằng `DEV_COCKPIT_HOME` trong `.env`.

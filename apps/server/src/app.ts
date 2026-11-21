@@ -43,6 +43,7 @@ import { DEMO_OVERVIEW_SOURCES, seedDemoAssistant } from './modules/overview/ove
 import { registerOverviewRoutes } from './modules/overview/overview.routes.js';
 import { OverviewService } from './modules/overview/overview.service.js';
 import { WindowsSessionLauncher } from './modules/overview/session-launcher.js';
+import { EMPTY_MCP_SOURCES, registerMcpServer } from './modules/mcp-server/mcp-server.js';
 import { AgentRunError, AgentRunner } from './modules/own-agents/agent-runner.js';
 import { seedDemoOwnRuns } from './modules/own-agents/own-runs.demo.js';
 import { OwnRunsService, ownRunsMigrations } from './modules/own-agents/own-runs.service.js';
@@ -111,7 +112,7 @@ export interface App {
 }
 
 /** Paths owned by the server; anything else falls back to the web app. */
-const SERVER_PREFIXES = ['/api', '/ws', '/hooks'];
+const SERVER_PREFIXES = ['/api', '/ws', '/hooks', '/mcp'];
 const HOST = '127.0.0.1';
 
 function errorBody(code: string, message: string): ApiErrorBody {
@@ -348,6 +349,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   server.post('/api/prs/refresh', async () => prs.refresh());
   registerJiraRoutes(server, jira, atlassian);
   registerOverviewRoutes(server, overview, assistant);
+  registerMcpServer(server, { sources: EMPTY_MCP_SOURCES, jira, logs, settings });
   server.get('/api/notifications', async () => notifications.state());
   server.post('/api/notifications/read-all', async () => notifications.markAllRead());
 
