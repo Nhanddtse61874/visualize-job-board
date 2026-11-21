@@ -14,6 +14,8 @@ import { IntegrationRegistry } from './integrations/registry.js';
 import { ClaudeAgentSdkClient } from './llm/claude-agent-sdk.client.js';
 import { DemoLlmClient } from './llm/demo-llm.client.js';
 import type { LlmClient } from './llm/llm-client.js';
+import { registerAgentRunsRoutes } from './modules/agent-runs/agent-runs.routes.js';
+import { AgentRunsService } from './modules/agent-runs/agent-runs.service.js';
 import { AtlassianMcpConnector, type UrlOpener } from './modules/jira/atlassian-mcp.js';
 import type { JiraSource } from './modules/jira/jira-source.js';
 import { DEMO_JIRA_ISSUES } from './modules/jira/jira.demo.js';
@@ -32,6 +34,10 @@ import { OwnRunsService, ownRunsMigrations } from './modules/own-agents/own-runs
 import { GhPrSource, type PrSource } from './modules/pr-ci/pr-source.js';
 import { DEMO_PRS } from './modules/pr-ci/prs.demo.js';
 import { PrsService } from './modules/pr-ci/prs.service.js';
+import { ClaudeSdkSessionMessenger, type SessionMessenger } from './modules/sessions/session-messenger.js';
+import { SessionsBackground } from './modules/sessions/sessions-background.js';
+import { registerSessionsRoutes } from './modules/sessions/sessions.routes.js';
+import { SessionsService, sessionsMigrations } from './modules/sessions/sessions.service.js';
 import { registerSettingsRoutes } from './modules/settings/settings.routes.js';
 import { SettingsService } from './modules/settings/settings.service.js';
 import { DEMO_STORAGE_INFO } from './modules/storage/storage.demo.js';
@@ -62,6 +68,13 @@ export interface AppOptions {
   jiraSource?: JiraSource;
   /** Opens the browser for sign-in pages; tests pass a fake. */
   openUrl?: UrlOpener;
+  /**
+   * Claude Code's folder (hooks settings, session transcripts). Nothing of Claude Code is read when
+   * it is omitted or null; the real entry point passes `claudeHomeFromEnv()`, tests pass a temp folder.
+   */
+  claudeHome?: string | null;
+  /** Sends messages into Claude Code sessions (default: the Claude Agent SDK). Tests pass a fake; null switches sending off. */
+  messenger?: SessionMessenger | null;
 }
 
 export interface App {
@@ -79,6 +92,8 @@ export interface App {
   agents: AgentRunner;
   prs: PrsService;
   jira: JiraService;
+  sessions: SessionsService;
+  agentRuns: AgentRunsService;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -141,7 +156,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const { config } = options;
   const paths = config.demo ? demoHome(config.home) : ensureHome(config.home);
   const db = new DbHandle(paths.database);
-  migrate(db.get(), [...kvMigrations, ...teamsMigrations, ...ownRunsMigrations]);
+  migrate(db.get(), [...kvMigrations, ...teamsMigrations, ...ownRunsMigrations, ...sessionsMigrations]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
   const system = options.system ?? new WindowsSystemBridge();
@@ -210,6 +225,40 @@ export async function createApp(options: AppOptions): Promise<App> {
     jiraWasOn = isOn;
   });
 
+  const claudeHome = config.demo ? null : (options.claudeHome ?? null);
+  const sessions = new SessionsService({
+    db,
+    bus,
+    clock,
+    settings,
+    sync,
+    integrations,
+    system,
+    messenger:
+      options.messenger === undefined
+        ? config.demo
+          ? null
+          : new ClaudeSdkSessionMessenger()
+        : options.messenger,
+    claudeHome,
+    demo: config.demo,
+  });
+  const agentRuns = new AgentRunsService({
+    bus,
+    clock,
+    demo: config.demo,
+    sessions,
+    teams,
+    jira,
+    prs,
+    ownRuns,
+    storage,
+    settings,
+  });
+  const sessionsBackground = new SessionsBackground(sessions, settings, bus, claudeHome, () => {
+    agentRuns.refresh();
+  });
+
   const pollers = [
     new Poller(() => prs.refresh(), 5 * MINUTE_MS),
     // Only the very first refresh after installation may open the Atlassian sign-in page by itself.
@@ -220,6 +269,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const server = Fastify({ logger: options.logger ?? false });
   server.addHook('onClose', async () => {
     background.stop();
+    sessionsBackground.stop();
     db.close();
   });
   registerLocalOnlyGuard(server);
@@ -267,6 +317,8 @@ export async function createApp(options: AppOptions): Promise<App> {
   server.get('/api/prs', async () => prs.list());
   server.post('/api/prs/refresh', async () => prs.refresh());
   registerJiraRoutes(server, jira, atlassian);
+  registerSessionsRoutes(server, sessions);
+  registerAgentRunsRoutes(server, agentRuns);
 
   const webDir =
     options.webDir && existsSync(path.join(options.webDir, 'index.html')) ? options.webDir : null;
@@ -296,7 +348,12 @@ export async function createApp(options: AppOptions): Promise<App> {
     agents,
     prs,
     jira,
+    sessions,
+    agentRuns,
     paths,
-    startBackground: background.start,
+    startBackground: () => {
+      background.start();
+      if (!config.demo) sessionsBackground.start();
+    },
   };
 }

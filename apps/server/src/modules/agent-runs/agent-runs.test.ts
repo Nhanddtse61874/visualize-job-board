@@ -1,0 +1,857 @@
+import { mkdirSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import {
+  DEFAULT_SETTINGS,
+  currentPhaseLabel,
+  runStateOf,
+  summarizeRuns,
+  type AgentRun,
+  type AgentRunsOverview,
+  type JiraIssue,
+  type PhaseNotice,
+  type PullRequest,
+  type ServerEvent,
+  type SessionChatMessage,
+  type SessionInfo,
+  type Team,
+} from '@dev-cockpit/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createApp, type App } from '../../app.js';
+import { makeTempHome } from '../../test/temp-home.js';
+import type { PlanningFile } from './aidd-conventions.js';
+import { noticesBetween } from './agent-runs.service.js';
+import { readPlanningFiles } from './planning.js';
+import {
+  activePhasesOf,
+  buildAiddRuns,
+  buildRoster,
+  orderRuns,
+  prEndLabel,
+  ticketStatusesOf,
+} from './run-builder.js';
+
+const temp = makeTempHome();
+const apps: App[] = [];
+afterEach(async () => {
+  vi.useRealTimers();
+  for (const app of apps.splice(0)) await app.server.close();
+  temp.cleanup();
+});
+
+const at = (day: number, hour: number, minute: number): string =>
+  new Date(2026, 10, day, hour, minute).toISOString();
+const MINUTE = 60_000;
+
+// ---- Fixtures: the situation the design depicts, as sessions -----------------------------------
+
+const agent = (name: string, model: string) => ({ name, model, role: '', file: `agents/${name}.md` });
+/** Agents in the order a plugin scan returns them: by file name, not by phase. */
+const GAME: Team = {
+  id: 'game',
+  name: 'Team Game',
+  plugin: 'aidd-game',
+  path: '~/.claude/plugins/aidd-game',
+  repos: ['gameboard-api'],
+  flow: '',
+  agents: [
+    agent('Design', 'Opus 5.5'),
+    agent('Develop', 'Sonnet 5.5'),
+    agent('QA', 'Sonnet 5.5'),
+    agent('Team Lead', 'Opus 5.5'),
+  ],
+  scannedAt: null,
+};
+
+let nextId = 0;
+function session(title: string, startedAt: string, detail: Partial<SessionInfo> = {}): SessionInfo {
+  const id = `00000000-0000-4000-8000-${String(++nextId).padStart(12, '0')}`;
+  return {
+    id,
+    title,
+    aiTitle: null,
+    agentType: null,
+    model: 'claude-sonnet-5-5',
+    cwd: 'E:/work/gameboard-api',
+    branch: null,
+    turn: 'stopped',
+    notification: null,
+    ended: false,
+    startedAt,
+    updatedAt: startedAt,
+    stoppedAt: null,
+    resumes: [],
+    lastMessage: null,
+    error: null,
+    usage: null,
+    written: [],
+    hasTranscript: false,
+    ...detail,
+  };
+}
+const usage = (minutes: number, tokens: number, costUsd: number, contextPercent: number) => ({
+  usage: { durationMs: minutes * MINUTE, tokens, costUsd, contextPercent },
+});
+
+const issue = (
+  key: string,
+  title: string,
+  type: string,
+  parentKey: string | null = null,
+  mine = false,
+): JiraIssue => ({
+  key,
+  title,
+  type,
+  priority: 'TB',
+  status: 'In Progress',
+  statusCategory: 'doing',
+  due: null,
+  parentKey,
+  resolvedAt: null,
+  sprint: null,
+  url: `https://jira.example/browse/${key}`,
+  mine,
+});
+const ISSUES: JiraIssue[] = [
+  issue('PROJ-140', 'Lobby realtime v2', 'Story', null, true),
+  issue('PROJ-142', 'Refactor lobby socket handlers', 'Sub-task', 'PROJ-140'),
+  issue('PROJ-147', 'Migration bảng sessions', 'Sub-task', 'PROJ-140'),
+  issue('PROJ-149', 'E2E test lobby', 'Sub-task', 'PROJ-140'),
+  issue('PROJ-152', 'Chặn join khi phòng đầy', 'Sub-task', 'PROJ-140'),
+  issue('PROJ-146', 'Màn hình kết quả ván chơi', 'Story', null, true),
+  issue('PROJ-148', 'UI bảng kết quả cuối ván', 'Sub-task', 'PROJ-146'),
+  issue('PROJ-154', 'API lưu kết quả ván', 'Sub-task', 'PROJ-146'),
+  issue('PROJ-144', 'Thiết kế màn hình kết quả', 'Sub-task', 'PROJ-146', true),
+  issue('PROJ-138', 'Fix reconnect khi mất mạng', 'Bug', null, true),
+];
+
+const pr = (
+  number: number,
+  ticket: string,
+  ci: PullRequest['ci'],
+  review: PullRequest['review'],
+): PullRequest => ({
+  number,
+  title: '',
+  repo: 'gameboard/gameboard-api',
+  url: '',
+  author: 'toi',
+  branch: '',
+  ticket,
+  ci,
+  review,
+  mergedAt: null,
+  meta: '',
+});
+const PRS = [
+  pr(221, 'PROJ-142', 'run', 'draft'),
+  pr(219, 'PROJ-149', 'fail', 'open'),
+  pr(212, 'PROJ-138', 'pass', 'merged'),
+];
+
+const planned = (folder: string, ...names: string[]) =>
+  names.map((name) => `E:/work/gameboard-api/.planning/${folder}/${name}`);
+const file = (name: string, hour: number, minute: number, day = 20): PlanningFile => ({
+  name,
+  modifiedMs: new Date(2026, 10, day, hour, minute).getTime(),
+});
+const PLANNING: Record<string, PlanningFile[]> = {
+  'PROJ-140': [file('requirement.md', 8, 0), file('tasks.md', 8, 10)],
+  'PROJ-142': [file('design.md', 10, 0)],
+  'PROJ-147': [file('design.md', 9, 0), file('migration-plan.md', 9, 3)],
+  'PROJ-138': [file('tasks.md', 7, 45, 19)],
+};
+
+function designSessions(): SessionInfo[] {
+  return [
+    session('PROJ-140 · Team Lead', at(20, 7, 55), {
+      ...usage(16, 120_000, 1.15, 21),
+      written: planned('PROJ-140', 'requirement.md', 'tasks.md'),
+    }),
+    session('PROJ-142 · Design', at(20, 9, 42), {
+      ...usage(22, 210_000, 2.05, 31),
+      written: planned('PROJ-142', 'design.md'),
+    }),
+    session('PROJ-142 · Develop', at(20, 10, 5), { ...usage(18, 412_000, 3.84, 38), turn: 'running' }),
+    session('PROJ-147 · Design', at(20, 8, 45), {
+      ...usage(19, 168_000, 1.62, 27),
+      notification: { type: 'idle_prompt', message: 'Claude is waiting for your input', at: at(20, 9, 5) },
+    }),
+    session('PROJ-149 · Develop', at(20, 8, 15), usage(26, 301_000, 1.71, 33)),
+    session('PROJ-149 · QA', at(20, 9, 48), {
+      ...usage(15, 233_000, 1.2, 27),
+      turn: 'failed',
+      error: 'rate_limit · 429 Too Many Requests',
+    }),
+    session('PROJ-146 · Team Lead', at(20, 9, 20), usage(12, 81_000, 0.78, 15)),
+    session('PROJ-148 · Design', at(20, 9, 55), { ...usage(20, 150_000, 1.44, 22), turn: 'running' }),
+    session('PROJ-138 · Team Lead', at(19, 7, 40), usage(9, 58_000, 0.55, 12)),
+    session('PROJ-138 · Develop', at(19, 7, 50), {
+      ...usage(31, 640_000, 5.95, 52),
+      resumes: [at(19, 8, 31)],
+    }),
+    session('PROJ-138 · QA', at(19, 8, 22), {
+      ...usage(12, 110_000, 0.64, 16),
+      resumes: [at(19, 8, 45)],
+      lastMessage: '2 test reconnect fail\nchi tiết bên dưới',
+    }),
+    session('Ghi chú cá nhân', at(20, 6, 0)),
+    session('PROJ-999 · Reviewer', at(20, 6, 30)),
+  ];
+}
+
+function build(sessions = designSessions()): AgentRun[] {
+  const runs = buildAiddRuns({
+    sessions,
+    teams: [GAME],
+    issues: ISSUES,
+    prs: PRS,
+    planningFiles: (key) => PLANNING[key] ?? [],
+    today: '2026-11-20',
+  });
+  return orderRuns(runs, []);
+}
+const runOf = (runs: AgentRun[], key: string): AgentRun => {
+  const run = runs.find((candidate) => candidate.key === key);
+  if (!run) throw new Error(`No run for ${key}`);
+  return run;
+};
+const states = (run: AgentRun) => run.phases.map((phase) => phase.st);
+const names = (run: AgentRun) => run.phases.map((phase) => phase.role.name);
+
+describe('buildAiddRuns', () => {
+  it('lists parent tickets with their sub-task runs, newest day first', () => {
+    const runs = build();
+    expect(runs.map((run) => [run.key, run.parent, run.date])).toEqual([
+      ['PROJ-140', null, '2026-11-20'],
+      ['PROJ-142', 'PROJ-140', '2026-11-20'],
+      ['PROJ-147', 'PROJ-140', '2026-11-20'],
+      ['PROJ-149', 'PROJ-140', '2026-11-20'],
+      ['PROJ-152', 'PROJ-140', '2026-11-20'],
+      ['PROJ-146', null, '2026-11-20'],
+      ['PROJ-148', 'PROJ-146', '2026-11-20'],
+      ['PROJ-154', 'PROJ-146', '2026-11-20'],
+      ['PROJ-138', null, '2026-11-19'],
+    ]);
+    expect(runs.every((run) => run.team === 'Team Game' && run.plugin === 'aidd-game')).toBe(true);
+    expect(runOf(runs, 'PROJ-142')).toMatchObject({
+      title: 'Refactor lobby socket handlers',
+      type: 'Sub-task',
+    });
+  });
+
+  it('runs Team Lead once on the parent and names the sub-tasks it split off', () => {
+    const runs = build();
+    const lead = runOf(runs, 'PROJ-140');
+    expect(lead).toMatchObject({ lead: true, manual: 0, end: 'Rã thành 4 sub-task', doneAt: at(20, 8, 11) });
+    expect(names(lead)).toEqual(['Team Lead']);
+    expect(lead.phases[0]).toMatchObject({
+      st: 'done',
+      startedAt: at(20, 7, 55),
+      durationMs: 16 * MINUTE,
+      tokens: 120_000,
+      costUsd: 1.15,
+      contextPercent: 21,
+      out: ['requirement.md', 'tasks.md', '4 sub-task Jira: PROJ-142, 147, 149, 152'],
+    });
+    expect(lead.phases[0]?.role).toMatchObject({ id: 'lead', model: 'Opus 5.5', color: '#7FB2FF' });
+
+    const other = runOf(runs, 'PROJ-146');
+    expect(other).toMatchObject({ lead: true, manual: 1, end: 'Rã thành 3 sub-task' });
+    expect(other.phases[0]?.out).toEqual(['3 sub-task Jira: PROJ-148, 154, 144 (bạn làm)']);
+    expect(runs.some((run) => run.key === 'PROJ-144')).toBe(false);
+  });
+
+  it('shows a sub-task whose Develop phase is running after Design handed over', () => {
+    const run = runOf(build(), 'PROJ-142');
+    expect(names(run)).toEqual(['Design', 'Develop', 'QA']);
+    expect(states(run)).toEqual(['done', 'running', 'pending']);
+    expect(run.handoffs).toEqual([
+      { st: 'done', at: at(20, 10, 5), files: ['design.md'] },
+      { st: 'pending', at: null, files: [] },
+    ]);
+    expect(run.phases[1]?.out).toEqual(['PR #221 (đang làm)']);
+    expect(run.end).toBe('PR #221 · CI đang chạy');
+    expect(currentPhaseLabel(run)).toBe('Develop · đang chạy');
+  });
+
+  it('waits for the user when the finished session asks for them before the next phase starts', () => {
+    const run = runOf(build(), 'PROJ-147');
+    expect(states(run)).toEqual(['done', 'pending', 'pending']);
+    expect(run.handoffs[0]).toEqual({ st: 'waiting', at: null, files: ['design.md', 'migration-plan.md'] });
+    expect(runStateOf(run)).toBe('waiting');
+    expect(currentPhaseLabel(run)).toBe('Chờ xác nhận bàn giao → Develop');
+    expect(run.end).toBe('Chưa có PR');
+  });
+
+  it('marks a phase without a session as skipped once a later phase has one, and reports a failed turn', () => {
+    const run = runOf(build(), 'PROJ-149');
+    expect(states(run)).toEqual(['skipped', 'done', 'failed']);
+    expect(run.handoffs).toEqual([
+      { st: 'skip', at: null, files: [] },
+      { st: 'done', at: at(20, 9, 48), files: ['PR #219'] },
+    ]);
+    expect(run.phases[2]).toMatchObject({ error: 'rate_limit · 429 Too Many Requests' });
+    expect(run.end).toBe('PR #219 · CI lỗi');
+  });
+
+  it('lists a sub-task nobody started as a run that has not begun', () => {
+    const run = runOf(build(), 'PROJ-152');
+    expect(states(run)).toEqual(['pending', 'pending', 'pending']);
+    expect(run.handoffs.map((handoff) => handoff.st)).toEqual(['pending', 'pending']);
+    expect(run.phases.every((phase) => phase.sessionId === null && phase.durationMs === null)).toBe(true);
+    expect(currentPhaseLabel(run)).toBe('Chưa bắt đầu');
+  });
+
+  it('runs all four phases on a ticket without sub-tasks and finds the loop back from QA', () => {
+    const run = runOf(build(), 'PROJ-138');
+    expect(run).toMatchObject({ lead: false, parent: null, type: 'Bug', end: 'PR #212 đã merge' });
+    expect(names(run)).toEqual(['Team Lead', 'Design', 'Develop', 'QA']);
+    expect(states(run)).toEqual(['done', 'skipped', 'done', 'done']);
+    expect(run.phases.map((phase) => phase.rounds)).toEqual([1, 1, 2, 2]);
+    expect(run.loops).toEqual([{ from: 3, to: 2, at: at(19, 8, 31), note: '2 test reconnect fail' }]);
+    expect(run.handoffs).toEqual([
+      { st: 'skip', at: null, files: [] },
+      { st: 'done', at: at(19, 7, 50), files: ['tasks.md'] },
+      { st: 'done', at: at(19, 8, 22), files: ['PR #212'] },
+    ]);
+    expect(runStateOf(run)).toBe('done');
+  });
+
+  it('ignores sessions that are not phases of a known team', () => {
+    const runs = build();
+    expect(runs.some((run) => run.key === 'PROJ-999')).toBe(false);
+    expect(build([session('PROJ-150 · Develop', at(20, 9, 0))]).map((run) => run.key)).toEqual(['PROJ-150']);
+    const unknown = build([session('PROJ-777 · Develop', at(20, 9, 0), { aiTitle: 'Tên do Claude đặt' })])[0];
+    expect(unknown).toMatchObject({ title: 'Tên do Claude đặt', type: 'Task', end: 'Chưa có PR' });
+    expect(build([session('PROJ-778 · Develop', at(20, 9, 0))])[0]?.title).toBe('—');
+  });
+
+  it('uses the latest session when a phase has several with the same name', () => {
+    const run = build([
+      session('PROJ-150 · Develop', at(20, 9, 0), { turn: 'failed', error: 'x' }),
+      session('PROJ-150 · Develop', at(20, 9, 30), { turn: 'running' }),
+    ])[0];
+    expect(run?.phases.map((phase) => phase.st)).toEqual(['skipped', 'skipped', 'running', 'pending']);
+  });
+});
+
+describe('derived views', () => {
+  it('summarises the runs as the KPI row of the design does', () => {
+    expect(summarizeRuns(build())).toEqual({
+      openRuns: 4,
+      runningPhases: 2,
+      waitingHandoffs: 1,
+      failedPhases: 1,
+    });
+  });
+
+  it('lists the phases that are running, waiting for the user or failed', () => {
+    expect(
+      activePhasesOf(build()).map((phase) => [
+        phase.session,
+        phase.status,
+        phase.phaseIndex,
+        phase.phaseCount,
+        phase.next,
+      ]),
+    ).toEqual([
+      ['PROJ-142 · Develop', 'running', 1, 3, null],
+      ['PROJ-147 · Design', 'waiting', 0, 3, 'Develop'],
+      ['PROJ-149 · QA', 'failed', 2, 3, null],
+      ['PROJ-148 · Design', 'running', 0, 3, null],
+    ]);
+    expect(activePhasesOf(build())[0]).toMatchObject({
+      key: 'PROJ-142',
+      parent: 'PROJ-140',
+      model: 'Sonnet 5.5',
+      durationMs: 18 * MINUTE,
+      costUsd: 3.84,
+      contextPercent: 38,
+    });
+  });
+
+  it('tells per ticket what the agents are doing', () => {
+    const tickets = ticketStatusesOf(build());
+    expect(tickets.find((ticket) => ticket.key === 'PROJ-140')).toEqual({
+      key: 'PROJ-140',
+      parent: null,
+      status: 'done',
+      label: 'Hoàn tất',
+      end: 'Rã thành 4 sub-task',
+      subtasks: { waiting: 1, failed: 1, running: 1, pending: 1, done: 0 },
+    });
+    expect(tickets.find((ticket) => ticket.key === 'PROJ-149')).toMatchObject({
+      parent: 'PROJ-140',
+      status: 'failed',
+      label: 'QA · lỗi',
+      subtasks: null,
+    });
+  });
+
+  it('labels the END node from the pull request', () => {
+    expect(prEndLabel(undefined)).toBe('Chưa có PR');
+    expect(prEndLabel(pr(223, 'X-1', 'none', 'draft'))).toBe('PR #223 · nháp');
+    expect(prEndLabel(pr(218, 'X-1', 'pass', 'open'))).toBe('PR #218 · CI pass');
+    expect(prEndLabel(pr(7, 'X-1', 'none', 'open'))).toBe('PR #7');
+  });
+
+  it('builds the roster from the teams and the dashboard agents', () => {
+    const roster = buildRoster(
+      [GAME, { ...GAME, id: 'p', agents: [agent('QA', 'Haiku 5.5'), agent('Reviewer', 'Opus 5.5')] }],
+      DEFAULT_SETTINGS,
+    );
+    expect(roster.map((role) => `${role.name} · ${role.model}`)).toEqual([
+      'Team Lead · Opus 5.5',
+      'Design · Opus 5.5',
+      'Develop · Sonnet 5.5',
+      'QA · Sonnet 5.5',
+      'Reviewer · Opus 5.5',
+      'Supervisor · Fable 5.2',
+      'Scribe · Haiku 5.5',
+      'Planner · Sonnet 5.5',
+      'Assistant · Haiku 5.5',
+    ]);
+  });
+
+  it('notices a finished phase, a failed phase and a handoff that starts waiting', () => {
+    const overview = (runs: AgentRun[]): AgentRunsOverview => ({
+      runs,
+      roster: [],
+      today: { tokens: 0, costUsd: 0 },
+      summary: summarizeRuns(runs),
+      active: [],
+      tickets: [],
+    });
+    const before = designSessions();
+    const after = designSessions().map((entry) => {
+      if (entry.title === 'PROJ-142 · Develop') return { ...entry, turn: 'stopped' as const };
+      if (entry.title === 'PROJ-148 · Design') {
+        return { ...entry, turn: 'failed' as const, error: 'server_error' };
+      }
+      if (entry.title === 'PROJ-149 · Develop') {
+        return { ...entry, notification: { type: 'permission_prompt', message: '', at: at(20, 10, 0) } };
+      }
+      return entry;
+    });
+    const waiting = after.map((entry) =>
+      entry.title === 'PROJ-142 · Develop'
+        ? { ...entry, notification: { type: 'idle_prompt', message: '', at: at(20, 10, 30) } }
+        : entry,
+    );
+
+    const first = noticesBetween(overview(build(before)), overview(build(after)));
+    expect(
+      first.map((notice: PhaseNotice) => [notice.kind, notice.session, notice.next, notice.error]),
+    ).toEqual([
+      ['done', 'PROJ-142 · Develop', 'QA', null],
+      ['failed', 'PROJ-148 · Design', 'Develop', 'server_error'],
+    ]);
+    expect(first[0]?.files).toEqual(['PR #221']);
+
+    const second = noticesBetween(overview(build(after)), overview(build(waiting)));
+    expect(second.map((notice) => [notice.kind, notice.session, notice.next])).toEqual([
+      ['waiting', 'PROJ-142 · Develop', 'QA'],
+    ]);
+    expect(noticesBetween(overview(build(waiting)), overview(build(waiting)))).toEqual([]);
+    expect(noticesBetween(overview([]), overview(build(waiting)))).toEqual([]);
+  });
+});
+
+describe('readPlanningFiles', () => {
+  it('lists the files directly in .planning/<ticket>/ of every repository, oldest first', () => {
+    const api = temp.create();
+    const web = temp.create();
+    mkdirSync(path.join(api, '.planning', 'PROJ-142', 'drafts'), { recursive: true });
+    mkdirSync(path.join(web, '.planning', 'PROJ-142'), { recursive: true });
+    writeFileSync(path.join(api, '.planning', 'PROJ-142', 'design.md'), 'a');
+    writeFileSync(path.join(api, '.planning', 'PROJ-142', '.hidden'), 'a');
+    writeFileSync(path.join(api, '.planning', 'PROJ-142', 'drafts', 'old.md'), 'a');
+    writeFileSync(path.join(web, '.planning', 'PROJ-142', 'ui-notes.md'), 'a');
+    writeFileSync(path.join(web, '.planning', 'PROJ-142', 'design.md'), 'duplicate name');
+
+    expect(
+      readPlanningFiles([api, web], 'PROJ-142')
+        .map((entry) => entry.name)
+        .sort(),
+    ).toEqual(['design.md', 'ui-notes.md']);
+    expect(readPlanningFiles([api, web], 'PROJ-143')).toEqual([]);
+  });
+
+  it('never leaves the planning folder: odd keys and links are not followed', () => {
+    const repo = temp.create();
+    const secret = temp.create();
+    writeFileSync(path.join(secret, 'secret.md'), 'x');
+    mkdirSync(path.join(repo, '.planning', 'PROJ-1'), { recursive: true });
+    for (const key of ['..', '../..', 'PROJ-1/..', 'PROJ-1\\..\\..', 'proj-1', '']) {
+      expect(readPlanningFiles([repo], key)).toEqual([]);
+    }
+    try {
+      symlinkSync(secret, path.join(repo, '.planning', 'PROJ-2'), 'junction');
+    } catch {
+      return; // links cannot be created on this machine
+    }
+    expect(readPlanningFiles([repo], 'PROJ-2')).toEqual([]);
+  });
+});
+
+// ---- Through the app --------------------------------------------------------------------------
+
+interface Started {
+  app: App;
+  events: ServerEvent[];
+  openTerminal: ReturnType<typeof vi.fn>;
+  claudeHome: string;
+}
+
+async function start(options: { demo?: boolean; workspace?: string } = {}): Promise<Started> {
+  const claudeHome = path.join(temp.create(), '.claude');
+  mkdirSync(path.join(claudeHome, 'projects'), { recursive: true });
+  const openTerminal = vi.fn(async () => undefined);
+  const app = await createApp({
+    config: { port: 4000, home: temp.create(), demo: options.demo ?? false },
+    system: { pickFolder: async () => options.workspace ?? null, openTerminal },
+    claudeHome,
+    messenger: { send: async () => undefined },
+    prSource: { list: async () => [] },
+    jiraSource: { listMyIssues: async () => [] },
+    openUrl: async () => undefined,
+  });
+  apps.push(app);
+  const events: ServerEvent[] = [];
+  app.bus.subscribe((event) => events.push(event));
+  return { app, events, openTerminal, claudeHome };
+}
+
+const overviewOf = async (app: App) =>
+  (await app.server.inject({ method: 'GET', url: '/api/agent-runs' })).json() as AgentRunsOverview;
+const chatOf = async (app: App, runId: string, phase: number) =>
+  (
+    await app.server.inject({
+      method: 'GET',
+      url: `/api/agent-runs/${encodeURIComponent(runId)}/phases/${phase}/chat`,
+    })
+  ).json() as SessionChatMessage[];
+
+describe('demo mode', () => {
+  it('lists exactly the runs of the design, in its order', async () => {
+    const { app } = await start({ demo: true });
+    const overview = await overviewOf(app);
+
+    expect(overview.runs.map((run) => run.id)).toEqual([
+      'p140',
+      'r1',
+      'r2',
+      'r3',
+      'r11',
+      'p146',
+      'r4',
+      'r12',
+      'as1',
+      'r5',
+      'pl1',
+      'pl2',
+      'r6',
+      'r7',
+      'r8',
+      'r9',
+      'r10',
+    ]);
+    expect(overview.summary).toEqual({ openRuns: 5, runningPhases: 3, waitingHandoffs: 1, failedPhases: 1 });
+    expect(overview.today).toEqual({ tokens: 2_410_000, costUsd: 15.52 });
+    expect(overview.roster.map((role) => `${role.name} · ${role.model}`)).toEqual([
+      'Team Lead · Opus 5.5',
+      'Design · Opus 5.5',
+      'Develop · Sonnet 5.5',
+      'QA · Sonnet 5.5',
+      'Supervisor · Fable 5.2',
+      'Scribe · Haiku 5.5',
+      'Planner · Sonnet 5.5',
+      'Assistant · Haiku 5.5',
+    ]);
+    expect(overview.runs.map((run) => currentPhaseLabel(run))).toEqual([
+      'Hoàn tất',
+      'Develop · đang chạy',
+      'Chờ xác nhận bàn giao → Develop',
+      'QA · lỗi',
+      'Chưa bắt đầu',
+      'Hoàn tất',
+      'Design · đang chạy',
+      'Develop · đang chạy',
+      'Hoàn tất',
+      'Hoàn tất',
+      'Hoàn tất',
+      'Hoàn tất',
+      'Hoàn tất',
+      'Hoàn tất',
+      'Hoàn tất',
+      'Hoàn tất',
+      'Hoàn tất',
+    ]);
+    expect(overview.active.map((phase) => [phase.session, phase.status])).toEqual([
+      ['PROJ-142 · Develop', 'running'],
+      ['PROJ-147 · Design', 'waiting'],
+      ['PROJ-149 · QA', 'failed'],
+      ['PROJ-148 · Design', 'running'],
+      ['PROJ-154 · Develop', 'running'],
+    ]);
+  });
+
+  it('shows the dashboard agents with the data of their runs', async () => {
+    const { app } = await start({ demo: true });
+    const runs = (await overviewOf(app)).runs;
+    expect(runs.find((run) => run.id === 'pl1')).toMatchObject({
+      team: 'Cá nhân',
+      plugin: 'dev-cockpit',
+      key: 'PLAN',
+      job: 'Giảm thời gian vào lobby dưới 1 giây',
+      type: 'Plan',
+      date: '2026-11-19',
+      end: 'Bạn đã duyệt · plan v14',
+      handoffs: [],
+    });
+    expect(runs.find((run) => run.id === 'r6')?.phases[0]).toMatchObject({
+      st: 'done',
+      tokens: 880_000,
+      costUsd: 9.4,
+      contextPercent: 44,
+      durationMs: 19 * MINUTE,
+      out: ['grade_eval_FY2026_2nd_toi_20261118.md'],
+    });
+    expect(runs.find((run) => run.id === 'r6')?.phases[0]?.role).toMatchObject({
+      name: 'Supervisor',
+      model: 'Fable 5.2',
+      color: '#E89BD8',
+      task: 'đánh giá grade roles',
+    });
+  });
+
+  it('serves the sample conversation of each phase', async () => {
+    const { app } = await start({ demo: true });
+    expect(await chatOf(app, 'r1', 1)).toEqual([
+      { kind: 'from', text: 'Nhận bàn giao: design.md' },
+      { kind: 'assistant', text: 'Mình là agent Develop, nhiệm vụ implement theo design cho PROJ-142.' },
+      { kind: 'tool', text: 'Read .planning/PROJ-142/design.md' },
+      { kind: 'tool', text: 'Write PR #221 (đang làm)' },
+      { kind: 'assistant', text: 'Đang làm… (18m, 412k token)' },
+    ]);
+    expect(await chatOf(app, 'r1', 0)).toEqual([
+      {
+        kind: 'from',
+        text: 'Sub-task PROJ-142: Refactor lobby socket handlers · nhận bàn giao từ PROJ-140 · Team Lead: requirement.md, tasks.md',
+      },
+      { kind: 'assistant', text: 'Mình là agent Design, nhiệm vụ thiết kế giải pháp cho PROJ-142.' },
+      { kind: 'tool', text: 'Read Jira PROJ-142' },
+      { kind: 'tool', text: 'Write .planning/PROJ-142/design.md' },
+      { kind: 'result', text: 'Đã xong phase Design. Bàn giao: design.md' },
+    ]);
+    expect((await chatOf(app, 'r3', 2)).at(-1)).toEqual({
+      kind: 'error',
+      text: 'test-report.md (3/24 fail)',
+    });
+    expect((await chatOf(app, 'r5', 2)).map((message) => message.kind)).toEqual([
+      'from',
+      'assistant',
+      'tool',
+      'tool',
+      'from',
+      'result',
+    ]);
+    expect((await chatOf(app, 'r6', 0))[0]).toEqual({
+      kind: 'from',
+      text: 'Ticket GRADE: Đánh giá grade roles FY2026_2nd · lần #3',
+    });
+    expect(await chatOf(app, 'r1', 2)).toEqual([]);
+    expect(
+      (await app.server.inject({ method: 'GET', url: '/api/agent-runs/nope/phases/0/chat' })).statusCode,
+    ).toBe(404);
+    expect(
+      (await app.server.inject({ method: 'GET', url: '/api/agent-runs/r1/phases/9/chat' })).statusCode,
+    ).toBe(404);
+  });
+
+  it('appends a sent message the way the prototype does, without calling Claude or opening a terminal', async () => {
+    const { app, openTerminal } = await start({ demo: true });
+    const response = await app.server.inject({
+      method: 'POST',
+      url: '/api/agent-runs/r1/phases/1/messages',
+      payload: { text: ' chạy lại test reconnect ' },
+    });
+    expect((response.json() as SessionChatMessage[]).slice(-2)).toEqual([
+      { kind: 'user', text: 'chạy lại test reconnect' },
+      { kind: 'assistant', text: 'Đã nhận. Mình sẽ xử lý trong session PROJ-142 · Develop.' },
+    ]);
+    expect(await chatOf(app, 'r1', 1)).toHaveLength(7);
+    expect(await chatOf(app, 'r1', 0)).toHaveLength(5);
+
+    const planner = await app.server.inject({
+      method: 'POST',
+      url: '/api/agent-runs/pl1/phases/0/messages',
+      payload: { text: 'ok' },
+    });
+    expect((planner.json() as SessionChatMessage[]).at(-1)?.text).toBe(
+      'Đã nhận. Mình sẽ xử lý trong session Giảm thời gian vào lobby dưới 1 giây · Planner.',
+    );
+
+    const opened = await app.server.inject({
+      method: 'POST',
+      url: '/api/agent-runs/r1/phases/1/open-session',
+    });
+    expect(opened.statusCode).toBe(200);
+    expect(openTerminal).not.toHaveBeenCalled();
+    expect(
+      (
+        await app.server.inject({
+          method: 'POST',
+          url: '/api/agent-runs/r1/phases/1/messages',
+          payload: { text: '' },
+        })
+      ).statusCode,
+    ).toBe(400);
+  });
+});
+
+describe('real data', () => {
+  const DESIGN = '11111111-0000-4000-8000-000000000001';
+  const DEVELOP = '11111111-0000-4000-8000-000000000002';
+
+  async function withTeam() {
+    const workspace = temp.create();
+    const repo = path.join(workspace, 'gameboard-api');
+    mkdirSync(path.join(repo, '.git'), { recursive: true });
+    mkdirSync(path.join(repo, '.planning', 'PROJ-142'), { recursive: true });
+    const design = path.join(repo, '.planning', 'PROJ-142', 'design.md');
+    writeFileSync(design, '# design');
+    utimesSync(design, new Date(2026, 10, 20, 10, 0), new Date(2026, 10, 20, 10, 0));
+
+    const started = await start({ workspace });
+    const { app } = started;
+    await app.server.inject({
+      method: 'POST',
+      url: '/api/storage/change-folder',
+      payload: { target: 'workspace' },
+    });
+    app.teams.insert({ ...GAME, pluginDir: path.join(workspace, 'aidd-game') });
+    app.jira.replace(ISSUES, new Date());
+    app.prs.replace(PRS);
+    const hook = (id: string, name: string, extra: object = {}) =>
+      app.server.inject({
+        method: 'POST',
+        url: '/hooks/claude',
+        payload: { session_id: id, hook_event_name: name, cwd: repo, ...extra },
+      });
+    return { ...started, repo, hook };
+  }
+
+  it('is empty before any session, and lists the runs of the dashboard agents', async () => {
+    const { app } = await start();
+    expect(await overviewOf(app)).toMatchObject({
+      runs: [],
+      today: { tokens: 0, costUsd: 0 },
+      summary: { openRuns: 0, runningPhases: 0, waitingHandoffs: 0, failedPhases: 0 },
+      active: [],
+      tickets: [],
+    });
+
+    const run = app.ownRuns.start({
+      agent: 'scribe',
+      kind: 'log',
+      title: 'Log họp · Daily',
+      model: 'Haiku 5.5',
+      effort: 'low',
+      startedAt: new Date(),
+    });
+    const overview = await overviewOf(app);
+    expect(overview.runs.map((entry) => [entry.id, entry.key, entry.type, entry.end])).toEqual([
+      [run.id, 'LOG', 'Log', '—'],
+    ]);
+    expect(overview.summary.runningPhases).toBe(1);
+  });
+
+  it('turns hook events into a run, live, with handoff files from .planning/', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 42));
+    const { app, events, hook } = await withTeam();
+    await overviewOf(app);
+    const published = (): number => events.filter((event) => event.type === 'agent-runs.changed').length;
+    const before = published();
+
+    await hook(DESIGN, 'SessionStart', { source: 'startup', session_title: 'PROJ-142 · Design' });
+    expect(published()).toBe(before + 1);
+
+    let overview = await overviewOf(app);
+    expect(overview.runs.map((run) => [run.key, run.lead, run.parent])).toEqual([
+      ['PROJ-140', true, null],
+      ['PROJ-142', false, 'PROJ-140'],
+      ['PROJ-147', false, 'PROJ-140'],
+      ['PROJ-149', false, 'PROJ-140'],
+      ['PROJ-152', false, 'PROJ-140'],
+    ]);
+    expect(states(runOf(overview.runs, 'PROJ-140'))).toEqual(['pending']);
+    expect(states(runOf(overview.runs, 'PROJ-142'))).toEqual(['running', 'pending', 'pending']);
+    expect(overview.summary.runningPhases).toBe(1);
+
+    vi.setSystemTime(new Date(2026, 10, 20, 10, 4));
+    await hook(DESIGN, 'Stop', { last_assistant_message: 'Đã viết design.md' });
+    vi.setSystemTime(new Date(2026, 10, 20, 10, 5));
+    await hook(DESIGN, 'Notification', { notification_type: 'idle_prompt', message: 'Claude is waiting' });
+    overview = await overviewOf(app);
+    let run = runOf(overview.runs, 'PROJ-142');
+    expect(states(run)).toEqual(['done', 'pending', 'pending']);
+    expect(run.phases[0]).toMatchObject({ out: ['design.md'], durationMs: 23 * MINUTE, sessionId: DESIGN });
+    expect(run.handoffs[0]).toEqual({ st: 'waiting', at: null, files: ['design.md'] });
+
+    vi.setSystemTime(new Date(2026, 10, 20, 10, 6));
+    await hook(DEVELOP, 'SessionStart', { source: 'startup', session_title: 'PROJ-142 · Develop' });
+    run = runOf((await overviewOf(app)).runs, 'PROJ-142');
+    expect(states(run)).toEqual(['done', 'running', 'pending']);
+    expect(run.handoffs[0]).toEqual({
+      st: 'done',
+      at: new Date(2026, 10, 20, 10, 6).toISOString(),
+      files: ['design.md'],
+    });
+    expect(run.phases[1]?.out).toEqual(['PR #221 (đang làm)']);
+
+    const notices = events
+      .filter((event) => event.type === 'agent-runs.notice')
+      .map((event) => event.payload as PhaseNotice);
+    expect(notices.map((notice) => [notice.kind, notice.session, notice.next])).toEqual([
+      ['done', 'PROJ-142 · Design', 'Develop'],
+      ['waiting', 'PROJ-142 · Design', 'Develop'],
+    ]);
+  });
+
+  it('opens the session of a phase and sends it a message', async () => {
+    const { app, hook, openTerminal, repo } = await withTeam();
+    await hook(DEVELOP, 'SessionStart', { source: 'startup', session_title: 'PROJ-142 · Develop' });
+    const run = runOf((await overviewOf(app)).runs, 'PROJ-142');
+    const base = `/api/agent-runs/${encodeURIComponent(run.id)}/phases`;
+
+    expect((await app.server.inject({ method: 'POST', url: `${base}/1/open-session` })).statusCode).toBe(200);
+    expect(openTerminal).toHaveBeenCalledExactlyOnceWith(path.resolve(repo), ['claude', '--resume', DEVELOP]);
+
+    const sent = await app.server.inject({
+      method: 'POST',
+      url: `${base}/1/messages`,
+      payload: { text: 'tiếp tục' },
+    });
+    expect(sent.statusCode).toBe(200);
+    expect((sent.json() as SessionChatMessage[]).at(-1)).toEqual({ kind: 'user', text: 'tiếp tục' });
+
+    // A phase that has not started has no session to open or to write to.
+    expect((await app.server.inject({ method: 'POST', url: `${base}/2/open-session` })).statusCode).toBe(400);
+    expect(
+      (await app.server.inject({ method: 'POST', url: `${base}/2/messages`, payload: { text: 'x' } }))
+        .statusCode,
+    ).toBe(400);
+    expect(await chatOf(app, run.id, 2)).toEqual([]);
+  });
+
+  it('shows no AIDD runs while "Plugin AIDD" is switched off', async () => {
+    const { app, hook } = await withTeam();
+    await hook(DEVELOP, 'SessionStart', { source: 'startup', session_title: 'PROJ-142 · Develop' });
+    expect((await overviewOf(app)).runs).not.toHaveLength(0);
+    app.settings.update({ on: { aidd: false } });
+    expect((await overviewOf(app)).runs).toEqual([]);
+  });
+});

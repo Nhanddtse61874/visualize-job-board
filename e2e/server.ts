@@ -40,7 +40,14 @@ export async function startTestServer(
 
   async function start(): Promise<void> {
     child = spawn(process.execPath, [ENTRY], {
-      env: { ...process.env, PORT: String(port), DEV_COCKPIT_HOME: home, ...extraEnv },
+      env: {
+        ...process.env,
+        PORT: String(port),
+        DEV_COCKPIT_HOME: home,
+        // Claude Code's folder also lives in the temp folder, so e2e never reads the real ~/.claude.
+        CLAUDE_CONFIG_DIR: path.join(home, '.claude'),
+        ...extraEnv,
+      },
       stdio: 'ignore',
     });
     await waitForHealth(url);

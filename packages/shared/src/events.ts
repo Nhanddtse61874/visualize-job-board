@@ -1,8 +1,10 @@
+import type { AgentRunsOverview, PhaseNotice } from './agent-runs.js';
 import type { IntegrationStatus } from './integrations.js';
 import type { JiraIssue } from './jira.js';
 import type { LogsOverview } from './logs.js';
 import type { PullRequest } from './prs.js';
 import type { OwnRun } from './runs.js';
+import type { SessionInfo } from './sessions.js';
 import type { Settings } from './settings.js';
 import type { StorageInfo } from './storage.js';
 import type { Team } from './teams.js';
@@ -18,6 +20,9 @@ export interface ServerEventPayloads {
   'own-runs.changed': OwnRun[];
   'prs.changed': PullRequest[];
   'jira.changed': JiraIssue[];
+  'sessions.changed': SessionInfo[];
+  'agent-runs.changed': AgentRunsOverview;
+  'agent-runs.notice': PhaseNotice;
 }
 
 export type ServerEventType = keyof ServerEventPayloads;

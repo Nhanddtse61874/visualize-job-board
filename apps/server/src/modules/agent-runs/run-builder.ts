@@ -1,0 +1,444 @@
+import {
+  currentPhaseLabel,
+  runStateOf,
+  sessionNameOf,
+  toIsoDate,
+  type ActivePhase,
+  type AgentHandoff,
+  type AgentPhase,
+  type AgentRole,
+  type AgentRun,
+  type JiraIssue,
+  type OwnAgentId,
+  type OwnRun,
+  type OwnRunKind,
+  type PullRequest,
+  type RunState,
+  type SessionInfo,
+  type Settings,
+  type Team,
+  type TeamAgent,
+  type TicketAgentStatus,
+} from '@dev-cockpit/shared';
+import {
+  assignHandoffFiles,
+  detectRounds,
+  identifySession,
+  isManualSubtask,
+  isSameAgent,
+  jiraKeyIn,
+  phaseStateOf,
+  phasesFor,
+  roleKindOf,
+  teamIndexOf,
+  waitsForUser,
+  type PlanningFile,
+  type RunShape,
+  type SessionIdentity,
+} from './aidd-conventions.js';
+import { aiddRole, ownRole } from './roles.js';
+
+/** Team and plugin names the design gives to the dashboard's own agents. */
+export const OWN_TEAM = 'Cá nhân';
+export const OWN_PLUGIN = 'dev-cockpit';
+const NO_PR = 'Chưa có PR';
+const EMPTY = '—';
+const MAX_NOTE = 60;
+
+// ---- The dashboard's own agents ------------------------------------------------------------------
+
+const OWN_TYPES: Record<OwnRunKind, string> = { grade: 'Grade', log: 'Log', plan: 'Plan', assist: 'Assist' };
+
+/** A run of Supervisor, Scribe, Planner or Assistant as a one-phase run of the screen. */
+export function ownRunToAgentRun(run: OwnRun): AgentRun {
+  return {
+    id: run.id,
+    lead: false,
+    manual: 0,
+    team: OWN_TEAM,
+    plugin: OWN_PLUGIN,
+    parent: null,
+    key: run.key,
+    job: run.job,
+    title: run.title,
+    type: OWN_TYPES[run.kind],
+    date: toIsoDate(new Date(run.startedAt)),
+    end: run.end ?? EMPTY,
+    doneAt: null,
+    loops: [],
+    phases: [
+      {
+        role: ownRole(run.agent, run.model),
+        st: run.status,
+        startedAt: run.startedAt,
+        durationMs: run.durationMs,
+        tokens: run.tokens,
+        costUsd: run.costUsd,
+        contextPercent: run.contextPercent,
+        rounds: 1,
+        out: run.outputs,
+        error: run.error,
+        sessionId: run.sessionId,
+      },
+    ],
+    handoffs: [],
+  };
+}
+
+// ---- AIDD runs from sessions ---------------------------------------------------------------------
+
+export interface AiddRunsInput {
+  sessions: readonly SessionInfo[];
+  teams: readonly Team[];
+  issues: readonly JiraIssue[];
+  prs: readonly PullRequest[];
+  /** Handoff files of a ticket (see planning.ts). */
+  planningFiles: (workKey: string) => PlanningFile[];
+  /** Local date (ISO) for runs that have not started. */
+  today: string;
+}
+
+interface PlacedSession {
+  session: SessionInfo;
+  identity: SessionIdentity;
+  team: number;
+}
+
+/** The END node of a run that produces a pull request. */
+export function prEndLabel(pr: PullRequest | undefined): string {
+  if (!pr) return NO_PR;
+  const name = `PR #${pr.number}`;
+  if (pr.review === 'merged') return `${name} đã merge`;
+  if (pr.ci === 'run') return `${name} · CI đang chạy`;
+  if (pr.ci === 'fail') return `${name} · CI lỗi`;
+  if (pr.review === 'draft') return `${name} · nháp`;
+  if (pr.ci === 'pass') return `${name} · CI pass`;
+  return name;
+}
+
+/** "4 sub-task Jira: PROJ-142, 147, 149, 152": later keys of the same project show only their number. */
+function subtaskSummary(agentKeys: readonly string[], manualKeys: readonly string[]): string {
+  const all = [
+    ...agentKeys.map((key) => ({ key, manual: false })),
+    ...manualKeys.map((key) => ({ key, manual: true })),
+  ];
+  const project = all[0]?.key.split('-')[0];
+  const names = all.map(({ key, manual }, index) => {
+    const [prefix, number] = key.split('-');
+    const short = index > 0 && prefix === project && number ? number : key;
+    return manual ? `${short} (bạn làm)` : short;
+  });
+  return `${all.length} sub-task Jira: ${names.join(', ')}`;
+}
+
+function firstLine(text: string | null): string | null {
+  const line = text
+    ?.split(/\r?\n/)
+    .find((candidate) => candidate.trim())
+    ?.trim();
+  if (!line) return null;
+  return line.length > MAX_NOTE ? `${line.slice(0, MAX_NOTE - 1)}…` : line;
+}
+
+/** Builds the runs of the teams' AIDD plugins out of the recognised sessions. */
+export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
+  const { teams, issues, prs } = input;
+  const placed: PlacedSession[] = [];
+  for (const session of input.sessions) {
+    const identity = identifySession(session);
+    if (!identity) continue;
+    const team = teamIndexOf(identity, session.cwd, teams);
+    if (team >= 0) placed.push({ session, identity, team });
+  }
+
+  const byWork = new Map<string, PlacedSession[]>();
+  for (const entry of placed) {
+    const list = byWork.get(entry.identity.work) ?? [];
+    list.push(entry);
+    byWork.set(entry.identity.work, list);
+  }
+  const issueOf = new Map(issues.map((issue) => [issue.key, issue]));
+  const childrenOf = (key: string): JiraIssue[] => issues.filter((issue) => issue.parentKey === key);
+  const hasOnlyLeadSessions = (key: string): boolean =>
+    (byWork.get(key) ?? []).every((entry) => roleKindOf(entry.identity.agent) === 'lead');
+
+  // Which tickets are parents (Team Lead only), in order of first appearance.
+  const parents: string[] = [];
+  const singles: string[] = [];
+  for (const key of byWork.keys()) {
+    const parentKey = issueOf.get(key)?.parentKey;
+    if (parentKey && !parents.includes(parentKey)) parents.push(parentKey);
+  }
+  for (const key of byWork.keys()) {
+    if (parents.includes(key) || issueOf.get(key)?.parentKey) continue;
+    if (childrenOf(key).length > 0 && hasOnlyLeadSessions(key)) parents.push(key);
+    else singles.push(key);
+  }
+
+  const teamOf = (keys: readonly string[]): number | null => {
+    for (const key of keys) {
+      const first = byWork.get(key)?.[0];
+      if (first) return first.team;
+    }
+    return null;
+  };
+
+  function buildRun(
+    key: string,
+    shape: RunShape,
+    teamIndex: number,
+    parent: string | null,
+    subtasks: { agents: string[]; manual: string[] },
+    fallbackDate: string,
+  ): AgentRun {
+    const team = teams[teamIndex] as Team;
+    const agents: TeamAgent[] = phasesFor(team.agents, shape);
+    const own = (byWork.get(key) ?? []).filter((entry) => entry.team === teamIndex);
+    const sessionOf = (agent: TeamAgent): SessionInfo | null =>
+      own
+        .filter((entry) => isSameAgent(entry.identity.agent, agent.name))
+        .map((entry) => entry.session)
+        .sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null;
+    const sessions = agents.map(sessionOf);
+    const issue = issueOf.get(key);
+    const pr = prs.find((candidate) => candidate.ticket === key);
+
+    const { rounds, loops } = detectRounds(
+      sessions.map((session) => ({ startedAt: session?.startedAt ?? null, resumes: session?.resumes ?? [] })),
+    );
+    const files = assignHandoffFiles(
+      key,
+      input.planningFiles(key),
+      sessions.map((session) => ({ startedAt: session?.startedAt ?? null, written: session?.written ?? [] })),
+    );
+
+    const phases: AgentPhase[] = agents.map((agent, index) => {
+      const session = sessions[index] ?? null;
+      const st = phaseStateOf(
+        session,
+        sessions.slice(index + 1).some((later) => later !== null),
+      );
+      const kind = roleKindOf(agent.name);
+      const out = [...(files[index] ?? [])];
+      if (session && kind === 'dev' && pr)
+        out.push(`PR #${pr.number}${st === 'running' ? ' (đang làm)' : ''}`);
+      if (session && shape === 'parent' && subtasks.agents.length + subtasks.manual.length > 0) {
+        out.push(subtaskSummary(subtasks.agents, subtasks.manual));
+      }
+      return {
+        role: aiddRole(agent),
+        st,
+        startedAt: session?.startedAt ?? null,
+        durationMs: session
+          ? (session.usage?.durationMs ?? Date.parse(session.updatedAt) - Date.parse(session.startedAt))
+          : null,
+        tokens: session?.usage?.tokens ?? null,
+        costUsd: session?.usage?.costUsd ?? null,
+        contextPercent: session?.usage?.contextPercent ?? null,
+        rounds: rounds[index] ?? 1,
+        out,
+        error: st === 'failed' ? (session?.error ?? null) : null,
+        sessionId: session?.id ?? null,
+      };
+    });
+
+    const handoffs: AgentHandoff[] = [];
+    for (let index = 0; index < phases.length - 1; index++) {
+      const target = phases[index + 1] as AgentPhase;
+      let source = index;
+      while (source >= 0 && phases[source]?.st === 'skipped') source--;
+      const from = source >= 0 ? (phases[source] as AgentPhase) : null;
+      const fromSession = source >= 0 ? (sessions[source] ?? null) : null;
+      if (target.st === 'skipped' || !from) handoffs.push({ st: 'skip', at: null, files: [] });
+      else if (target.startedAt) handoffs.push({ st: 'done', at: target.startedAt, files: from.out });
+      else if (from.st === 'done' && fromSession && waitsForUser(fromSession)) {
+        handoffs.push({ st: 'waiting', at: null, files: from.out });
+      } else handoffs.push({ st: 'pending', at: null, files: [] });
+    }
+
+    const starts = phases.flatMap((phase) => (phase.startedAt ? [phase.startedAt] : []));
+    const firstStart = starts.sort()[0];
+    const lead = phases[0];
+    const subtaskCount = subtasks.agents.length + subtasks.manual.length;
+    return {
+      id: `aidd:${key}`,
+      lead: shape === 'parent',
+      manual: subtasks.manual.length,
+      team: team.name,
+      plugin: team.plugin,
+      parent,
+      key,
+      job: null,
+      title: issue?.title ?? own.find((entry) => entry.session.aiTitle)?.session.aiTitle ?? EMPTY,
+      type: issue?.type ?? (shape === 'subtask' ? 'Sub-task' : 'Task'),
+      date: firstStart ? toIsoDate(new Date(firstStart)) : fallbackDate,
+      end: shape === 'parent' ? `Rã thành ${subtaskCount} sub-task` : prEndLabel(pr),
+      doneAt:
+        shape === 'parent' && lead?.st === 'done' && lead.startedAt
+          ? new Date(Date.parse(lead.startedAt) + (lead.durationMs ?? 0)).toISOString()
+          : null,
+      loops: loops.map((loop) => ({
+        from: loop.from,
+        to: loop.to,
+        at: loop.at,
+        note: firstLine(sessions[loop.from]?.lastMessage ?? null) ?? 'xem session',
+      })),
+      phases,
+      handoffs,
+    };
+  }
+
+  const runs: AgentRun[] = [];
+  for (const parentKey of parents) {
+    const children = childrenOf(parentKey);
+    const teamIndex = teamOf([parentKey, ...children.map((child) => child.key)]);
+    if (teamIndex === null) continue;
+    const agentKeys: string[] = [];
+    const manualKeys: string[] = [];
+    for (const child of children) {
+      (isManualSubtask(child, byWork.has(child.key)) ? manualKeys : agentKeys).push(child.key);
+    }
+    const lead = buildRun(
+      parentKey,
+      'parent',
+      teamIndex,
+      null,
+      { agents: agentKeys, manual: manualKeys },
+      input.today,
+    );
+    runs.push(lead);
+    for (const child of agentKeys) {
+      runs.push(buildRun(child, 'subtask', teamIndex, parentKey, { agents: [], manual: [] }, lead.date));
+    }
+  }
+  for (const key of singles) {
+    const teamIndex = teamOf([key]);
+    if (teamIndex !== null) {
+      runs.push(buildRun(key, 'single', teamIndex, null, { agents: [], manual: [] }, input.today));
+    }
+  }
+  return runs;
+}
+
+// ---- Order, roster, derived views ----------------------------------------------------------------
+
+const earliestStart = (runs: readonly AgentRun[]): string =>
+  runs
+    .flatMap((run) => run.phases.flatMap((phase) => (phase.startedAt ? [phase.startedAt] : [])))
+    .sort()[0] ?? '';
+
+/**
+ * Display order, as in the design: newest day first; within a day the AIDD tickets in the order
+ * they started (a parent ticket followed by its sub-tasks), then the dashboard's own runs, newest first.
+ */
+export function orderRuns(aiddRuns: readonly AgentRun[], ownRuns: readonly AgentRun[]): AgentRun[] {
+  interface Group {
+    runs: AgentRun[];
+    date: string;
+    start: string;
+    own: boolean;
+  }
+  const groups: Group[] = [];
+  const byParent = new Map<string, Group>();
+  for (const run of aiddRuns) {
+    const parentKey = run.parent ?? (run.lead ? run.key : null);
+    const existing = parentKey ? byParent.get(parentKey) : undefined;
+    if (existing) {
+      existing.runs.push(run);
+      continue;
+    }
+    const group: Group = { runs: [run], date: run.date, start: '', own: false };
+    groups.push(group);
+    if (parentKey) byParent.set(parentKey, group);
+  }
+  for (const group of groups) {
+    group.runs.sort((a, b) => Number(b.lead) - Number(a.lead));
+    group.date = group.runs[0]?.date ?? group.date;
+    group.start = earliestStart(group.runs);
+  }
+  for (const run of ownRuns)
+    groups.push({ runs: [run], date: run.date, start: earliestStart([run]), own: true });
+
+  return groups
+    .map((group, index) => ({ group, index }))
+    .sort((a, b) => {
+      if (a.group.date !== b.group.date) return a.group.date < b.group.date ? 1 : -1;
+      if (a.group.own !== b.group.own) return a.group.own ? 1 : -1;
+      const byStart = a.group.start.localeCompare(b.group.start);
+      return (a.group.own ? -byStart : byStart) || a.index - b.index;
+    })
+    .flatMap(({ group }) => group.runs);
+}
+
+/** Every agent the dashboard knows: the teams' agents (each name once, in phase order), then its own four. */
+export function buildRoster(teams: readonly Team[], settings: Settings): AgentRole[] {
+  const roster: AgentRole[] = [];
+  for (const team of teams) {
+    for (const agent of phasesFor(team.agents, 'single')) {
+      if (!roster.some((role) => role.name === agent.name)) roster.push(aiddRole(agent));
+    }
+  }
+  const order = ['supervisor', 'scribe', 'planner', 'assistant'] as const satisfies readonly OwnAgentId[];
+  for (const agent of order) roster.push(ownRole(agent, settings.models[agent]));
+  return roster;
+}
+
+/** The phases that are running, waiting for the user or failed: "Phase đang chạy" on Overview. */
+export function activePhasesOf(runs: readonly AgentRun[]): ActivePhase[] {
+  const active: ActivePhase[] = [];
+  for (const run of runs) {
+    const card = (index: number, status: ActivePhase['status'], next: string | null): void => {
+      const phase = run.phases[index];
+      if (!phase) return;
+      active.push({
+        runId: run.id,
+        session: sessionNameOf(run, phase.role),
+        key: run.key,
+        title: run.title,
+        parent: run.parent,
+        agent: phase.role.name,
+        model: phase.role.model,
+        status,
+        phaseIndex: index,
+        phaseCount: run.phases.length,
+        next,
+        error: status === 'failed' ? (phase.error ?? phase.out[0] ?? null) : null,
+        durationMs: phase.durationMs,
+        costUsd: phase.costUsd,
+        contextPercent: phase.contextPercent,
+        sessionId: phase.sessionId,
+      });
+    };
+    run.phases.forEach((phase, index) => {
+      if (phase.st === 'running' || phase.st === 'failed') card(index, phase.st, null);
+    });
+    run.handoffs.forEach((handoff, index) => {
+      if (handoff.st !== 'waiting') return;
+      let source = index;
+      while (source > 0 && run.phases[source]?.st === 'skipped') source--;
+      card(source, 'waiting', run.phases[index + 1]?.role.name ?? null);
+    });
+  }
+  return active;
+}
+
+/** What the agents are doing on each Jira ticket: the agent line of the cards on Overview's board. */
+export function ticketStatusesOf(runs: readonly AgentRun[]): TicketAgentStatus[] {
+  return runs
+    .filter((run) => jiraKeyIn(run.key) === run.key)
+    .map((run) => {
+      let subtasks: Record<RunState, number> | null = null;
+      if (run.lead) {
+        subtasks = { waiting: 0, failed: 0, running: 0, pending: 0, done: 0 };
+        for (const child of runs) if (child.parent === run.key) subtasks[runStateOf(child)]++;
+      }
+      return {
+        key: run.key,
+        parent: run.parent,
+        status: runStateOf(run),
+        label: currentPhaseLabel(run),
+        end: run.end,
+        subtasks,
+      };
+    });
+}
