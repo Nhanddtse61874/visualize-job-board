@@ -1,23 +1,12 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { DEFAULT_SETTINGS } from '@dev-cockpit/shared';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { stubApi } from '../test/api-stub';
 import { App } from './App';
 import { AppLayout } from './AppLayout';
 
-const RESPONSES: Record<string, unknown> = {
-  '/api/settings': DEFAULT_SETTINGS,
-  '/api/storage': { rows: [], logFolders: {}, inbox: '' },
-  '/api/health': { status: 'ok', version: 'test', demo: false, address: '127.0.0.1:4000', now: null },
-};
-
-beforeEach(() => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (url: string) => new Response(JSON.stringify(RESPONSES[url] ?? []), { status: 200 })),
-  );
-});
+beforeEach(() => stubApi());
 
 function renderApp(path = '/') {
   return render(
@@ -112,25 +101,18 @@ describe('main navigation', () => {
 
 describe('sync footer', () => {
   it('shows data sources on Overview only', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        async () =>
-          new Response(
-            JSON.stringify([
-              {
-                id: 'jira',
-                label: 'Jira',
-                lastSyncAt: new Date(Date.now() - 120_000).toISOString(),
-                realtime: false,
-              },
-              { id: 'hooks', label: 'Claude hooks', lastSyncAt: null, realtime: true },
-              { id: 'cal', label: 'Teams', lastSyncAt: null, realtime: false },
-            ]),
-            { status: 200 },
-          ),
-      ),
-    );
+    stubApi({
+      '/api/sync-status': [
+        {
+          id: 'jira',
+          label: 'Jira',
+          lastSyncAt: new Date(Date.now() - 120_000).toISOString(),
+          realtime: false,
+        },
+        { id: 'hooks', label: 'Claude hooks', lastSyncAt: null, realtime: true },
+        { id: 'cal', label: 'Teams', lastSyncAt: null, realtime: false },
+      ],
+    });
     const { unmount } = renderApp('/');
     expect(await screen.findByText('Jira · 2 phút trước')).toBeInTheDocument();
     expect(screen.getByText('Claude hooks · realtime')).toBeInTheDocument();

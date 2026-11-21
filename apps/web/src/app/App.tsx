@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router';
 import { PAGE_TITLE_STYLE, PageMain } from '../components/PageMain';
 import { css } from '../lib/css';
+import { OverviewPage } from '../pages/overview/OverviewPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { AppLayout } from './AppLayout';
 
@@ -19,7 +20,7 @@ export function App() {
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route index element={<TitleOnlyPage title="Tổng quan hôm nay" />} />
+        <Route index element={<OverviewPage />} />
         <Route path="agents" element={<TitleOnlyPage title="Agent & phase" />} />
         <Route path="tasks" element={<TitleOnlyPage title="Việc cá nhân & Plan" />} />
         <Route path="grade" element={<TitleOnlyPage title="Grade roles" />} />

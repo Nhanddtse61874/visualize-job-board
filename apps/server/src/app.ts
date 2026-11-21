@@ -33,6 +33,16 @@ import {
   NotificationsService,
   notificationsMigrations,
 } from './modules/notifications/notifications.service.js';
+import {
+  AssistantService,
+  assistantMigrations,
+  type SessionLauncher,
+} from './modules/overview/assistant.service.js';
+import { EMPTY_SOURCES, type OverviewSources } from './modules/overview/overview-sources.js';
+import { DEMO_OVERVIEW_SOURCES, seedDemoAssistant } from './modules/overview/overview.demo.js';
+import { registerOverviewRoutes } from './modules/overview/overview.routes.js';
+import { OverviewService } from './modules/overview/overview.service.js';
+import { WindowsSessionLauncher } from './modules/overview/session-launcher.js';
 import { AgentRunError, AgentRunner } from './modules/own-agents/agent-runner.js';
 import { seedDemoOwnRuns } from './modules/own-agents/own-runs.demo.js';
 import { OwnRunsService, ownRunsMigrations } from './modules/own-agents/own-runs.service.js';
@@ -71,6 +81,8 @@ export interface AppOptions {
   openUrl?: UrlOpener;
   /** Replaces OS notifications and sound; tests pass a fake. */
   desktop?: DesktopNotifier;
+  /** Replaces opening terminals for dispatched sessions; tests pass a fake. */
+  launcher?: SessionLauncher;
 }
 
 export interface App {
@@ -91,6 +103,8 @@ export interface App {
   jira: JiraService;
   notifications: NotificationsService;
   notificationRules: NotificationRules;
+  assistant: AssistantService;
+  overview: OverviewService;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -153,7 +167,13 @@ export async function createApp(options: AppOptions): Promise<App> {
   const { config } = options;
   const paths = config.demo ? demoHome(config.home) : ensureHome(config.home);
   const db = new DbHandle(paths.database);
-  migrate(db.get(), [...kvMigrations, ...teamsMigrations, ...ownRunsMigrations, ...notificationsMigrations]);
+  migrate(db.get(), [
+    ...kvMigrations,
+    ...teamsMigrations,
+    ...ownRunsMigrations,
+    ...notificationsMigrations,
+    ...assistantMigrations,
+  ]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
   const system = options.system ?? new WindowsSystemBridge();
@@ -233,11 +253,47 @@ export async function createApp(options: AppOptions): Promise<App> {
     jiraWasOn = isOn;
   });
 
+  const overviewSources: OverviewSources = config.demo ? DEMO_OVERVIEW_SOURCES : EMPTY_SOURCES;
+  const assistant = new AssistantService(
+    db,
+    agents,
+    config.demo ? null : (options.launcher ?? new WindowsSessionLauncher()),
+    {
+      snapshot: () => ({
+        now: clock.now().toISOString(),
+        tickets: jira.list(),
+        pullRequests: prs.list(),
+        meetingsToday: overviewSources.meetingsToday(),
+        todos: overviewSources.todos(),
+        repos: storage.repos().map((dir) => path.basename(dir)),
+      }),
+      logsDir: () => (config.demo ? undefined : storage.logsDir()),
+      repoDir: (name) => storage.repos().find((dir) => path.basename(dir) === name) ?? null,
+      changed: () => bus.publish('overview.changed', { at: clock.now().toISOString() }),
+    },
+    clock,
+  );
+  const overview = new OverviewService(overviewSources, jira, prs, notifications, logs, assistant, clock);
+  if (config.demo) seedDemoAssistant(assistant, demoLlm);
+  else assistant.failInterrupted();
+
+  // Whatever a module announces may be shown on the Overview, so the screen is told to reload.
+  const NOT_ON_OVERVIEW = new Set([
+    'overview.changed',
+    'settings.changed',
+    'storage.changed',
+    'teams.changed',
+  ]);
+  bus.subscribe((event) => {
+    if (!NOT_ON_OVERVIEW.has(event.type)) bus.publish('overview.changed', { at: event.at });
+  });
+
   const pollers = [
     new Poller(() => prs.refresh(), 5 * MINUTE_MS),
     // Only the very first refresh after installation may open the Atlassian sign-in page by itself.
     new Poller(() => jira.refresh({ interactive: jira.takeFirstSignInOffer() }), 2 * MINUTE_MS),
     new Poller(async () => notificationRules.checkDueTickets(jira.list()), MINUTE_MS),
+    new Poller(() => assistant.launchDue(), MINUTE_MS),
   ];
   const background = createBackground({ demo: config.demo, bus, storage, logs, settings, pollers });
 
@@ -291,6 +347,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   server.get('/api/prs', async () => prs.list());
   server.post('/api/prs/refresh', async () => prs.refresh());
   registerJiraRoutes(server, jira, atlassian);
+  registerOverviewRoutes(server, overview, assistant);
   server.get('/api/notifications', async () => notifications.state());
   server.post('/api/notifications/read-all', async () => notifications.markAllRead());
 
@@ -325,6 +382,8 @@ export async function createApp(options: AppOptions): Promise<App> {
     jira,
     notifications,
     notificationRules,
+    assistant,
+    overview,
     paths,
     startBackground: background.start,
   };

@@ -4,6 +4,7 @@ export * from './integrations.js';
 export * from './jira.js';
 export * from './logs.js';
 export * from './notifications.js';
+export * from './overview.js';
 export * from './period.js';
 export * from './prs.js';
 export * from './runs.js';

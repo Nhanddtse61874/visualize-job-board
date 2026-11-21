@@ -4,6 +4,7 @@ import { api } from '../lib/api';
 import { css } from '../lib/css';
 import { useEvent } from '../lib/realtime';
 import { formatRelative } from '../lib/relative-time';
+import { useAppInfo } from './AppInfo';
 
 const REFRESH_MS = 30_000;
 const DOT = 'width:7px;height:7px;border-radius:50%;background:';
@@ -16,7 +17,10 @@ function describe(source: SyncStatus, now: Date): string {
 /** Last sync of each data source, at the bottom of the navigation on Overview. */
 export function SyncFooter() {
   const [sources, setSources] = useState<SyncStatus[]>([]);
-  const [now, setNow] = useState(() => new Date());
+  // Demo mode freezes the clock at the moment the design depicts.
+  const now = useAppInfo().now();
+  // Re-rendering is enough to move "N phút trước" forward.
+  const [, setTick] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -25,20 +29,16 @@ export function SyncFooter() {
       .then((list) => {
         if (!active) return;
         setSources(list);
-        setNow(new Date());
       })
       .catch(() => undefined);
-    const timer = setInterval(() => setNow(new Date()), REFRESH_MS);
+    const timer = setInterval(() => setTick((value) => value + 1), REFRESH_MS);
     return () => {
       active = false;
       clearInterval(timer);
     };
   }, []);
 
-  useEvent('sync.changed', (list) => {
-    setSources(list);
-    setNow(new Date());
-  });
+  useEvent('sync.changed', setSources);
 
   if (sources.length === 0) return null;
   return (

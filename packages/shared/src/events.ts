@@ -20,6 +20,8 @@ export interface ServerEventPayloads {
   'prs.changed': PullRequest[];
   'jira.changed': JiraIssue[];
   'notifications.changed': NotificationsState;
+  /** Something the Overview shows changed; the screen reloads its data. */
+  'overview.changed': { at: string };
 }
 
 export type ServerEventType = keyof ServerEventPayloads;
