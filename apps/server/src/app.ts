@@ -38,6 +38,7 @@ import {
   assistantMigrations,
   type SessionLauncher,
 } from './modules/overview/assistant.service.js';
+import { DailyBriefService } from './modules/overview/daily-brief.service.js';
 import { EMPTY_SOURCES, type OverviewSources } from './modules/overview/overview-sources.js';
 import { DEMO_OVERVIEW_SOURCES, seedDemoAssistant } from './modules/overview/overview.demo.js';
 import { registerOverviewRoutes } from './modules/overview/overview.routes.js';
@@ -105,6 +106,7 @@ export interface App {
   notifications: NotificationsService;
   notificationRules: NotificationRules;
   assistant: AssistantService;
+  dailyBrief: DailyBriefService;
   overview: OverviewService;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
@@ -274,7 +276,30 @@ export async function createApp(options: AppOptions): Promise<App> {
     },
     clock,
   );
-  const overview = new OverviewService(overviewSources, jira, prs, notifications, logs, assistant, clock);
+  const dailyBrief = new DailyBriefService(
+    kv,
+    agents,
+    ownRuns,
+    {
+      snapshot: () => ({
+        meetings: overviewSources.meetingsToday(),
+        tickets: jira.list().filter((issue) => issue.mine && issue.statusCategory !== 'done'),
+        todos: overviewSources.todos().filter((todo) => !todo.done),
+      }),
+      changed: () => bus.publish('overview.changed', { at: clock.now().toISOString() }),
+    },
+    clock,
+  );
+  const overview = new OverviewService(
+    overviewSources,
+    jira,
+    prs,
+    notifications,
+    logs,
+    assistant,
+    dailyBrief,
+    clock,
+  );
   if (config.demo) seedDemoAssistant(assistant, demoLlm);
   else assistant.failInterrupted();
 
@@ -295,6 +320,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     new Poller(() => jira.refresh({ interactive: jira.takeFirstSignInOffer() }), 2 * MINUTE_MS),
     new Poller(async () => notificationRules.checkDueTickets(jira.list()), MINUTE_MS),
     new Poller(() => assistant.launchDue(), MINUTE_MS),
+    new Poller(() => dailyBrief.ensureToday(), 10 * MINUTE_MS),
   ];
   const background = createBackground({ demo: config.demo, bus, storage, logs, settings, pollers });
 
@@ -385,6 +411,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     notifications,
     notificationRules,
     assistant,
+    dailyBrief,
     overview,
     paths,
     startBackground: background.start,

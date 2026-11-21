@@ -17,6 +17,7 @@ import { INBOX, type LogsService } from '../logs/logs.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
 import type { PrsService } from '../pr-ci/prs.service.js';
 import type { AssistantService } from './assistant.service.js';
+import type { DailyBrief, DailyBriefService } from './daily-brief.service.js';
 import type { OverviewMeeting, OverviewSources } from './overview-sources.js';
 
 const SOON_MS = 30 * 60_000;
@@ -31,6 +32,37 @@ const clockOf = (date: Date): string => `${two(date.getHours())}:${two(date.getM
 const minutesUntil = (iso: string, now: Date): number =>
   Math.round((new Date(iso).getTime() - now.getTime()) / 60_000);
 
+/** Adds the assistant's talking points to a meeting that has none of its own. */
+function withPrep(meeting: OverviewMeeting, brief: DailyBrief | null): OverviewMeeting {
+  const prep = brief?.prep.find((entry) => entry.meetingTitle === meeting.title);
+  if (!prep || meeting.note || meeting.action) return meeting;
+  const lines = [
+    `Ghi chú chuẩn bị cho ${meeting.title}:`,
+    ...prep.points.map((point, index) => `${index + 1}. ${point}`),
+  ];
+  return {
+    ...meeting,
+    note: `trợ lý đã chuẩn bị ${prep.points.length} điểm cần nói`,
+    action: { label: 'Xem ghi chú', show: lines.join('\n') },
+  };
+}
+
+/** The focus blocks the assistant suggested this morning, as timeline items. */
+function focusItems(brief: DailyBrief | null, now: Date): OverviewTimelineItem[] {
+  const at = (time: string): string => {
+    const [hour, minute] = time.split(':').map(Number);
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute).toISOString();
+  };
+  return (brief?.focusBlocks ?? []).map((block) => ({
+    at: at(block.start),
+    until: at(block.end),
+    title: `Khối tập trung: ${block.title}`,
+    meta: block.reason ? `${block.reason} · Trợ lý AI đề xuất` : 'Trợ lý AI đề xuất',
+    kind: 'focus',
+    action: null,
+  }));
+}
+
 export class OverviewError extends Error {
   readonly statusCode = 400;
 }
@@ -44,6 +76,7 @@ export class OverviewService {
     private readonly notifications: NotificationsService,
     private readonly logs: LogsService,
     private readonly assistant: AssistantService,
+    private readonly brief: DailyBriefService,
     private readonly clock: Clock,
   ) {}
 
@@ -52,7 +85,10 @@ export class OverviewService {
     const today = toIsoDate(now);
     const issues = this.jira.list();
     const work = this.sources.ticketWork();
-    const meetings = [...this.sources.meetingsToday()].sort((a, b) => a.start.localeCompare(b.start));
+    const brief = this.brief.today();
+    const meetings = [...this.sources.meetingsToday()]
+      .sort((a, b) => a.start.localeCompare(b.start))
+      .map((meeting) => withPrep(meeting, brief));
     const phases = this.sources.phases();
     const tasks = this.sources.taskCounts();
     const doneByAgent = this.sources.doneByAgentToday();
@@ -83,7 +119,7 @@ export class OverviewService {
         doneByYou: tasks.doneToday,
       },
       phases,
-      timeline: this.timeline(meetings, dueToday, now),
+      timeline: [...this.timeline(meetings, dueToday, now), ...focusItems(brief, now)],
       jira: {
         columns: this.columns(tickets, subtasks, work),
         sprint: issues.find((issue) => issue.sprint)?.sprint ?? null,

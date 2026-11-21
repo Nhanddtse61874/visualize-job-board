@@ -30,6 +30,10 @@ Mỗi module cấp dữ liệu qua một giao diện chung (`OverviewSources`); 
 - **Hạn chót trên dòng thời gian:** Jira chỉ có ngày, không có giờ, nên hạn chót đặt ở 18:00.
 - **Trạng thái trống:** mỗi mục hiện một dòng chữ.
 
+## Gợi ý buổi sáng
+
+Mỗi ngày một lần, từ 8:00, agent Assistant xem lịch họp, ticket và việc cá nhân trong ngày rồi đề xuất tối đa 3 khối tập trung và các điểm cần nói cho cuộc họp. Kết quả hiện trên dòng thời gian ("Khối tập trung: …", nút "Xem ghi chú") và được ghi thành một lần chạy ASSIST. Ngày không có họp, ticket hay việc cá nhân thì không gọi Claude; lỗi thì không thử lại trong ngày.
+
 ## An toàn
 
 - Kế hoạch do model viết nên không bao giờ đi qua shell: nó nằm trong biến môi trường và PowerShell truyền nguyên giá trị cho `claude` thành một tham số.
@@ -46,4 +50,3 @@ Mỗi module cấp dữ liệu qua một giao diện chung (`OverviewSources`); 
 ## Còn phải nối
 
 - Dữ liệu thật của `agent-runs`, `meetings`, `tasks-plan` (đang làm ở nhánh riêng).
-- Gợi ý khối tập trung và ghi chú chuẩn bị họp mỗi sáng của trợ lý.
