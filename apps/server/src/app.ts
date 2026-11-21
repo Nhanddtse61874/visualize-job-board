@@ -14,6 +14,8 @@ import { IntegrationRegistry } from './integrations/registry.js';
 import { ClaudeAgentSdkClient } from './llm/claude-agent-sdk.client.js';
 import { DemoLlmClient } from './llm/demo-llm.client.js';
 import type { LlmClient } from './llm/llm-client.js';
+import { registerAgentRunsRoutes } from './modules/agent-runs/agent-runs.routes.js';
+import { AgentRunsService } from './modules/agent-runs/agent-runs.service.js';
 import { AtlassianMcpConnector, type UrlOpener } from './modules/jira/atlassian-mcp.js';
 import type { JiraSource } from './modules/jira/jira-source.js';
 import { DEMO_JIRA_ISSUES } from './modules/jira/jira.demo.js';
@@ -52,11 +54,16 @@ import { OwnRunsService, ownRunsMigrations } from './modules/own-agents/own-runs
 import { GhPrSource, type PrSource } from './modules/pr-ci/pr-source.js';
 import { DEMO_PRS } from './modules/pr-ci/prs.demo.js';
 import { PrsService } from './modules/pr-ci/prs.service.js';
+import { ClaudeSdkSessionMessenger, type SessionMessenger } from './modules/sessions/session-messenger.js';
+import { SessionsBackground } from './modules/sessions/sessions-background.js';
+import { registerSessionsRoutes } from './modules/sessions/sessions.routes.js';
+import { SessionsService, sessionsMigrations } from './modules/sessions/sessions.service.js';
 import { registerSettingsRoutes } from './modules/settings/settings.routes.js';
 import { SettingsService } from './modules/settings/settings.service.js';
 import { DEMO_STORAGE_INFO } from './modules/storage/storage.demo.js';
 import { registerStorageRoutes } from './modules/storage/storage.routes.js';
 import { StorageService } from './modules/storage/storage.service.js';
+import { agentRunsOverviewPart } from './modules/agent-runs/agent-runs-adapters.js';
 import { tasksMcpSources, tasksOverviewPart } from './modules/tasks-plan/tasks-adapters.js';
 import { seedDemoTasksPlan } from './modules/tasks-plan/tasks-plan.demo.js';
 import { registerTasksPlanRoutes } from './modules/tasks-plan/tasks-plan.routes.js';
@@ -91,6 +98,13 @@ export interface AppOptions {
   desktop?: DesktopNotifier;
   /** Replaces opening terminals for dispatched sessions; tests pass a fake. */
   launcher?: SessionLauncher;
+  /**
+   * Claude Code's folder (hooks settings, session transcripts). Nothing of Claude Code is read when
+   * it is omitted or null; the real entry point passes `claudeHomeFromEnv()`, tests pass a temp folder.
+   */
+  claudeHome?: string | null;
+  /** Sends messages into Claude Code sessions (default: the Claude Agent SDK). Tests pass a fake; null switches sending off. */
+  messenger?: SessionMessenger | null;
 }
 
 export interface App {
@@ -115,6 +129,8 @@ export interface App {
   dailyBrief: DailyBriefService;
   overview: OverviewService;
   tasks: TasksPlanService;
+  sessions: SessionsService;
+  agentRuns: AgentRunsService;
   paths: HomePaths;
   /** Starts watchers and schedules. Not started by createApp, so tests stay quiet. */
   startBackground(): void;
@@ -175,8 +191,11 @@ function createBackground(deps: {
 /** The composition root: builds every service and registers every route. */
 export async function createApp(options: AppOptions): Promise<App> {
   const { config } = options;
-  /** Whether real external sources (Claude, gh, Atlassian, the desktop) may be used at all. */
-  const external = !config.demo && !config.offline;
+  /**
+   * Whether the real external sources (Claude, gh, Atlassian, the desktop) are the defaults. Never
+   * under the test runner: a test that forgets a fake gets nothing instead of the real thing.
+   */
+  const external = !config.demo && !config.offline && process.env.VITEST !== 'true';
   const paths = config.demo ? demoHome(config.home) : ensureHome(config.home);
   const db = new DbHandle(paths.database);
   migrate(db.get(), [
@@ -186,14 +205,15 @@ export async function createApp(options: AppOptions): Promise<App> {
     ...notificationsMigrations,
     ...assistantMigrations,
     ...tasksPlanMigrations,
+    ...sessionsMigrations,
   ]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
   const system =
     options.system ??
-    (config.offline
-      ? { pickFolder: async () => null, openTerminal: async () => undefined }
-      : new WindowsSystemBridge());
+    (external
+      ? new WindowsSystemBridge()
+      : { pickFolder: async () => null, openTerminal: async () => undefined });
   const bus = new EventBus();
   const kv = new KvRepo(db);
   const sync = new SyncStatusRegistry(bus);
@@ -213,8 +233,10 @@ export async function createApp(options: AppOptions): Promise<App> {
   const demoLlm = new DemoLlmClient();
   const llm = options.llm ?? (config.demo ? demoLlm : new ClaudeAgentSdkClient());
   const ownRuns = new OwnRunsService(db, bus);
-  // Demo mode answers from canned data and never reaches Claude, so the switch does not apply to it.
-  const agents = new AgentRunner(settings, llm, ownRuns, clock, config.demo || !config.offline);
+  // Demo mode answers from canned data; otherwise Claude is reachable when it is the real default
+  // or a test passed its own client, and never while offline.
+  const claudeAvailable = config.demo || (!config.offline && (external || options.llm !== undefined));
+  const agents = new AgentRunner(settings, llm, ownRuns, clock, claudeAvailable);
   if (!config.demo) ownRuns.failInterrupted();
   const tasksStore = new TasksPlanStore(db);
   const tasks = new TasksPlanService({ store: tasksStore, bus, clock, settings, logs, agents, ownRuns });
@@ -274,10 +296,48 @@ export async function createApp(options: AppOptions): Promise<App> {
     jiraWasOn = isOn;
   });
 
+  const claudeHome = config.demo ? null : (options.claudeHome ?? null);
+  const sessions = new SessionsService({
+    db,
+    bus,
+    clock,
+    settings,
+    sync,
+    integrations,
+    system,
+    messenger:
+      options.messenger === undefined
+        ? external
+          ? new ClaudeSdkSessionMessenger()
+          : null
+        : options.messenger,
+    claudeHome,
+    demo: config.demo,
+  });
+  const agentRuns = new AgentRunsService({
+    bus,
+    clock,
+    demo: config.demo,
+    sessions,
+    teams,
+    jira,
+    prs,
+    ownRuns,
+    storage,
+    settings,
+  });
+  const sessionsBackground = new SessionsBackground(sessions, settings, bus, claudeHome, () => {
+    agentRuns.refresh();
+  });
+
   // Demo mode shows the Overview exactly as drawn in the design; otherwise each module provides its part.
   const overviewSources: OverviewSources = config.demo
     ? DEMO_OVERVIEW_SOURCES
-    : { ...EMPTY_SOURCES, ...tasksOverviewPart(tasks, clock) };
+    : {
+        ...EMPTY_SOURCES,
+        ...tasksOverviewPart(tasks, clock),
+        ...agentRunsOverviewPart(agentRuns, clock),
+      };
   const assistant = new AssistantService(
     db,
     agents,
@@ -327,6 +387,9 @@ export async function createApp(options: AppOptions): Promise<App> {
   // Whatever a module announces may be shown on the Overview, so the screen is told to reload.
   const NOT_ON_OVERVIEW = new Set([
     'overview.changed',
+    // Followed by agent-runs.changed whenever it matters to the Overview.
+    'sessions.changed',
+    'agent-runs.notice',
     'settings.changed',
     'storage.changed',
     'teams.changed',
@@ -348,6 +411,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const server = Fastify({ logger: options.logger ?? false });
   server.addHook('onClose', async () => {
     background.stop();
+    sessionsBackground.stop();
     db.close();
   });
   registerLocalOnlyGuard(server);
@@ -400,6 +464,8 @@ export async function createApp(options: AppOptions): Promise<App> {
   server.get('/api/notifications', async () => notifications.state());
   server.post('/api/notifications/read-all', async () => notifications.markAllRead());
   registerTasksPlanRoutes(server, tasks);
+  registerSessionsRoutes(server, sessions);
+  registerAgentRunsRoutes(server, agentRuns);
 
   const webDir =
     options.webDir && existsSync(path.join(options.webDir, 'index.html')) ? options.webDir : null;
@@ -436,7 +502,12 @@ export async function createApp(options: AppOptions): Promise<App> {
     dailyBrief,
     overview,
     tasks,
+    sessions,
+    agentRuns,
     paths,
-    startBackground: background.start,
+    startBackground: () => {
+      background.start();
+      if (!config.demo) sessionsBackground.start();
+    },
   };
 }

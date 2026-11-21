@@ -1,4 +1,4 @@
-import { toIsoDate, type JiraIssue, type PullRequest } from '@dev-cockpit/shared';
+import { toIsoDate, type JiraIssue, type PhaseNotice, type PullRequest } from '@dev-cockpit/shared';
 import type { Clock } from '../../clock.js';
 import type { KvRepo } from '../../db/kv.repo.js';
 import type { EventBus } from '../../realtime/event-bus.js';
@@ -24,7 +24,36 @@ export class NotificationRules {
   listen(bus: EventBus): () => void {
     return bus.subscribe((event) => {
       if (event.type === 'prs.changed') this.onPullRequests(event.payload);
+      if (event.type === 'agent-runs.notice') this.onPhase(event.payload);
     });
+  }
+
+  /** "Phase / session hoàn thành", "AIDD chờ bạn xác nhận", "Phase lỗi". */
+  onPhase(notice: PhaseNotice): void {
+    const link = '/agents';
+    if (notice.kind === 'done') {
+      const files = notice.files.length ? ` · bàn giao ${notice.files.join(', ')}` : '';
+      this.notifications.notify({
+        rule: 'nDone',
+        title: 'Phase hoàn thành',
+        body: `${notice.session} xong${files}`,
+        link,
+      });
+    } else if (notice.kind === 'waiting') {
+      this.notifications.notify({
+        rule: 'nConfirm',
+        title: 'AIDD chờ bạn xác nhận',
+        body: `${notice.session} xong, chờ bạn xác nhận bàn giao${notice.next ? ` → ${notice.next}` : ''}`,
+        link,
+      });
+    } else {
+      this.notifications.notify({
+        rule: 'nFail',
+        title: 'Phase lỗi',
+        body: `${notice.session}: ${notice.error ?? 'agent dừng vì lỗi'}`,
+        link,
+      });
+    }
   }
 
   /** "PR chờ review / CI lỗi": a PR newly waiting for the user's review, or a CI run that just failed. */

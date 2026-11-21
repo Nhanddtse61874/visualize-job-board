@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router';
 import { PAGE_TITLE_STYLE, PageMain } from '../components/PageMain';
 import { css } from '../lib/css';
 import { OverviewPage } from '../pages/overview/OverviewPage';
+import { AgentsPage } from '../pages/agents/AgentsPage';
+import { useRunningPhases } from '../pages/agents/use-agent-runs';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { TasksPage } from '../pages/tasks/TasksPage';
 import { AppLayout } from './AppLayout';
@@ -17,12 +19,17 @@ function TitleOnlyPage({ title }: { title: string }) {
   );
 }
 
+/** The frame with the live number of running phases next to "Agent & phase". */
+function Layout() {
+  return <AppLayout runningCount={useRunningPhases()} />;
+}
+
 export function App() {
   return (
     <Routes>
-      <Route element={<AppLayout />}>
+      <Route element={<Layout />}>
         <Route index element={<OverviewPage />} />
-        <Route path="agents" element={<TitleOnlyPage title="Agent & phase" />} />
+        <Route path="agents" element={<AgentsPage />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="grade" element={<TitleOnlyPage title="Grade roles" />} />
         <Route path="meetings" element={<TitleOnlyPage title="Lịch họp" />} />

@@ -17,7 +17,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "typecheck": "npm run typecheck --workspaces",
-    "lint": "eslint . && prettier --check ."
+    "lint": "eslint . && prettier --check .",
+    "hooks:install": "tsx apps/server/src/modules/sessions/hooks-cli.ts install",
+    "hooks:uninstall": "tsx apps/server/src/modules/sessions/hooks-cli.ts uninstall"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -49,6 +49,8 @@ export async function startTestServer(
         PORT: String(port),
         DEV_COCKPIT_HOME: home,
         DEV_COCKPIT_OFFLINE: '1',
+        // Claude Code's folder also lives in the temp folder, so e2e never reads the real ~/.claude.
+        CLAUDE_CONFIG_DIR: path.join(home, '.claude'),
         ...extraEnv,
       },
       stdio: 'ignore',
