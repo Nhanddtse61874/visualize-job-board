@@ -706,6 +706,8 @@ export class TasksPlanService {
       system: PLANNER_SYSTEM,
       prompt: buildPlannerPrompt(input),
       schema: plannerProposalSchema,
+      // The Planner of a task keeps its session, so it remembers its earlier proposals for that task.
+      session: { key: `planner:${taskId}` },
     });
     if (this.running.get(taskId) !== log.id) return;
     this.store.putProposal({

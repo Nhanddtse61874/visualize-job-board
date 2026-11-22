@@ -8,6 +8,10 @@ Bốn agent của dashboard (Supervisor, Scribe, Planner, Assistant) và sổ gh
 - **Kết quả có cấu trúc:** mỗi việc khai báo dạng kết quả (zod); Claude phải trả JSON đúng dạng, sai dạng thì lần chạy bị đánh dấu lỗi.
 - **Sổ lần chạy:** loại (GRADE, LOG, PLAN, ASSIST), tiêu đề, trạng thái, model, thời lượng, token, chi phí, % context, session, sản phẩm và kết quả cuối. `GET /api/own-runs` trả danh sách, mới nhất trước.
 - **Lần chạy dở dang:** khi server khởi động lại, lần chạy còn "đang chạy" bị đánh dấu lỗi.
+- **Dùng lại session** (bạn yêu cầu 22/11/2026): một việc có thể tiếp tục session Claude của lần trước cùng khóa thay vì mở session mới, nên agent nhớ những gì đã trao đổi. Session mới được mở khi context đã dùng chạm ngưỡng (300k token, hoặc 70% cửa sổ của model nếu cửa sổ nhỏ hơn), khi đổi model, hoặc khi sang ngày mới (nếu việc yêu cầu). Session cũ không tiếp tục được (file đã bị xóa, thư mục log đã dời) thì trả lời lại trong một session mới, lần chạy cũ giữ nguyên.
+  - **Trợ lý AI (chat):** một session cho mỗi ngày, và mọi câu trả lời của session đó cộng vào một lần chạy, nên Agent & phase có một dòng ASSIST cho mỗi session thay vì mỗi câu hỏi. Tiêu đề lần chạy là câu hỏi đầu tiên.
+  - **Planner:** mỗi task một session (không theo ngày), nên Planner nhớ các đề xuất trước của task đó; mỗi đề xuất vẫn là một lần chạy PLAN như design.
+  - Gợi ý buổi sáng, Scribe, Supervisor và các việc nhỏ của Assistant vẫn mở session mới mỗi lần.
 
 ## Quyết định
 
@@ -24,3 +28,4 @@ Bốn agent của dashboard (Supervisor, Scribe, Planner, Assistant) và sổ gh
 3. Agent tắt: từ chối, không có lần chạy nào được ghi, Claude không bị gọi.
 4. Claude lỗi hoặc trả sai dạng: lần chạy "failed" kèm lý do.
 5. Chế độ demo liệt kê đúng 5 lần chạy của design.
+6. Hai câu hỏi chat trong cùng ngày dùng một session và một lần chạy; sang ngày mới, chạm ngưỡng context hoặc đổi model thì mở session mới.

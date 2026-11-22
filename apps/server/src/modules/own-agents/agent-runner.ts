@@ -1,8 +1,16 @@
-import { MODEL_IDS, type OwnAgentId, type OwnRun, type OwnRunKind } from '@dev-cockpit/shared';
+import {
+  MODEL_IDS,
+  type EffortLevel,
+  type ModelName,
+  type OwnAgentId,
+  type OwnRun,
+  type OwnRunKind,
+} from '@dev-cockpit/shared';
 import { z } from 'zod';
 import type { Clock } from '../../clock.js';
-import type { LlmClient } from '../../llm/llm-client.js';
+import type { LlmClient, LlmResult } from '../../llm/llm-client.js';
 import type { SettingsService } from '../settings/settings.service.js';
+import { contextLimit, type AgentSession, type AgentSessionsRepo } from './agent-sessions.js';
 import type { OwnRunsService } from './own-runs.service.js';
 
 const AGENT_NAMES: Record<OwnAgentId, string> = {
@@ -34,6 +42,8 @@ export class AgentRunError extends Error {
   constructor(
     message: string,
     readonly run: OwnRun,
+    /** Claude answered, but not in the expected shape. */
+    readonly invalidOutput = false,
   ) {
     super(message);
   }
@@ -52,6 +62,13 @@ export interface AgentJob<T> {
   schema: z.ZodType<T>;
   /** Folder the agent may read (with the read-only tools) while it works. */
   readFrom?: string;
+  /**
+   * Continue the Claude session of an earlier job with the same key instead of starting a new one,
+   * until its context nears the limit (`contextLimit`), the model changes, or, with `newEachDay`,
+   * the local day changes. With `sameRun`, every answer of one session is added to one run, so the
+   * session is one row on "Agent & phase"; otherwise each job is its own run.
+   */
+  session?: { key: string; newEachDay?: boolean; sameRun?: boolean };
 }
 
 export interface AgentOutcome<T> {
@@ -81,6 +98,8 @@ export class AgentRunner {
     private readonly clock: Clock,
     /** False when Claude must not be called at all: every agent then counts as switched off. */
     private readonly claudeAvailable = true,
+    /** Where continued sessions are remembered; without it every job starts a new session. */
+    private readonly sessions: AgentSessionsRepo | null = null,
   ) {}
 
   isEnabled(agent: OwnAgentId): boolean {
@@ -94,19 +113,68 @@ export class AgentRunner {
 
     const model = settings.models[job.agent];
     const effort = settings.efforts[job.agent];
-    const startedAt = this.clock.now();
-    const run = this.runs.start({
-      agent: job.agent,
-      kind: job.kind,
-      title: job.title,
-      job: job.job,
-      model,
-      effort,
-      startedAt,
-    });
-
+    const continued = this.continuable(job, model);
+    const previous = continued && job.session?.sameRun ? this.runs.get(continued.runId) : null;
     try {
-      const result = await this.llm.complete({
+      return await this.attempt(job, model, effort, continued, previous);
+    } catch (error) {
+      // A session that cannot be continued (its file was removed, the logs folder moved) must not
+      // block the agent: forget it and answer once more in a new session.
+      if (!continued || !(error instanceof AgentRunError) || error.invalidOutput) throw error;
+      this.sessions?.forget(continued.key);
+      if (previous) this.restore(previous);
+      return this.attempt(job, model, effort, null, null);
+    }
+  }
+
+  /** Puts a reopened run back as it was before the failed attempt. */
+  private restore(run: OwnRun): void {
+    this.runs.reopen(run.id);
+    this.runs.finish(run.id, {
+      durationMs: run.durationMs ?? 0,
+      tokens: run.tokens ?? 0,
+      costUsd: run.costUsd ?? 0,
+      contextPercent: run.contextPercent ?? 0,
+      sessionId: run.sessionId,
+      outputs: run.outputs,
+      end: run.end,
+    });
+  }
+
+  /** The session the job may continue, if any. */
+  private continuable<T>(job: AgentJob<T>, model: ModelName): AgentSession | null {
+    if (!job.session || !this.sessions) return null;
+    const session = this.sessions.get(job.session.key);
+    if (!session || session.model !== model) return null;
+    if (job.session.newEachDay && session.day !== localDay(this.clock.now())) return null;
+    if (session.contextTokens >= contextLimit(session.contextWindow)) return null;
+    return session;
+  }
+
+  private async attempt<T>(
+    job: AgentJob<T>,
+    model: ModelName,
+    effort: EffortLevel,
+    continued: AgentSession | null,
+    previous: OwnRun | null,
+  ): Promise<AgentOutcome<T>> {
+    const startedAt = this.clock.now();
+    const run = previous
+      ? this.runs.reopen(previous.id)
+      : this.runs.start({
+          agent: job.agent,
+          kind: job.kind,
+          title: job.title,
+          job: job.job,
+          model,
+          effort,
+          startedAt,
+        });
+
+    let result: LlmResult;
+    let output: T;
+    try {
+      result = await this.llm.complete({
         task: job.task,
         model: MODEL_IDS[model],
         effort,
@@ -116,25 +184,51 @@ export class AgentRunner {
         title: `${run.key} · ${AGENT_NAMES[job.agent]}`,
         cwd: job.readFrom,
         tools: job.readFrom ? READ_ONLY_TOOLS : undefined,
+        resume: continued?.sessionId,
       });
-      const output = job.schema.parse(result.output);
-      const finished = this.runs.finish(run.id, {
-        durationMs: result.durationMs,
-        tokens: result.tokens,
-        costUsd: result.costUsd,
-        contextPercent: result.contextPercent,
-        sessionId: result.sessionId,
-      });
-      return { output, run: finished };
+      output = job.schema.parse(result.output);
     } catch (error) {
-      const message =
-        error instanceof z.ZodError
-          ? 'Kết quả của agent không đúng định dạng'
-          : error instanceof Error
-            ? error.message
-            : String(error);
-      const failed = this.runs.fail(run.id, message, this.clock.now().getTime() - startedAt.getTime());
-      throw new AgentRunError(message, failed);
+      const invalidOutput = error instanceof z.ZodError;
+      const message = invalidOutput
+        ? 'Kết quả của agent không đúng định dạng'
+        : error instanceof Error
+          ? error.message
+          : String(error);
+      const elapsed = this.clock.now().getTime() - startedAt.getTime();
+      const failed = this.runs.fail(run.id, message, (previous?.durationMs ?? 0) + elapsed);
+      throw new AgentRunError(message, failed, invalidOutput);
     }
+
+    const finished = this.runs.finish(run.id, {
+      durationMs: (previous?.durationMs ?? 0) + result.durationMs,
+      tokens: (previous?.tokens ?? 0) + result.tokens,
+      costUsd: (previous?.costUsd ?? 0) + result.costUsd,
+      contextPercent: result.contextPercent,
+      sessionId: result.sessionId,
+      outputs: previous?.outputs,
+      end: previous?.end,
+    });
+    if (job.session && this.sessions && result.sessionId) {
+      this.sessions.save(
+        {
+          key: job.session.key,
+          sessionId: result.sessionId,
+          runId: finished.id,
+          day: localDay(this.clock.now()),
+          model,
+          contextTokens: result.contextTokens ?? 0,
+          contextWindow: result.contextWindow ?? 0,
+        },
+        this.clock.now(),
+      );
+    }
+    return { output, run: finished };
   }
+}
+
+const two = (value: number): string => String(value).padStart(2, '0');
+
+/** Local calendar day, YYYY-MM-DD. */
+function localDay(date: Date): string {
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 }

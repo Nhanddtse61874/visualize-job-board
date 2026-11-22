@@ -94,6 +94,7 @@ import { TeamsService, teamsMigrations } from './modules/teams/teams.service.js'
 import { EventBus } from './realtime/event-bus.js';
 import { SyncStatusRegistry } from './realtime/sync-status.js';
 import { loggerOptions } from './config/logging.js';
+import { AgentSessionsRepo, agentSessionsMigrations } from './modules/own-agents/agent-sessions.js';
 import { registerLocalOnlyGuard } from './security/local-only.js';
 import { demoHome, ensureHome, type HomePaths } from './storage/home.js';
 import { WindowsSystemBridge, openInBrowser, type SystemBridge } from './system/system.js';
@@ -239,6 +240,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ...sessionsMigrations,
     ...meetingsMigrations,
     ...gradeMigrations,
+    ...agentSessionsMigrations,
   ]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
@@ -269,7 +271,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   // Demo mode answers from canned data; otherwise Claude is reachable when it is the real default
   // or a test passed its own client, and never while offline.
   const claudeAvailable = config.demo || (!config.offline && (external || options.llm !== undefined));
-  const agents = new AgentRunner(settings, llm, ownRuns, clock, claudeAvailable);
+  const agents = new AgentRunner(settings, llm, ownRuns, clock, claudeAvailable, new AgentSessionsRepo(db));
   if (!config.demo) ownRuns.failInterrupted();
   const tasksStore = new TasksPlanStore(db);
   const tasks = new TasksPlanService({ store: tasksStore, bus, clock, settings, logs, agents, ownRuns });
