@@ -146,7 +146,7 @@ describe('parseIssues', () => {
       'Thấp',
       'TB',
     ]);
-    expect(['new', 'indeterminate', 'done', undefined].map(toStatusCategory)).toEqual([
+    expect(['new', 'indeterminate', 'done', undefined].map((key) => toStatusCategory(key))).toEqual([
       'todo',
       'doing',
       'done',
@@ -329,6 +329,22 @@ describe('JiraService', () => {
     app.settings.update({ on: { jira: true } });
     await vi.waitFor(() => expect(listMyIssues).toHaveBeenCalledTimes(2));
     expect(listMyIssues).toHaveBeenLastCalledWith({ interactive: true });
+  });
+
+  it('"Đồng bộ ngay" reads at once, may open the sign-in page, and joins a read already running', async () => {
+    let release: (issues: JiraIssue[]) => void = () => undefined;
+    const listMyIssues = vi.fn(() => new Promise<JiraIssue[]>((resolve) => (release = resolve)));
+    const app = await start({ jiraSource: { listMyIssues } });
+
+    const clicks = [
+      app.server.inject({ method: 'POST', url: '/api/jira/refresh' }),
+      app.server.inject({ method: 'POST', url: '/api/jira/refresh' }),
+    ];
+    await vi.waitFor(() => expect(listMyIssues).toHaveBeenCalledTimes(1));
+    expect(listMyIssues).toHaveBeenLastCalledWith({ interactive: true });
+    release([issue]);
+    for (const response of await Promise.all(clicks)) expect(response.json()).toEqual([issue]);
+    expect(listMyIssues).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a sign-in callback that it did not start', async () => {

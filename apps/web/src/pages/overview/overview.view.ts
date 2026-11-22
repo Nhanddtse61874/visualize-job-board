@@ -10,6 +10,8 @@ import type {
 } from '@dev-cockpit/shared';
 import { STATUS as S, dotStyle as dot, hexA, pillStyle as pill, tileStyle as avatar } from '../../lib/design';
 import { ICONS as I } from '../../lib/icons';
+import { formatRelative } from '../../lib/relative-time';
+import type { JiraSync } from '../../lib/use-jira-sync';
 
 /** Everything the Overview screen shows, ported from renderVals() of design/prototype/Main.dc.html. */
 
@@ -298,8 +300,25 @@ function buildMessages(messages: AssistantMessage[], actions: OverviewActions) {
   }));
 }
 
-export function buildOverviewView(data: Overview, ui: OverviewUiState, now: Date, actions: OverviewActions) {
+/** "Đồng bộ ngay" next to the Jira board: last sync and the reason of a failed read. */
+function buildJiraSync(jira: JiraSync | null, now: Date) {
+  if (!jira) return null;
   return {
+    state: jira,
+    synced: jira.lastSyncAt ? `Đồng bộ ${formatRelative(jira.lastSyncAt, now)}` : 'Chưa đồng bộ',
+    problem: jira.problem,
+  };
+}
+
+export function buildOverviewView(
+  data: Overview,
+  ui: OverviewUiState,
+  now: Date,
+  actions: OverviewActions,
+  jiraSync: JiraSync | null = null,
+) {
+  return {
+    jiraSync: buildJiraSync(jiraSync, now),
     dateLine: formatDateLine(now),
     nowLabel: clock(now),
     unread: data.unread,

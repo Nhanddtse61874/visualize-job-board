@@ -17,7 +17,8 @@ export function registerJiraRoutes(
 ): void {
   app.get('/api/jira', async () => jira.list());
 
-  app.post('/api/jira/refresh', async () => jira.refresh());
+  /** "Đồng bộ ngay": reads the tickets now; opens the Atlassian sign-in page when none is stored. */
+  app.post('/api/jira/refresh', async () => jira.refresh({ interactive: true }));
 
   /** Where Atlassian sends the browser back after sign-in. */
   app.get('/api/jira/oauth/callback', async (request, reply) => {

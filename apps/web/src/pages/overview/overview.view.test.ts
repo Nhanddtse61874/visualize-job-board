@@ -84,6 +84,29 @@ describe('header', () => {
   });
 });
 
+describe('"Đồng bộ ngay" on the Jira board', () => {
+  const sync = vi.fn();
+  const jira = (lastSyncAt: string | null, problem: string | null = null) =>
+    buildOverviewView(overview(), UI, NOW, actions(), { lastSyncAt, problem, syncing: false, sync }).jiraSync;
+
+  it('is left out when the page does not pass the Jira sync (demo mode)', () => {
+    expect(view(overview()).jiraSync).toBeNull();
+  });
+
+  it('says when Jira last synced, and why the last read failed', () => {
+    expect(jira(new Date(NOW.getTime() - 3 * 60_000).toISOString())).toMatchObject({
+      synced: 'Đồng bộ 3 phút trước',
+      problem: null,
+    });
+    expect(jira(null, 'Chưa đăng nhập Atlassian')).toMatchObject({
+      synced: 'Chưa đồng bộ',
+      problem: 'Chưa đăng nhập Atlassian',
+    });
+    jira(null)?.state.sync();
+    expect(sync).toHaveBeenCalled();
+  });
+});
+
 describe('KPI cards', () => {
   it('reproduces the five cards of the design', () => {
     expect(view(overview()).kpis.map((kpi) => [kpi.label, kpi.value, kpi.sub])).toEqual([

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAppInfo } from '../../app/AppInfo';
 import { api } from '../../lib/api';
+import { useJiraSync } from '../../lib/use-jira-sync';
 import { useEvent } from '../../lib/realtime';
 import { useResource } from '../../lib/use-resource';
 import { OverviewContent } from './OverviewContent';
@@ -24,6 +25,7 @@ export function OverviewPage() {
   const { data, setData, reload } = useResource<Overview>('/api/overview');
   const [ui, setUi] = useState<OverviewUiState>({ search: '', todoDraft: '', assistantDraft: '' });
   const [, setTick] = useState(0);
+  const jiraSync = useJiraSync();
 
   useEvent('overview.changed', reload);
 
@@ -96,5 +98,5 @@ export function OverviewPage() {
   }, [data, navigate, reload, setData]);
 
   if (!data) return null;
-  return <OverviewContent v={buildOverviewView(data, ui, now(), actions)} />;
+  return <OverviewContent v={buildOverviewView(data, ui, now(), actions, demo ? null : jiraSync)} />;
 }

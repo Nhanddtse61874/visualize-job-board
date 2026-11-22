@@ -25,6 +25,10 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | Jira "REST · polling 2 phút", "REST API · …" | "MCP · polling 2 phút", "MCP Atlassian · …" | Jira đi qua MCP |
 | Lịch Teams "Graph · calendarView", "Microsoft Graph · /me/calendarView · …" và cảnh báo quyền Calendars.Read | "Outlook · trên máy", bỏ cảnh báo quyền | Lịch đọc từ Outlook |
 | PR & CI "qua MCP có sẵn", chip "Qua MCP", "repo ở đâu cũng được (GitHub, GitLab, Azure DevOps…)" | "qua GitHub CLI", chip "Đã kết nối", "repo trên GitHub" | PR đi qua `gh` |
+| Không có nút đồng bộ Jira | Nút "Đồng bộ ngay" cạnh tiêu đề khung Jira ở Tổng quan (kèm giờ đồng bộ và lý do lỗi), và dòng "Jira" ở chân trang bấm được. Ẩn ở chế độ demo | Bạn yêu cầu (22/11/2026) |
+| Mục "Jira" ở menu trái không bao giờ là mục đang chọn | Sáng lên khi URL trỏ tới khung Jira (`/#jira-title`); "Tổng quan" khi đó không sáng | Bạn yêu cầu (22/11/2026) |
+| Khung Trợ lý AI có hai tin nhắn, không cuộn | Cuộc trò chuyện cuộn trong khung (cao tối đa 460px), luôn hiện tin mới nhất | Hội thoại thật dài hơn design; bạn yêu cầu (22/11/2026) |
+| Agent & phase: một dòng ASSIST cho mỗi lần Trợ lý chạy | Câu hỏi chat của Trợ lý dùng chung một session trong ngày, nên là một dòng ASSIST cho mỗi session | Bạn yêu cầu (22/11/2026) |
 
 ## Giả định chưa được xác nhận
 
