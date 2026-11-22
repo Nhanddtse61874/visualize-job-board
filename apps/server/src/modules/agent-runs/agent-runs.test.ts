@@ -407,7 +407,7 @@ describe('derived views', () => {
       'Develop · Sonnet 5.5',
       'QA · Sonnet 5.5',
       'Reviewer · Opus 5.5',
-      'Supervisor · Fable 5.2',
+      'Supervisor · Opus 5.5',
       'Scribe · Haiku 5.5',
       'Planner · Sonnet 5.5',
       'Assistant · Haiku 5.5',
@@ -564,7 +564,7 @@ describe('demo mode', () => {
       'Design · Opus 5.5',
       'Develop · Sonnet 5.5',
       'QA · Sonnet 5.5',
-      'Supervisor · Fable 5.2',
+      'Supervisor · Opus 5.5',
       'Scribe · Haiku 5.5',
       'Planner · Sonnet 5.5',
       'Assistant · Haiku 5.5',
@@ -620,7 +620,7 @@ describe('demo mode', () => {
     });
     expect(runs.find((run) => run.id === 'r6')?.phases[0]?.role).toMatchObject({
       name: 'Supervisor',
-      model: 'Fable 5.2',
+      model: 'Opus 5.5',
       color: '#E89BD8',
       task: 'đánh giá grade roles',
     });

@@ -18,6 +18,7 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 - [x] `overview` — màn hình Tổng quan và Trợ lý AI, nối đủ Jira, PR, việc cá nhân, lịch họp, agent & phase
 - [x] `notifications` — kênh desktop/âm thanh; quy tắc phase, AIDD chờ xác nhận, họp, transcript, PR, ticket đến hạn
 - [x] `mcp-server` — ba công cụ, nối việc cá nhân và plan
+- [x] `assign` — "Giao cho agent" từ thẻ Jira và dòng PR ở Tổng quan
 
 ## Đã chạy thật với Claude (một lần mỗi việc, 21/11/2026)
 
@@ -37,11 +38,13 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 - [ ] Claude Code hooks: `npm run hooks:install` vào `~/.claude` thật và nhận sự kiện từ một session thật
 - [ ] Agent & phase với plugin AIDD thật: các giả định A1–A11 trong `spec/SPEC-agent-runs.md`
 - [ ] Nhắn cho agent và "Mở session" với một session thật
+- [ ] "Giao cho agent": mở session thật cho một agent của team (cần plugin AIDD; giả định A12), và chạy một agent của dashboard với Claude thật
 - [ ] Kênh âm thanh của thông báo
 - [ ] Ba việc của Assistant trên Grade roles (trích 1on1, phân loại inbox, trích bước) và "Trao đổi với agent"
 
 ## Để sau
 
+- "Giao cho agent" từ Việc cá nhân, Lịch họp và "Cần bạn xử lý"; danh sách và huỷ việc đã hẹn giờ
 - Lấy transcript Teams tự động qua Microsoft Graph (cần app registration)
 - "Xuất báo cáo" trên Grade roles (design ghi "chưa có template")
 - Tên thật của bạn cho Supervisor: log gọi bạn bằng tên, màn hình gọi là "Tôi", nên Supervisor đánh dấu evidence là "yếu"

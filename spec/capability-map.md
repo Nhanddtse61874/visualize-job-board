@@ -53,6 +53,7 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | `overview` | Màn hình Tổng quan: chỉ số, phase đang chạy, dòng thời gian, bảng Jira, PR & CI, cần bạn xử lý, việc cá nhân, Trợ lý AI, tìm kiếm, "Giao việc cho agent" | `agent-runs`, `jira`, `pr-ci`, `meetings`, `tasks-plan` |
 | `notifications` | Quy tắc thông báo và 2 kênh: desktop, âm thanh | `agent-runs`, `jira`, `pr-ci`, `meetings` |
 | `mcp-server` | MCP server của dashboard cho các session: `list_tasks`, `get_plan`, `search_logs` | `tasks-plan`, `logs`, `jira` |
+| `assign` | "Giao cho agent" từ thẻ Jira và dòng PR: chọn agent của team AIDD hoặc của dashboard, model cho lần đó, mở session Claude Code hoặc chạy nền (design thêm 22/11/2026: `Assign.dc.html`) | `jira`, `pr-ci`, `settings` (team), `own-agents`, `meetings` |
 
 ## Thứ tự làm
 

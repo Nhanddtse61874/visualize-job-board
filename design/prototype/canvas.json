@@ -11,11 +11,13 @@
     "Settings.dc.html": { "x": 3040, "y": 0, "w": 1440, "h": 3500, "title": "3 · Module & cài đặt", "expand": "fill", "is_interactive": true },
     "Tasks.dc.html": { "x": 4560, "y": 0, "w": 1440, "h": 2400, "title": "4 · Việc cá nhân & Plan", "expand": "fill", "is_interactive": true },
     "Grade.dc.html": { "x": 6080, "y": 0, "w": 1440, "h": 3200, "title": "5 · Grade roles", "expand": "fill", "is_interactive": true },
-    "Meetings.dc.html": { "x": 7600, "y": 0, "w": 1440, "h": 2200, "title": "6 · Lịch họp", "expand": "fill", "is_interactive": true }
+    "Meetings.dc.html": { "x": 7600, "y": 0, "w": 1440, "h": 2200, "title": "6 · Lịch họp", "expand": "fill", "is_interactive": true },
+    "Assign.dc.html": { "x": 9120, "y": 0, "w": 1440, "h": 1500, "title": "7 · Giao cho agent", "expand": "fill", "is_interactive": true }
   },
-  "order": ["Main.dc.html", "Agents.dc.html", "Settings.dc.html", "Tasks.dc.html", "Grade.dc.html", "Meetings.dc.html"],
+  "order": ["Main.dc.html", "Agents.dc.html", "Settings.dc.html", "Tasks.dc.html", "Grade.dc.html", "Meetings.dc.html", "Assign.dc.html"],
   "notes": {
-    "title": { "x": 0, "y": -300, "text": "Dev Cockpit — mockup v1", "kind": "title1", "maxW": 9040 }
+    "title": { "x": 0, "y": -300, "text": "Dev Cockpit — mockup v1", "kind": "title1", "maxW": 10560 },
+    "assign-entry": { "x": 9120, "y": 1620, "w": 640, "fill": "blue", "size": "m", "text": "Mở từ Tổng quan: thẻ Jira chưa chạy agent (\"Giao cho agent\"), thẻ chờ bạn review (\"Giao review cho agent\"), dòng PR (\"Review bằng agent\", \"Sửa CI bằng agent\" khi CI lỗi). Hộp thoại hiện trên trang đang mở. Đổi ví dụ Jira / PR ở tab Tweaks của artboard. Agent của team AIDD lấy từ plugin ở Module & cài đặt." }
   },
   "designSystems": []
 }

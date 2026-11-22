@@ -47,7 +47,7 @@ test.describe('demo data', () => {
       'Design · Opus 5.5',
       'Develop · Sonnet 5.5',
       'QA · Sonnet 5.5',
-      'Supervisor · Fable 5.2',
+      'Supervisor · Opus 5.5',
       'Scribe · Haiku 5.5',
       'Planner · Sonnet 5.5',
       'Assistant · Haiku 5.5',
@@ -423,7 +423,7 @@ test.describe('real data', () => {
       page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: /Agent & phase/ }),
     ).toHaveText('Agent & phase');
     await expect(flowSection(page)).toHaveCount(0);
-    await expect(page.getByText('Supervisor · Fable 5.2')).toBeVisible();
+    await expect(page.getByText('Supervisor · Opus 5.5')).toBeVisible();
   });
 
   test('posting hook events to /hooks/claude makes a session appear, live', async ({ page, request }) => {

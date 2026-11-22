@@ -1,4 +1,5 @@
 export * from './api.js';
+export * from './assign.js';
 export * from './events.js';
 export * from './integrations.js';
 export * from './jira.js';

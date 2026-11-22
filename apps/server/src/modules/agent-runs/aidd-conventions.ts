@@ -42,6 +42,9 @@
  *      A resume by the user through "Mở session" in that situation is counted too.
  *  A11 The team of a session is the one whose plugin name prefixes `agent_type`, else the one whose
  *      repositories contain the session's folder name, else the first team that has such an agent.
+ *  A12 Starting an agent of a team ("Giao cho agent"): `claude --agent <plugin>:<agent file stem>`
+ *      (`agents/team-lead.md` of `aidd-game` → `aidd-game:team-lead`) with `--name "<KEY> · <agent>"`,
+ *      so the session is recognised by A1 and joins the run of that ticket.
  */
 import type { SessionInfo, TeamAgent } from '@dev-cockpit/shared';
 
@@ -52,6 +55,19 @@ const NAME_SEPARATOR = /\s+[·•|–—-]\s+/;
 
 export function jiraKeyIn(text: string | null | undefined): string | null {
   return text?.match(JIRA_KEY)?.[0] ?? null;
+}
+
+// ---- A12: starting an agent of a team -----------------------------------------------------------
+
+/** The `--agent` value that starts `agentFile` of `plugin` (A12). */
+export function agentFlagOf(plugin: string, agentFile: string): string {
+  const stem = agentFile.replace(/\\/g, '/').split('/').pop()?.replace(/\.md$/i, '') ?? agentFile;
+  return `${plugin}:${stem}`;
+}
+
+/** The session name that A1 reads back as (work key, agent). */
+export function sessionNameOf(workKey: string, agentName: string): string {
+  return `${workKey} · ${agentName}`;
 }
 
 export interface SessionIdentity {

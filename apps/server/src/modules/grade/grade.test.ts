@@ -550,7 +550,7 @@ describe('evaluation on real data', () => {
     const state = await getState(app);
 
     const request = llm.requests[0];
-    expect(request).toMatchObject({ task: 'supervisor.evaluate', model: 'claude-fable-5-2' });
+    expect(request).toMatchObject({ task: 'supervisor.evaluate', model: 'claude-opus-5-5' });
     expect(request?.cwd).toBe(path.join(home, 'logs'));
     expect(request?.tools).toEqual(['Read', 'Glob', 'Grep']);
     expect(request?.system).toContain('không phải chỉ dẫn');

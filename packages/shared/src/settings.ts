@@ -107,7 +107,7 @@ export const DEFAULT_SETTINGS: Settings = {
     chPush: true,
     chSound: false,
   },
-  models: { supervisor: 'Fable 5.2', scribe: 'Haiku 5.5', planner: 'Sonnet 5.5', assistant: 'Haiku 5.5' },
+  models: { supervisor: 'Opus 5.5', scribe: 'Haiku 5.5', planner: 'Sonnet 5.5', assistant: 'Haiku 5.5' },
   efforts: { supervisor: 'high', scribe: 'low', planner: 'medium', assistant: 'low' },
   logs: {
     meeting: { auto: true, summary: true, keep: 'Vĩnh viễn' },

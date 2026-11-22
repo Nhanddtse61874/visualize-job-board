@@ -1,8 +1,9 @@
 import type { Overview, OverviewAction } from '@dev-cockpit/shared';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAppInfo } from '../../app/AppInfo';
 import { api } from '../../lib/api';
+import { AssignDialog, type AssignTarget } from '../../components/assign/AssignDialog';
 import { useJiraSync } from '../../lib/use-jira-sync';
 import { useEvent } from '../../lib/realtime';
 import { useResource } from '../../lib/use-resource';
@@ -26,6 +27,8 @@ export function OverviewPage() {
   const [ui, setUi] = useState<OverviewUiState>({ search: '', todoDraft: '', assistantDraft: '' });
   const [, setTick] = useState(0);
   const jiraSync = useJiraSync();
+  const [assigning, setAssigning] = useState<AssignTarget | null>(null);
+  const closeAssign = useCallback(() => setAssigning(null), []);
 
   useEvent('overview.changed', reload);
 
@@ -88,6 +91,7 @@ export function OverviewPage() {
       markNotificationsRead: () => void post('/api/notifications/read-all'),
       focusAssistant: focusAssistantInput,
       confirmDispatch: (id) => void post(`/api/assistant/dispatch/${id}/confirm`),
+      assign: setAssigning,
       editDispatch: (id) => {
         const ticket = data?.assistant.messages.find((message) => message.id === id)?.dispatch?.ticket;
         void post(`/api/assistant/dispatch/${id}/cancel`);
@@ -98,5 +102,10 @@ export function OverviewPage() {
   }, [data, navigate, reload, setData]);
 
   if (!data) return null;
-  return <OverviewContent v={buildOverviewView(data, ui, now(), actions, demo ? null : jiraSync)} />;
+  return (
+    <>
+      <OverviewContent v={buildOverviewView(data, ui, now(), actions, demo ? null : jiraSync)} />
+      {assigning && <AssignDialog target={assigning} onClose={closeAssign} />}
+    </>
+  );
 }

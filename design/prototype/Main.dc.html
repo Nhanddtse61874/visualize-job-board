@@ -187,6 +187,9 @@ Giao việc cho agent</button>
 <span style="{{c.agentTextStyle}}">{{c.agent}}</span>
 <span style="{{c.dotStyle}}"></span>
 </div>
+<sc-if value="{{c.hasAssign}}" hint-placeholder-val="{{false}}">
+<a href="Assign.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font-size: 12px; font-weight: 500; text-decoration: none"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6 M8 6l-6 6 6 6"></path></svg>{{c.assign}}</a>
+</sc-if>
 <sc-if value="{{c.hasSubs}}" hint-placeholder-val="{{false}}">
 <div style="border-top: 1px solid #2A2F3A; padding-top: 8px; display: flex; flex-direction: column; gap: 4px">
 <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2"><span>SUB-TASK</span><span style="font-family: 'JetBrains Mono', monospace">{{c.subInfo}}</span></div>
@@ -215,7 +218,7 @@ Giao việc cho agent</button>
 <span style="font-size: 12px; color: #8A93A2">Đọc qua MCP có sẵn trên máy · repo ở đâu cũng được (GitHub, GitLab, Azure DevOps…)</span>
 </div>
 <div style="overflow-x: auto; border-top: 1px solid #232731">
-<ul style="list-style: none; margin: 0; padding: 0; min-width: 560px">
+<ul style="list-style: none; margin: 0; padding: 0; min-width: 720px">
 <sc-for list="{{prs}}" as="pr" hint-placeholder-count="5">
 <li style="{{pr.rowStyle}}">
 <span style="font-size: 13px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{pr.no}}</span>
@@ -225,6 +228,12 @@ Giao việc cho agent</button>
 </div>
 <span style="{{pr.ciStyle}}"><span style="{{pr.ciDot}}"></span>{{pr.ci}}</span>
 <span style="{{pr.revStyle}}">{{pr.rev}}</span>
+<sc-if value="{{pr.hasAssign}}" hint-placeholder-val="{{false}}">
+<a href="Assign.dc.html" style="justify-self: end; display: inline-flex; align-items: center; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font-size: 12px; font-weight: 500; text-decoration: none; white-space: nowrap">{{pr.assign}}</a>
+</sc-if>
+<sc-if value="{{pr.noAssign}}" hint-placeholder-val="{{true}}">
+<span></span>
+</sc-if>
 </li>
 </sc-for>
 </ul>
@@ -419,8 +428,9 @@ class Component extends DCLogic {
     function card(key, title, prio, s, agent, icon, type, subs) {
       subs = subs || [];
       var nDone = subs.filter(function (x) { return x[2] === 'done'; }).length;
+      var assign = s === 'idle' ? 'Giao cho agent' : (s === 'you' && /^Review PR/.test(title) ? 'Giao review cho agent' : '');
       return {
-        key: key, title: title, prio: prio, agent: agent, icon: icon, type: type || 'Task', hasSubs: subs.length > 0,
+        key: key, title: title, prio: prio, agent: agent, icon: icon, type: type || 'Task', hasSubs: subs.length > 0, assign: assign, hasAssign: assign !== '',
         subInfo: subs.length ? nDone + '/' + subs.length + ' xong' : '',
         subs: subs.map(function (x) { return { key: x[0], title: x[1], agent: x[3], dotStyle: dot(x[2], 6), agentStyle: 'font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + S[x[2]].c }; }),
         typeStyle: 'font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;color:#9CC2FF;background:rgba(127,178,255,0.12)',
@@ -466,11 +476,12 @@ class Component extends DCLogic {
       ['#212', 'Fix reconnect khi mất mạng', 'PROJ-138 · merge 19/11', 'pass', 'merged']
     ].map(function (p) {
       var c = CI[p[3]], r = RV[p[4]];
-      return { no: p[0], title: p[1], meta: p[2], ci: c[0], rev: r[0],
+      var assign = p[3] === 'fail' ? 'Sửa CI bằng agent' : (p[4] === 'mine' || p[4] === 'open' ? 'Review bằng agent' : '');
+      return { no: p[0], title: p[1], meta: p[2], ci: c[0], rev: r[0], assign: assign, hasAssign: assign !== '', noAssign: assign === '',
         ciDot: 'display:inline-block;width:7px;height:7px;border-radius:50%;background:' + c[1] + (p[3] === 'run' ? ';animation:dcpulse 1.6s ease-out infinite' : ''),
         ciStyle: 'display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;white-space:nowrap;color:' + c[1],
         revStyle: 'font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;text-align:center;color:' + r[1] + ';background:' + hexA(r[1], 0.14),
-        rowStyle: 'display:grid;grid-template-columns:52px minmax(0,1fr) 110px 120px;gap:12px;align-items:center;padding:11px 18px;border-bottom:1px solid #1E222B' + (p[4] === 'mine' ? ';background:rgba(242,179,61,0.05)' : '') };
+        rowStyle: 'display:grid;grid-template-columns:52px minmax(0,1fr) 110px 120px 150px;gap:12px;align-items:center;padding:11px 18px;border-bottom:1px solid #1E222B' + (p[4] === 'mine' ? ';background:rgba(242,179,61,0.05)' : '') };
     });
 
     var T = { approve: ['#F2B33D', I.alert], error: ['#FF8F8F', I.xcircle], meet: ['#B3A6FF', I.cal], jira: ['#7FB2FF', I.jira] };

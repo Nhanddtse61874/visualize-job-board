@@ -574,6 +574,31 @@ export function OverviewContent({ v }: { v: OverviewView }) {
                               <span style={css(c.agentTextStyle)}>{c.agent}</span>
                               <span style={css(c.dotStyle)}></span>
                             </div>
+                            {c.assign && (
+                              <button
+                                type="button"
+                                onClick={c.openAssign}
+                                aria-label={`${c.assign} ${c.key}`}
+                                style={css(
+                                  'align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer',
+                                )}
+                              >
+                                <svg
+                                  width="13"
+                                  height="13"
+                                  viewBox="0 0 24 24"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  aria-hidden="true"
+                                >
+                                  <path d="M16 18l6-6-6-6 M8 6l-6 6 6 6"></path>
+                                </svg>
+                                {c.assign}
+                              </button>
+                            )}
                             {c.hasSubs && (
                               <>
                                 <div
@@ -657,7 +682,7 @@ export function OverviewContent({ v }: { v: OverviewView }) {
               </span>
             </div>
             <div style={css('overflow-x: auto; border-top: 1px solid #232731')}>
-              <ul style={css('list-style: none; margin: 0; padding: 0; min-width: 560px')}>
+              <ul style={css('list-style: none; margin: 0; padding: 0; min-width: 720px')}>
                 {v.prs.length === 0 && <li style={css(EMPTY_ROW)}>Chưa có PR nào.</li>}
                 {v.prs.map((pr, i6) => (
                   <Fragment key={i6}>
@@ -690,6 +715,20 @@ export function OverviewContent({ v }: { v: OverviewView }) {
                         {pr.ci}
                       </span>
                       <span style={css(pr.revStyle)}>{pr.rev}</span>
+                      {pr.assign ? (
+                        <button
+                          type="button"
+                          onClick={pr.openAssign}
+                          aria-label={`${pr.assign} ${pr.no}`}
+                          style={css(
+                            'justify-self: end; display: inline-flex; align-items: center; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap',
+                          )}
+                        >
+                          {pr.assign}
+                        </button>
+                      ) : (
+                        <span></span>
+                      )}
                     </li>
                   </Fragment>
                 ))}

@@ -95,6 +95,10 @@ import { EventBus } from './realtime/event-bus.js';
 import { SyncStatusRegistry } from './realtime/sync-status.js';
 import { loggerOptions } from './config/logging.js';
 import { AgentSessionsRepo, agentSessionsMigrations } from './modules/own-agents/agent-sessions.js';
+import { WindowsAgentSessionOpener, type AgentSessionOpener } from './modules/assign/agent-session-opener.js';
+import { seedDemoAssign } from './modules/assign/assign.demo.js';
+import { registerAssignRoutes } from './modules/assign/assign.routes.js';
+import { AssignService, assignMigrations } from './modules/assign/assign.service.js';
 import { registerLocalOnlyGuard } from './security/local-only.js';
 import { demoHome, ensureHome, type HomePaths } from './storage/home.js';
 import { WindowsSystemBridge, openInBrowser, type SystemBridge } from './system/system.js';
@@ -119,6 +123,8 @@ export interface AppOptions {
   desktop?: DesktopNotifier;
   /** Replaces opening terminals for dispatched sessions; tests pass a fake. */
   launcher?: SessionLauncher;
+  /** Replaces opening a Claude Code session for an agent of a team ("Giao cho agent"); tests pass a fake. */
+  agentSessions?: AgentSessionOpener;
   /**
    * Claude Code's folder (hooks settings, session transcripts). Nothing of Claude Code is read when
    * it is omitted or null; the real entry point passes `claudeHomeFromEnv()`, tests pass a temp folder.
@@ -151,6 +157,7 @@ export interface App {
   notifications: NotificationsService;
   notificationRules: NotificationRules;
   assistant: AssistantService;
+  assign: AssignService;
   dailyBrief: DailyBriefService;
   overview: OverviewService;
   tasks: TasksPlanService;
@@ -241,6 +248,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ...meetingsMigrations,
     ...gradeMigrations,
     ...agentSessionsMigrations,
+    ...assignMigrations,
   ]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
@@ -437,8 +445,28 @@ export async function createApp(options: AppOptions): Promise<App> {
     dailyBrief,
     clock,
   );
+
   if (config.demo) seedDemoAssistant(assistant, demoLlm);
   else assistant.failInterrupted();
+
+  const assign = new AssignService({
+    db,
+    clock,
+    settings,
+    agents,
+    jiraIssues: () => jira.list(),
+    prs: () => prs.list(),
+    teams: () => teams.list(),
+    repoDirs: () => storage.repos(),
+    logsDir: () => (config.demo ? undefined : storage.logsDir()),
+    meetingsToday: () => meetings.today(),
+    opener: config.demo
+      ? null
+      : (options.agentSessions ?? (external ? new WindowsAgentSessionOpener() : null)),
+    demo: config.demo,
+    report: (text) => assistant.say('assistant', text),
+  });
+  if (config.demo) seedDemoAssign(demoLlm);
 
   const gradeRepo = new GradeRepo(db);
   const grade = new GradeService(gradeRepo, agents, ownRuns, logs, bus, clock, {
@@ -478,6 +506,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     new Poller(() => jira.refresh({ interactive: jira.takeFirstSignInOffer() }), 2 * MINUTE_MS),
     new Poller(async () => notificationRules.checkDueTickets(jira.list()), MINUTE_MS),
     new Poller(() => assistant.launchDue(), MINUTE_MS),
+    new Poller(() => assign.runDue(), MINUTE_MS),
     new Poller(() => dailyBrief.ensureToday(), 10 * MINUTE_MS),
   ];
   const background = createBackground({
@@ -543,6 +572,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   server.get('/api/prs', async () => prs.list());
   server.post('/api/prs/refresh', async () => prs.refresh());
   registerJiraRoutes(server, jira, atlassian);
+  registerAssignRoutes(server, assign);
   registerOverviewRoutes(server, overview, assistant);
   registerMcpServer(server, { sources: tasksMcpSources(tasks), jira, logs, settings });
   registerGradeRoutes(server, grade);
@@ -585,6 +615,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     notifications,
     notificationRules,
     assistant,
+    assign,
     dailyBrief,
     overview,
     tasks,

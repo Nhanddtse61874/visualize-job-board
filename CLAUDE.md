@@ -1,6 +1,6 @@
 # Dev Cockpit
 
-Local dashboard for one developer. Implements `design/prototype/*.dc.html` exactly: nothing added, nothing dropped,
+Local dashboard for one developer. Implements `design/prototype/*.dc.html` (a copy of the design canvas; new design work is done on the canvas first, then mirrored here) exactly: nothing added, nothing dropped,
 except the deviations approved in `spec/capability-map.md`. Use the `agent-skills:*` workflows, never `happypowerprocess:*`.
 
 ## Commands

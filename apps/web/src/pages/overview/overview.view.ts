@@ -1,4 +1,5 @@
 import type {
+  AssignSource,
   AssistantMessage,
   AttentionKind,
   Overview,
@@ -34,6 +35,8 @@ export interface OverviewActions {
   focusAssistant(): void;
   confirmDispatch(messageId: string): void;
   editDispatch(messageId: string): void;
+  /** Opens "Giao cho agent" for a ticket or a PR. */
+  assign(target: { source: AssignSource; ref: string }): void;
 }
 
 const WEEKDAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
@@ -180,7 +183,14 @@ const STATUS_ICONS: Record<WorkStatus, string> = {
   failed: I.layers,
 };
 
-function buildJira(data: Overview) {
+/** The label of "Giao cho agent" on a Jira card; empty when an agent already works on the ticket. */
+function assignLabelOf(status: WorkStatus, title: string): string {
+  if (status === 'idle') return 'Giao cho agent';
+  if (status === 'you' && /^Review PR/i.test(title)) return 'Giao review cho agent';
+  return '';
+}
+
+function buildJira(data: Overview, actions: OverviewActions) {
   return data.jira.columns.map((column) => {
     const subCount = column.tickets.reduce((sum, ticket) => sum + ticket.subtasks.length, 0);
     return {
@@ -196,6 +206,8 @@ function buildJira(data: Overview) {
           agent: ticket.text,
           icon: STATUS_ICONS[s],
           type: ticket.type,
+          assign: assignLabelOf(s, ticket.title),
+          openAssign: () => actions.assign({ source: 'jira', ref: ticket.key }),
           hasSubs: ticket.subtasks.length > 0,
           subInfo: ticket.subtasks.length ? `${done}/${ticket.subtasks.length} xong` : '',
           subs: ticket.subtasks.map((sub) => ({
@@ -231,11 +243,19 @@ const REVIEW: Record<PrReviewState, [string, string]> = {
   merged: ['Đã merge', '#5FD49C'],
 };
 
-function buildPrs(data: Overview) {
+function buildPrs(data: Overview, actions: OverviewActions) {
   return data.prs.map((pr) => {
     const [ciLabel, ciColor] = CI[pr.ci];
     const [reviewLabel, reviewColor] = REVIEW[pr.review];
+    const assign =
+      pr.ci === 'fail'
+        ? 'Sửa CI bằng agent'
+        : pr.review === 'mine' || pr.review === 'open'
+          ? 'Review bằng agent'
+          : '';
     return {
+      assign,
+      openAssign: () => actions.assign({ source: 'pr', ref: `${pr.repo}#${pr.number}` }),
       no: `#${pr.number}`,
       title: pr.title,
       meta: pr.meta,
@@ -244,7 +264,7 @@ function buildPrs(data: Overview) {
       ciDot: `display:inline-block;width:7px;height:7px;border-radius:50%;background:${ciColor}${pr.ci === 'run' ? ';animation:dcpulse 1.6s ease-out infinite' : ''}`,
       ciStyle: `display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;white-space:nowrap;color:${ciColor}`,
       revStyle: `font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;text-align:center;color:${reviewColor};background:${hexA(reviewColor, 0.14)}`,
-      rowStyle: `display:grid;grid-template-columns:52px minmax(0,1fr) 110px 120px;gap:12px;align-items:center;padding:11px 18px;border-bottom:1px solid #1E222B${pr.review === 'mine' ? ';background:rgba(242,179,61,0.05)' : ''}`,
+      rowStyle: `display:grid;grid-template-columns:52px minmax(0,1fr) 110px 120px 150px;gap:12px;align-items:center;padding:11px 18px;border-bottom:1px solid #1E222B${pr.review === 'mine' ? ';background:rgba(242,179,61,0.05)' : ''}`,
     };
   });
 }
@@ -331,9 +351,9 @@ export function buildOverviewView(
     kpis: buildKpis(data),
     agents: buildPhases(data),
     timeline: buildTimeline(data, now, actions),
-    jiraCols: buildJira(data),
+    jiraCols: buildJira(data, actions),
     sprint: data.jira.sprint,
-    prs: buildPrs(data),
+    prs: buildPrs(data, actions),
     attention: buildAttention(data, actions),
     attentionCount: data.attention.length,
     todos: buildTodos(data),

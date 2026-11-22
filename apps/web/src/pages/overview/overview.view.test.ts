@@ -63,6 +63,7 @@ function actions(): OverviewActions {
     focusAssistant: vi.fn(),
     confirmDispatch: vi.fn(),
     editDispatch: vi.fn(),
+    assign: vi.fn(),
   };
 }
 
@@ -231,6 +232,38 @@ describe('Jira board', () => {
     expect(idle?.cardStyle).toContain('border-top:3px solid #6B7280');
     expect(idle?.prioStyle).toContain('#A0A8B6');
   });
+
+  it('offers "Giao cho agent" only on tickets no agent works on, and opens the dialog for that ticket', () => {
+    const act = actions();
+    const [waiting, idle] = view(data, act).jiraCols[0]?.cards ?? [];
+    expect(waiting?.assign).toBe('');
+    expect(idle?.assign).toBe('Giao cho agent');
+    idle?.openAssign();
+    expect(act.assign).toHaveBeenCalledWith({ source: 'jira', ref: 'PROJ-150' });
+
+    const review = overview({
+      jira: {
+        sprint: null,
+        columns: [
+          {
+            name: 'IN REVIEW',
+            tickets: [
+              {
+                key: 'PROJ-145',
+                title: 'Review PR thông báo',
+                type: 'Task',
+                priority: 'Cao',
+                status: 'you',
+                text: 'Bạn review PR #218',
+                subtasks: [],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(view(review).jiraCols[0]?.cards[0]?.assign).toBe('Giao review cho agent');
+  });
 });
 
 describe('PR & CI', () => {
@@ -255,6 +288,24 @@ describe('PR & CI', () => {
     ]);
     expect(rows[0]?.rowStyle).toContain('rgba(242,179,61,0.05)');
     expect(rows[1]?.ciDot).toContain('dcpulse');
+  });
+
+  it('offers a review or a CI fix by an agent on the PRs that need one', () => {
+    const act = actions();
+    const rows = view(
+      overview({
+        prs: [
+          pr(218, { review: 'mine' }),
+          pr(221, { ci: 'run', review: 'draft' }),
+          pr(219, { ci: 'fail' }),
+          pr(212, { review: 'merged' }),
+        ],
+      }),
+      act,
+    ).prs;
+    expect(rows.map((row) => row.assign)).toEqual(['Review bằng agent', '', 'Sửa CI bằng agent', '']);
+    rows[0]?.openAssign();
+    expect(act.assign).toHaveBeenCalledWith({ source: 'pr', ref: expect.stringMatching(/#218$/) });
   });
 });
 

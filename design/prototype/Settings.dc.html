@@ -185,7 +185,7 @@ Module &amp; cài đặt</a>
 <section aria-labelledby="own-title" style="background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; overflow: hidden; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
 <div style="padding: 16px 18px 10px">
 <h2 id="own-title" style="margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #8A93A2">Agent của dashboard</h2>
-<div style="font-size: 12px; color: #A0A8B6; margin-top: 4px">Không thuộc AIDD · dùng cho grade roles, log họp, plan · mỗi lần chạy là 1 session</div>
+<div style="font-size: 12px; color: #A0A8B6; margin-top: 4px">Không thuộc AIDD · dùng cho grade roles, log họp, plan và việc bạn giao · mỗi lần chạy là 1 session</div>
 </div>
 <sc-for list="{{own}}" as="ow" hint-placeholder-count="4">
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid #232731">
@@ -263,7 +263,7 @@ class Component extends DCLogic {
       navOpen: false,
       on: { jira: true, git: true, nPR: true, cal: true, transcript: true, hooks: true, sessions: true, aidd: true, logs: true, mcp: true, supervisor: true, scribe: true, planner: true, assistant: true,
         nDone: true, nConfirm: true, nFail: true, nMeet: true, nTranscript: true, nDue: false, chPush: true, chApp: true, chSound: false },
-      models: { supervisor: 'Fable 5.2', scribe: 'Haiku 5.5', planner: 'Sonnet 5.5', assistant: 'Haiku 5.5' },
+      models: { supervisor: 'Opus 5.5', scribe: 'Haiku 5.5', planner: 'Sonnet 5.5', assistant: 'Haiku 5.5' },
       efforts: { supervisor: 'high', scribe: 'low', planner: 'medium', assistant: 'low' },
       scans: { game: '20/11 09:02', platform: '18/11 17:40' },
       logs: { meeting: [true, true, 'Vĩnh viễn'], sharing: [true, true, 'Vĩnh viễn'], oneonone: [true, true, 'Vĩnh viễn'], plan: [true, false, 'Vĩnh viễn'], note: [true, false, '2 kỳ'], agent: [true, true, '1 năm'], tool: [true, false, '2 kỳ'], grade: [true, false, 'Vĩnh viễn'] }
