@@ -173,6 +173,12 @@ export class OwnRunsService {
     return this.after(id);
   }
 
+  /** Marks a finished run as running again: the next answer of a continued session is added to it. */
+  reopen(id: string): OwnRun {
+    this.db.get().prepare(`UPDATE own_runs SET status = 'running', error = NULL WHERE id = ?`).run(id);
+    return this.after(id);
+  }
+
   /** Adds what the run produced once the caller has stored it (e.g. the names of the log files). */
   describe(id: string, outputs: string[], end: string | null): OwnRun {
     this.db

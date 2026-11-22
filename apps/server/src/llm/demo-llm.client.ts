@@ -6,6 +6,9 @@ export type DemoAnswer = (request: LlmRequest) => {
   tokens?: number;
   durationMs?: number;
   contextPercent?: number;
+  sessionId?: string;
+  contextTokens?: number;
+  contextWindow?: number;
 };
 
 /**
@@ -27,11 +30,13 @@ export class DemoLlmClient implements LlmClient {
     const result = answer(request);
     return {
       output: result.output,
-      sessionId: null,
+      sessionId: result.sessionId ?? null,
       costUsd: result.costUsd ?? 0,
       tokens: result.tokens ?? 0,
       durationMs: result.durationMs ?? 0,
       contextPercent: result.contextPercent ?? 0,
+      contextTokens: result.contextTokens,
+      contextWindow: result.contextWindow,
     };
   }
 }

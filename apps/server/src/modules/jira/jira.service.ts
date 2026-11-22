@@ -39,9 +39,19 @@ export class JiraService {
    * `interactive` lets the source open the browser when the user has to sign in.
    */
   async refresh(options: { interactive?: boolean } = {}): Promise<JiraIssue[]> {
+    // A click on "Đồng bộ ngay" while a poll is running waits for that poll instead of starting another.
+    this.inflight ??= this.read(options.interactive ?? false).finally(() => {
+      this.inflight = null;
+    });
+    return this.inflight;
+  }
+
+  private inflight: Promise<JiraIssue[]> | null = null;
+
+  private async read(interactive: boolean): Promise<JiraIssue[]> {
     if (!this.source || !this.settings.getAll().on.jira) return this.list();
     try {
-      const issues = await this.source.listMyIssues({ interactive: options.interactive ?? false });
+      const issues = await this.source.listMyIssues({ interactive });
       this.integrations.report({ id: 'jira', state: 'ok' });
       this.replace(issues, new Date());
       return issues;

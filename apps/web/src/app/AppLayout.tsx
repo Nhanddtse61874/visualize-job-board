@@ -10,13 +10,28 @@ const LINK =
 const LINK_CURRENT = 'background:#1E2330;color:#E7E9EE';
 const LINK_OTHER = 'color:#A0A8B6';
 
-/** Scrolls to the element named by the URL hash after every navigation. */
+const SCROLL_WAIT_MS = 3_000;
+
+/**
+ * Scrolls to the element named by the URL hash after every navigation, including a second click on
+ * the same link. Coming from another page, the element appears only once the page has loaded its
+ * data, so it is looked for on every frame for a few seconds.
+ */
 function useScrollToHash(): void {
-  const { pathname, hash } = useLocation();
+  const { hash, key } = useLocation();
   useEffect(() => {
     if (!hash) return;
-    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
-  }, [pathname, hash]);
+    const id = decodeURIComponent(hash.slice(1));
+    const until = Date.now() + SCROLL_WAIT_MS;
+    let frame = 0;
+    const tryScroll = (): void => {
+      const target = document.getElementById(id);
+      if (target) target.scrollIntoView();
+      else if (Date.now() < until) frame = requestAnimationFrame(tryScroll);
+    };
+    tryScroll();
+    return () => cancelAnimationFrame(frame);
+  }, [hash, key]);
 }
 
 interface AppLayoutProps {
@@ -25,11 +40,16 @@ interface AppLayoutProps {
 }
 
 export function AppLayout({ runningCount = null }: AppLayoutProps) {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   useScrollToHash();
 
-  // An item with a hash (Jira) points into Overview and is never the current page.
-  const isCurrent = (item: NavItem): boolean => !item.to.includes('#') && item.to === pathname;
+  // An item with a hash (Jira) points to a section of Overview: it is the current entry while the
+  // URL names that section, and Overview is then not.
+  const sectionItem = NAV_ITEMS.find((item) => item.to === pathname + hash && hash !== '');
+  const currentOf = (item: NavItem): 'page' | 'location' | undefined => {
+    if (sectionItem) return item === sectionItem ? 'location' : undefined;
+    return !item.to.includes('#') && item.to === pathname ? 'page' : undefined;
+  };
 
   return (
     <div
@@ -55,13 +75,14 @@ export function AppLayout({ runningCount = null }: AppLayoutProps) {
           <div style={css('font-weight:700;font-size:16px;letter-spacing:-0.01em')}>Dev Cockpit</div>
         </div>
         {NAV_ITEMS.map((item) => {
-          const current = isCurrent(item);
+          const ariaCurrent = currentOf(item);
+          const current = ariaCurrent !== undefined;
           const count = item.showsRunningCount ? runningCount : null;
           return (
             <Link
               key={item.to}
               to={item.to}
-              aria-current={current ? 'page' : undefined}
+              aria-current={ariaCurrent}
               style={css(LINK + (current ? LINK_CURRENT : LINK_OTHER))}
             >
               <Icon>{item.icon}</Icon>

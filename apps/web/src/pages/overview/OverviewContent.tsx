@@ -1,5 +1,6 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { JiraSyncButton } from '../../components/JiraSyncButton';
 import { JumpNav, type JumpTarget } from '../../components/JumpNav';
 import { PageMain } from '../../components/PageMain';
 import { css } from '../../lib/css';
@@ -24,6 +25,26 @@ const MONO = "font-family: 'JetBrains Mono', monospace; color: #9CC2FF";
 /** One line shown where a list has nothing yet. */
 const EMPTY = 'list-style: none; padding: 10px 0; font-size: 13px; color: #8A93A2';
 const EMPTY_ROW = 'list-style: none; padding: 14px 18px; font-size: 13px; color: #8A93A2';
+
+const CHAT_LOG =
+  'display: flex; flex-direction: column; gap: 14px; max-height: 460px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #343A47 transparent; padding-right: 4px';
+
+/**
+ * The assistant's conversation. Not in the design, which shows two messages: a real conversation
+ * scrolls inside the card, and follows the newest message (also while an answer is filled in).
+ */
+function ChatLog({ lastKey, children }: { lastKey: string; children: ReactNode }) {
+  const log = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = log.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [lastKey]);
+  return (
+    <div ref={log} role="log" aria-label="Cuộc trò chuyện với Trợ lý AI" style={css(CHAT_LOG)}>
+      {children}
+    </div>
+  );
+}
 
 /** Markup of design/prototype/Main.dc.html, generated with scripts/dc-to-jsx.mjs and wired to the view. */
 export function OverviewContent({ v }: { v: OverviewView }) {
@@ -448,6 +469,17 @@ export function OverviewContent({ v }: { v: OverviewView }) {
                 )}
                 JQL: assignee = currentUser()
               </span>
+              {v.jiraSync && (
+                <div style={css('display: flex; align-items: center; gap: 10px; margin-left: auto')}>
+                  <span style={css('font-size: 12px; color: #8A93A2')}>{v.jiraSync.synced}</span>
+                  <JiraSyncButton jira={v.jiraSync.state} />
+                </div>
+              )}
+              {v.jiraSync?.problem && (
+                <p role="status" style={css('flex-basis: 100%; margin: 0; font-size: 12px; color: #F2B33D')}>
+                  {v.jiraSync.problem}
+                </p>
+              )}
             </div>
             <div
               style={css(
@@ -855,62 +887,64 @@ export function OverviewContent({ v }: { v: OverviewView }) {
                 </p>
               </div>
             </div>
-            {v.messages.map((m) =>
-              m.isUser ? (
-                <div key={m.id} style={css(USER_BUBBLE)}>
-                  {m.text}
-                </div>
-              ) : (
-                <div key={m.id} style={css(ASSISTANT_BUBBLE)}>
-                  {m.dispatch ? (
-                    <>
-                      <div>
-                        Mình sẽ tạo session Claude Code trên repo{' '}
-                        <span style={css(MONO)}>{m.dispatch.repo}</span>, branch{' '}
-                        <span style={css(MONO)}>{m.dispatch.branch}</span>
-                        {m.dispatch.startAt ? (
-                          <>
-                            , bắt đầu lúc <strong>{m.dispatch.startAt}</strong>
-                          </>
-                        ) : (
-                          ', bắt đầu ngay'
-                        )}
-                        {m.dispatch.note ? ` (${m.dispatch.note})` : ''}.
-                      </div>
-                      <ol style={css('margin: 0; padding-left: 18px; color: #C9CED8')}>
-                        {m.dispatch.steps.map((step, index) => (
-                          <li key={index}>{step}</li>
-                        ))}
-                      </ol>
-                      {m.canDecide && (
-                        <div style={css('display: flex; gap: 8px; flex-wrap: wrap')}>
-                          <button
-                            type="button"
-                            onClick={m.confirm}
-                            style={css(
-                              'height: 36px; padding: 0 12px; border-radius: 8px; background: #5B9BFF; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer',
-                            )}
-                          >
-                            Xác nhận giao việc
-                          </button>
-                          <button
-                            type="button"
-                            onClick={m.edit}
-                            style={css(
-                              'height: 36px; padding: 0 12px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer',
-                            )}
-                          >
-                            Sửa kế hoạch
-                          </button>
+            <ChatLog lastKey={v.messages.map((m) => `${m.id}:${m.text.length}`).at(-1) ?? ''}>
+              {v.messages.map((m) =>
+                m.isUser ? (
+                  <div key={m.id} style={css(USER_BUBBLE)}>
+                    {m.text}
+                  </div>
+                ) : (
+                  <div key={m.id} style={css(ASSISTANT_BUBBLE)}>
+                    {m.dispatch ? (
+                      <>
+                        <div>
+                          Mình sẽ tạo session Claude Code trên repo{' '}
+                          <span style={css(MONO)}>{m.dispatch.repo}</span>, branch{' '}
+                          <span style={css(MONO)}>{m.dispatch.branch}</span>
+                          {m.dispatch.startAt ? (
+                            <>
+                              , bắt đầu lúc <strong>{m.dispatch.startAt}</strong>
+                            </>
+                          ) : (
+                            ', bắt đầu ngay'
+                          )}
+                          {m.dispatch.note ? ` (${m.dispatch.note})` : ''}.
                         </div>
-                      )}
-                    </>
-                  ) : (
-                    <div style={css('white-space: pre-wrap')}>{m.text}</div>
-                  )}
-                </div>
-              ),
-            )}
+                        <ol style={css('margin: 0; padding-left: 18px; color: #C9CED8')}>
+                          {m.dispatch.steps.map((step, index) => (
+                            <li key={index}>{step}</li>
+                          ))}
+                        </ol>
+                        {m.canDecide && (
+                          <div style={css('display: flex; gap: 8px; flex-wrap: wrap')}>
+                            <button
+                              type="button"
+                              onClick={m.confirm}
+                              style={css(
+                                'height: 36px; padding: 0 12px; border-radius: 8px; background: #5B9BFF; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer',
+                              )}
+                            >
+                              Xác nhận giao việc
+                            </button>
+                            <button
+                              type="button"
+                              onClick={m.edit}
+                              style={css(
+                                'height: 36px; padding: 0 12px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer',
+                              )}
+                            >
+                              Sửa kế hoạch
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <div style={css('white-space: pre-wrap')}>{m.text}</div>
+                    )}
+                  </div>
+                ),
+              )}
+            </ChatLog>
             <div style={css('display: flex; flex-wrap: wrap; gap: 6px')}>
               {v.chips.map((ch, i9) => (
                 <Fragment key={i9}>

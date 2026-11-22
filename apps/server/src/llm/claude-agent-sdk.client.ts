@@ -29,6 +29,7 @@ export class ClaudeAgentSdkClient implements LlmClient {
       strictMcpConfig: true,
       outputFormat: { type: 'json_schema', schema: request.schema },
       maxTurns: tools.length ? MAX_TURNS_WITH_TOOLS : MAX_TURNS_PLAIN,
+      ...(request.resume ? { resume: request.resume } : {}),
       env: { ...process.env, CLAUDE_AGENT_SDK_CLIENT_APP: `dev-cockpit/${APP_VERSION}` },
     };
 
@@ -68,6 +69,8 @@ export class ClaudeAgentSdkClient implements LlmClient {
         tokens,
         durationMs: message.duration_ms,
         contextPercent: contextWindow ? Math.min(100, Math.round((contextTokens / contextWindow) * 100)) : 0,
+        contextTokens,
+        contextWindow,
       };
     }
     throw new LlmError('Claude kết thúc mà không trả kết quả');

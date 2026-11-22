@@ -7,7 +7,8 @@ Ticket Jira của bạn cho mục "Task Jira của tôi" ở Tổng quan và cho
 - **Nguồn:** MCP server của Atlassian (`https://mcp.atlassian.com/v2/mcp`), công cụ `searchJiraIssuesUsingJql`. Backend là MCP client, nên polling không tốn token Claude.
 - **Ticket được lấy:** ticket giao cho bạn chưa xong, ticket bạn xong trong hôm nay, và sub-task của các ticket đó (kể cả sub-task giao cho người khác).
 - **Mỗi ticket:** key, tiêu đề, loại, ưu tiên (Cao / TB / Thấp), trạng thái, hạn, ticket cha, sprint đang chạy (nếu team dùng sprint), link mở trong Jira.
-- **Đồng bộ:** 2 phút một lần khi Jira đang bật; `POST /api/jira/refresh` để đọc lại ngay. Thời điểm đồng bộ hiện ở chân thanh điều hướng.
+- **Đồng bộ:** 2 phút một lần khi Jira đang bật. Thời điểm đồng bộ hiện ở chân thanh điều hướng.
+- **"Đồng bộ ngay"** (không có trong design, bạn yêu cầu 22/11/2026): nút cạnh tiêu đề khung Jira ở Tổng quan, kèm "Đồng bộ N phút trước" và lý do nếu lần đọc gần nhất lỗi; dòng "Jira" ở chân trang cũng bấm được. Cả hai gọi `POST /api/jira/refresh`, đọc lại ngay và mở trang đăng nhập Atlassian nếu chưa đăng nhập. Bấm trong lúc một lần đọc đang chạy thì chờ lần đó, không đọc thêm. Ẩn ở chế độ demo.
 - **Lưu tạm:** danh sách gần nhất được lưu, nên màn hình có dữ liệu sau khi khởi động lại.
 
 ## Đăng nhập
@@ -28,8 +29,8 @@ Khi chưa đăng nhập, nguồn Jira ở Cài đặt hiện "Chưa cấu hình"
 
 ## Đã kiểm chứng và chưa kiểm chứng
 
-- **Đã chạy thật:** tìm điểm xác thực, đăng ký client và tạo đường dẫn đăng nhập tới `auth.atlassian.com` (PKCE S256, redirect về localhost được chấp nhận).
-- **Chưa chạy thật:** bước bạn bấm đồng ý trên trình duyệt, đổi mã lấy token, và lệnh tìm ticket thật. Các bước này cần bạn đăng nhập; phần xử lý kết quả đang được test bằng dữ liệu giả theo tên công cụ trong tài liệu Atlassian.
+- **Đã chạy thật (22/11/2026):** đăng nhập qua trình duyệt, đổi mã lấy token, danh sách site và lệnh tìm ticket. Atlassian MCP v2 trả danh sách site dạng `{ data: { resources: [{ cloudId, url }] } }`, nhóm trạng thái chỉ có tên (không có key), loại ticket không có cờ `subtask`, và trường tùy chỉnh nằm trong `customFields`; code đọc được cả dạng này lẫn dạng cũ.
+- **Chưa chạy thật:** ticket có sub-task, có sprint hoặc có hạn. Cách đọc sprint trong `customFields` là phỏng đoán.
 
 ## Success Criteria
 

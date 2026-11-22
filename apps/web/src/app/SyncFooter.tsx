@@ -4,10 +4,13 @@ import { api } from '../lib/api';
 import { css } from '../lib/css';
 import { useEvent } from '../lib/realtime';
 import { formatRelative } from '../lib/relative-time';
+import { useJiraSync } from '../lib/use-jira-sync';
 import { useAppInfo } from './AppInfo';
 
 const REFRESH_MS = 30_000;
 const DOT = 'width:7px;height:7px;border-radius:50%;background:';
+const SOURCE_BUTTON =
+  'display:flex;align-items:center;gap:8px;width:100%;padding:0;background:none;border:0;color:inherit;font:inherit;font-size:12px;text-align:left;cursor:pointer';
 
 function describe(source: SyncStatus, now: Date): string {
   if (source.realtime) return `${source.label} · realtime`;
@@ -18,7 +21,9 @@ function describe(source: SyncStatus, now: Date): string {
 export function SyncFooter() {
   const [sources, setSources] = useState<SyncStatus[]>([]);
   // Demo mode freezes the clock at the moment the design depicts.
-  const now = useAppInfo().now();
+  const { now: clockNow, demo } = useAppInfo();
+  const now = clockNow();
+  const jira = useJiraSync();
   // Re-rendering is enough to move "N phút trước" forward.
   const [, setTick] = useState(0);
 
@@ -50,9 +55,28 @@ export function SyncFooter() {
       {sources.map((source) => {
         const synced = source.realtime || source.lastSyncAt !== null;
         const pulse = source.realtime ? ';animation:dcpulseg 1.6s ease-out infinite' : '';
+        const dot = <span style={css(DOT + (synced ? '#5FD49C' : '#6B7385') + pulse)} />;
+        // Jira can be read again from here ("Đồng bộ ngay"); not in demo mode, which never reads Jira.
+        if (source.id === 'jira' && !demo) {
+          return (
+            <button
+              key={source.id}
+              type="button"
+              onClick={jira.sync}
+              disabled={jira.syncing}
+              title={jira.problem ?? 'Đồng bộ ngay'}
+              aria-label={`${describe(source, now)} · Đồng bộ ngay`}
+              style={css(SOURCE_BUTTON + (jira.problem ? ';color:#F2B33D' : ''))}
+            >
+              {dot}
+              {jira.syncing ? `${source.label} · đang đồng bộ…` : describe(source, now)}
+              {!jira.syncing && <span style={css('margin-left:auto;color:#7FB2FF')}>↻</span>}
+            </button>
+          );
+        }
         return (
           <div key={source.id} style={css('display:flex;align-items:center;gap:8px')}>
-            <span style={css(DOT + (synced ? '#5FD49C' : '#6B7385') + pulse)} />
+            {dot}
             {describe(source, now)}
           </div>
         );

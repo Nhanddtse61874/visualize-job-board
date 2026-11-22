@@ -1,7 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubApi } from '../test/api-stub';
 import { App } from './App';
 import { AppLayout } from './AppLayout';
@@ -51,13 +51,27 @@ describe('main navigation', () => {
     expect(current[0]).toHaveStyle({ background: '#1E2330' });
   });
 
-  it('never marks Jira as current, even on Overview', () => {
+  it('marks Overview on Overview, and Jira instead once the Jira section was chosen', async () => {
+    // jsdom has no layout, so no scrollIntoView.
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const user = userEvent.setup();
     renderApp('/');
-    expect(within(mainNav()).getByRole('link', { name: 'Jira' })).not.toHaveAttribute('aria-current');
-    expect(within(mainNav()).getByRole('link', { name: 'Tổng quan' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    const jira = () => within(mainNav()).getByRole('link', { name: 'Jira' });
+    const overview = () => within(mainNav()).getByRole('link', { name: 'Tổng quan' });
+    expect(jira()).not.toHaveAttribute('aria-current');
+    expect(overview()).toHaveAttribute('aria-current', 'page');
+
+    await user.click(jira());
+    expect(jira()).toHaveAttribute('aria-current', 'location');
+    expect(jira()).toHaveStyle({ background: '#1E2330' });
+    expect(overview()).not.toHaveAttribute('aria-current');
+
+    await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
+
+    await user.click(overview());
+    expect(overview()).toHaveAttribute('aria-current', 'page');
+    expect(jira()).not.toHaveAttribute('aria-current');
   });
 
   it('navigates to each page', async () => {
@@ -114,7 +128,9 @@ describe('sync footer', () => {
       ],
     });
     const { unmount } = renderApp('/');
-    expect(await screen.findByText('Jira · 2 phút trước')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Jira · 2 phút trước · Đồng bộ ngay' }),
+    ).toBeInTheDocument();
     expect(screen.getByText('Claude hooks · realtime')).toBeInTheDocument();
     expect(screen.getByText('Teams · chưa đồng bộ')).toBeInTheDocument();
     unmount();
@@ -122,5 +138,16 @@ describe('sync footer', () => {
     renderApp('/settings');
     await Promise.resolve();
     expect(screen.queryByText(/Claude hooks/)).not.toBeInTheDocument();
+  });
+
+  it('reads Jira again when its line is clicked ("Đồng bộ ngay")', async () => {
+    stubApi({
+      '/api/sync-status': [{ id: 'jira', label: 'Jira', lastSyncAt: null, realtime: false }],
+    });
+    const user = userEvent.setup();
+    renderApp('/');
+    await user.click(await screen.findByRole('button', { name: 'Jira · chưa đồng bộ · Đồng bộ ngay' }));
+    const calls = vi.mocked(fetch).mock.calls.map(([url, init]) => [url, init?.method ?? 'GET']);
+    expect(calls).toContainEqual(['/api/jira/refresh', 'POST']);
   });
 });

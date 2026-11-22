@@ -17,6 +17,8 @@ export interface LlmRequest {
   cwd?: string;
   /** Built-in tools the agent may use; none when omitted. Only read-only tools are ever passed. */
   tools?: readonly string[];
+  /** Session to continue: its conversation is loaded before `prompt`. A new session when omitted. */
+  resume?: string;
 }
 
 export interface LlmResult {
@@ -29,6 +31,10 @@ export interface LlmResult {
   durationMs: number;
   /** Share of the context window in use at the end, 0–100. */
   contextPercent: number;
+  /** Tokens in the context window at the end; unknown when omitted. */
+  contextTokens?: number;
+  /** Size of the model's context window; unknown when omitted. */
+  contextWindow?: number;
 }
 
 export class LlmError extends Error {}
