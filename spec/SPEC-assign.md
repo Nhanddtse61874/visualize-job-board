@@ -11,7 +11,8 @@
 - **Hai nhóm agent:**
   - **Team AIDD · đọc và ghi repo:** agent của từng team, lấy từ plugin đã thêm ở Module & cài đặt, theo thứ tự phase. Việc viết code chỉ giao được cho nhóm này. Dashboard không có agent viết code của riêng nó.
   - **Agent của dashboard · chỉ đọc:** Supervisor, Scribe, Planner, Assistant (những agent đang bật).
-- **Gợi ý agent:** ticket → Team Lead (bắt đầu luồng của plugin); review PR và sửa CI → Develop. Team có repo của PR được xếp trước.
+- **Gợi ý agent:** ticket → Team Lead (bắt đầu luồng của plugin); review PR → agent có tên chứa "review", nếu không có thì Develop; sửa CI → Develop. Team có repo của PR được xếp trước.
+- **Plugin không theo khuôn AIDD** (ví dụ `agent-skills`: chỉ có các agent review và audit) vẫn thêm được làm team và giao việc được. Plugin không ghi model cho agent thì hộp thoại gợi ý Sonnet 5.5 và nói rõ đó không phải model của plugin.
 - **Model và effort** mặc định theo plugin (agent của team; effort `high`) hoặc theo Module & cài đặt (agent của dashboard). Đổi trong hộp thoại chỉ áp dụng cho lần giao này.
 - **Bắt đầu** (`POST /api/assign`): "Ngay", sau cuộc họp, hoặc giờ tự chọn trong hôm nay. Việc hẹn giờ được lưu và bắt đầu khi tới giờ (kiểm tra mỗi phút), kể cả sau khi server khởi động lại.
 
@@ -22,7 +23,7 @@
 
 ## Quyết định
 
-- Repo phải là một repo của team và có trong Workspace AIDD; yêu cầu nêu repo khác bị từ chối. Branch chỉ nhận chữ, số và `. _ / -`.
+- Repo phải có trong Workspace AIDD. Team thêm từ plugin không khai báo repo nào (plugin không nói nó dùng cho repo nào), nên mọi repo trong Workspace AIDD đều chọn được; team có khai báo repo thì chỉ repo của team. Yêu cầu nêu repo khác bị từ chối. Branch chỉ nhận chữ, số và `. _ / -`.
 - Mọi giá trị đưa vào dòng lệnh (agent, model, tên session, hướng dẫn) đi qua biến môi trường, không bao giờ được shell diễn giải.
 - Review PR: hướng dẫn mặc định yêu cầu viết nhận xét nháp và không tự gửi lên GitHub.
 - Chế độ demo: hộp thoại dùng team và dữ liệu mẫu; "Mở session" báo đã mở mà không mở terminal; agent của dashboard trả lời bằng câu mẫu.
@@ -36,8 +37,8 @@
 
 ## Chưa kiểm chứng
 
-- Giả định A12 trong `aidd-conventions.ts`: tên `--agent` là `<plugin>:<tên file agent>`. Cần plugin AIDD thật.
-- Mở terminal thật và chạy `claude` với các tùy chọn trên (các tùy chọn có trong Claude Code 2.1.327; chưa mở một session thật nào từ hộp thoại).
+- **Đã chạy thật (22/11/2026):** `claude --agent agent-skills:code-reviewer --model … --effort … --name … -p …` trên Claude Code 2.1.327 khởi động đúng agent Code Reviewer của plugin `agent-skills`. Giả định A12 (tên `--agent` là `<plugin>:<tên file agent>`) đúng với plugin này.
+- **Chưa chạy thật:** bấm nút trong hộp thoại để mở cửa sổ terminal; A12 với plugin AIDD của team bạn; session đó hiện ở Agent & phase.
 
 ## Để sau
 

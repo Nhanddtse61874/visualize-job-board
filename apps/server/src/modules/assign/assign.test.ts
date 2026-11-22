@@ -244,6 +244,63 @@ describe('handing work to an agent of a team', () => {
   });
 });
 
+describe('a plugin that is not shaped like an AIDD team (agent-skills)', () => {
+  // As scanned from the real plugin: no repositories declared, no model in the agents' front matter,
+  // and no Team Lead / Develop roles.
+  const SKILLS: Team = {
+    id: 'agent-skills',
+    name: 'Team Agent Skills',
+    plugin: 'agent-skills',
+    path: '~/.claude/plugins/agent-skills',
+    repos: [],
+    flow: '',
+    agents: ['Accessibility Auditor', 'Code Reviewer', 'Security Auditor', 'Test Engineer'].map((name) =>
+      agent(name, '—'),
+    ),
+    scannedAt: null,
+  };
+
+  it('offers every workspace repository, suggests the reviewer for a review, and says the model is not from the plugin', async () => {
+    const { app, draft, assign, opener, workspace } = await start({ team: false });
+    app.teams.insert({ ...SKILLS, pluginDir: path.join(workspace, 'agent-skills') });
+
+    const review = (await draft('pr', prRef(pr(218)))).body;
+    expect(review.teams[0]?.repos).toEqual(['gameboard-web', 'gameboard-api']);
+    expect(review.suggested).toEqual({ kind: 'team', teamId: 'agent-skills', agent: 'Code Reviewer' });
+    expect(review.teams[0]?.agents[0]).toMatchObject({ model: 'Sonnet 5.5', modelUnset: true });
+    expect(review.teams[0]?.agents.find((option) => option.name === 'Code Reviewer')?.flag).toBe(
+      'agent-skills:code-reviewer',
+    );
+
+    const response = await assign(
+      request({
+        source: 'pr',
+        ref: prRef(pr(218)),
+        kind: 'Review PR',
+        agent: { kind: 'team', teamId: 'agent-skills', agent: 'Code Reviewer' },
+        model: 'Sonnet 5.5',
+        repo: 'gameboard-web',
+        branch: 'feature/PROJ-145-notify',
+      }),
+    );
+    expect(response.statusCode).toBe(200);
+    expect(opener.opened[0]).toMatchObject({
+      cwd: path.join(workspace, 'gameboard-web'),
+      options: { agent: 'agent-skills:code-reviewer', name: 'PROJ-145 · Code Reviewer' },
+    });
+    expect(
+      (
+        await assign(
+          request({
+            agent: { kind: 'team', teamId: 'agent-skills', agent: 'Code Reviewer' },
+            repo: 'not-in-workspace',
+          }),
+        )
+      ).statusCode,
+    ).toBe(400);
+  });
+});
+
 describe('handing work to a dashboard agent', () => {
   it('runs it read-only with the chosen model, and posts the answer in the assistant conversation', async () => {
     const { app, assign, llm, opener } = await start();

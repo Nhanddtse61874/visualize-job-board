@@ -135,7 +135,7 @@ export class AssignService {
       kind: work.kind,
       teams,
       own,
-      suggested: suggest(teams, work.role),
+      suggested: suggest(teams, work.role, work.kind === 'Review PR'),
       branch: work.branch,
       steps: work.steps,
       after: this.after(),
@@ -266,16 +266,21 @@ export class AssignService {
     };
   }
 
-  /** The repositories of a team that exist in the workspace; the work's own repository first. */
+  /**
+   * The repositories a team may work in, the work's own repository first: the ones the team names
+   * that exist in the workspace. A team added from a plugin names none (a plugin does not say which
+   * repositories it is for), so every workspace repository is offered.
+   */
   private teamRepos(team: Team, preferred: string | null): string[] {
-    const found = team.repos.filter((name) => this.repoDir(team, name));
+    const named = team.repos.length ? team.repos : this.deps.repoDirs().map((dir) => path.basename(dir));
+    const found = named.filter((name) => this.repoDir(team, name));
     return preferred && found.includes(preferred)
       ? [preferred, ...found.filter((name) => name !== preferred)]
       : found;
   }
 
   private repoDir(team: Team, name: string): string | null {
-    if (!team.repos.includes(name)) return null;
+    if (team.repos.length > 0 && !team.repos.includes(name)) return null;
     // The sample teams of demo mode name repositories that are not on this machine; nothing is opened there.
     if (this.deps.demo) return name;
     return this.deps.repoDirs().find((dir) => path.basename(dir) === name) ?? null;
@@ -294,6 +299,7 @@ export class AssignService {
         effort: TEAM_EFFORT,
         does: agent.role,
         flag: agentFlagOf(team.plugin, agent.file),
+        ...(isModelName(agent.model) ? {} : { modelUnset: true }),
       })),
     }));
     // The team that owns the work's repository comes first.
@@ -413,12 +419,14 @@ export function prRef(pr: Pick<PullRequest, 'repo' | 'number'>): string {
   return `${pr.repo}#${pr.number}`;
 }
 
-function suggest(teams: AssignTeamOption[], role: Work['role']): AssignAgentRef | null {
+function suggest(teams: AssignTeamOption[], role: Work['role'], review: boolean): AssignAgentRef | null {
   const team = teams[0];
   if (!team) return null;
+  // Plugins that are not shaped like an AIDD team have other agents: a review goes to a reviewer.
   const agent =
+    (review ? team.agents.find((candidate) => /review/i.test(candidate.name)) : undefined) ??
     team.agents.find((candidate) => roleKindOf(candidate.name) === role) ??
-    (role === 'dev' ? team.agents.find((candidate) => roleKindOf(candidate.name) === 'qa') : undefined) ??
+    team.agents.find((candidate) => roleKindOf(candidate.name) === (role === 'dev' ? 'qa' : 'dev')) ??
     team.agents[0];
   return agent ? agent.ref : null;
 }
@@ -439,8 +447,11 @@ function metaOf(request: AssignRequest, target: Target): string {
   return parts.join(' · ');
 }
 
+const isModelName = (model: string): model is ModelName => (MODEL_NAMES as readonly string[]).includes(model);
+
+/** The model of a team agent; a plugin that names none gets a middle one to start from. */
 function toModelName(model: string): ModelName {
-  return (MODEL_NAMES as readonly string[]).includes(model) ? (model as ModelName) : FALLBACK_MODEL;
+  return isModelName(model) ? model : FALLBACK_MODEL;
 }
 
 /** `Thêm rate limit cho API đăng nhập` → `them-rate-limit-cho-api-dang-nhap`, at most 40 characters. */

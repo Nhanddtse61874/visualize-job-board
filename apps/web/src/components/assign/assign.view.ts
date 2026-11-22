@@ -209,8 +209,13 @@ export function buildAssignView(
           : 'vào giờ bạn chọn';
   const defaults = agent ? `${agent.model} · ${agent.effort}` : '';
   const changed = agent !== null && (model !== agent.model || effort !== agent.effort);
+  const defaultFrom = !isTeam
+    ? 'Mặc định ở Module & cài đặt: '
+    : agent?.modelUnset
+      ? `Plugin ${team?.plugin ?? ''} không ghi model cho agent này · gợi ý: `
+      : `Mặc định theo plugin ${team?.plugin ?? ''}: `;
   const modelNote = agent
-    ? `${isTeam && team ? `Mặc định theo plugin ${team.plugin}: ` : 'Mặc định ở Module & cài đặt: '}${defaults}${changed ? ` · lần này dùng ${model} · ${effort}` : ''}`
+    ? `${defaultFrom}${defaults}${changed ? ` · lần này dùng ${model} · ${effort}` : ''}`
     : '';
   const runNote =
     isTeam && agent && team

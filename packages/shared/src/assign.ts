@@ -29,6 +29,8 @@ export interface AssignAgentOption {
   does: string;
   /** `--agent` value of an agent of a team, e.g. `aidd-game:team-lead`; absent for dashboard agents. */
   flag?: string;
+  /** True when the team's plugin names no model for the agent, so `model` is only a starting point. */
+  modelUnset?: boolean;
 }
 
 export interface AssignTeamOption {

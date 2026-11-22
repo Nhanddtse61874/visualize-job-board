@@ -106,6 +106,15 @@ describe('"Giao cho agent" dialog', () => {
     });
   });
 
+  it('says so when the plugin names no model for the agent', () => {
+    const data = draft();
+    const lead = data.teams[0]?.agents[0];
+    if (lead) lead.modelUnset = true;
+    expect(buildAssignView(data, initialChoice(data), IDLE, actions()).modelNote).toBe(
+      'Plugin aidd-game không ghi model cho agent này · gợi ý: Opus 5.5 · high',
+    );
+  });
+
   it('a dashboard agent is read-only: no repository, no branch, runs in the background', () => {
     const data = draft();
     const choice = {
