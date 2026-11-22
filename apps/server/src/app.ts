@@ -456,7 +456,6 @@ export async function createApp(options: AppOptions): Promise<App> {
     agents,
     jiraIssues: () => jira.list(),
     prs: () => prs.list(),
-    teams: () => teams.list(),
     repoDirs: () => storage.repos(),
     logsDir: () => (config.demo ? undefined : storage.logsDir()),
     meetingsToday: () => meetings.today(),

@@ -38,7 +38,7 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 - [ ] Claude Code hooks: `npm run hooks:install` vào `~/.claude` thật và nhận sự kiện từ một session thật
 - [ ] Agent & phase với plugin AIDD thật: các giả định A1–A11 trong `spec/SPEC-agent-runs.md`
 - [ ] Nhắn cho agent và "Mở session" với một session thật
-- [ ] "Giao cho agent": mở session thật cho một agent của team (cần plugin AIDD; giả định A12), và chạy một agent của dashboard với Claude thật
+- [ ] "Giao cho agent": bấm nút để mở cửa sổ terminal với session Claude Code thật, và chạy một agent của dashboard với Claude thật
 - [ ] Kênh âm thanh của thông báo
 - [ ] Ba việc của Assistant trên Grade roles (trích 1on1, phân loại inbox, trích bước) và "Trao đổi với agent"
 

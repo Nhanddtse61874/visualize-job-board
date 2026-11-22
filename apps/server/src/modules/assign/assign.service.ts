@@ -2,7 +2,6 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
   MODEL_IDS,
-  MODEL_NAMES,
   OWN_AGENT_IDS,
   type AssignAgentOption,
   type AssignAgentRef,
@@ -11,19 +10,15 @@ import {
   type AssignRequest,
   type AssignResult,
   type AssignSource,
-  type AssignTeamOption,
   type JiraIssue,
   type MeetingsToday,
-  type ModelName,
   type OwnAgentId,
   type OwnRunKind,
   type PullRequest,
-  type Team,
 } from '@dev-cockpit/shared';
 import { z } from 'zod';
 import type { Clock } from '../../clock.js';
 import type { DbHandle, Migration } from '../../db/database.js';
-import { agentFlagOf, orderPhases, roleKindOf, sessionNameOf } from '../agent-runs/aidd-conventions.js';
 import type { AgentRunner } from '../own-agents/agent-runner.js';
 import type { SettingsService } from '../settings/settings.service.js';
 import type { AgentSessionOpener } from './agent-session-opener.js';
@@ -68,9 +63,17 @@ const OWN_KINDS: Record<OwnAgentId, OwnRunKind> = {
   planner: 'plan',
   assistant: 'assist',
 };
-/** Team agents have no effort in their plugin; work in a repository gets a thorough default. */
-const TEAM_EFFORT = 'high' as const;
-const FALLBACK_MODEL: ModelName = 'Sonnet 5.5';
+
+/** The Claude Code session: the one option that reads and writes a repository. */
+const SESSION: AssignAgentOption = {
+  ref: { kind: 'session' },
+  name: 'Claude Code',
+  model: 'Opus 5.5',
+  effort: 'high',
+  does: 'Mở session trong repo · plugin và skill đã cài tự làm theo hướng dẫn',
+};
+/** Repositories of the design's sample data, shown in demo mode where no workspace exists. */
+const DEMO_REPOS = ['gameboard-api', 'gameboard-web', 'platform-infra'];
 
 const replySchema = z.object({
   reply: z.string().describe('Kết quả cho người dùng, bằng tiếng Việt, văn bản thuần.'),
@@ -83,18 +86,18 @@ Trả lời bằng tiếng Việt, văn bản thuần, không dùng Markdown; n�
 
 interface Work {
   key: string;
-  /** Key used in the session name: the Jira key when there is one, so the session joins that run. */
-  workKey: string;
+  /** Name of the session: the Jira key when there is one. */
+  sessionName: string;
   chip: string;
   title: string;
   meta: string;
+  /** Link to the ticket or the PR, given to the session. */
+  url: string;
   kind: AssignKind;
   branch: string;
   /** Repository name the work belongs to, when known (a PR's repository). */
   repo: string | null;
   steps: string;
-  /** Role that fits the work best among a team's agents. */
-  role: 'lead' | 'dev';
 }
 
 export interface AssignDeps {
@@ -104,7 +107,6 @@ export interface AssignDeps {
   agents: AgentRunner;
   jiraIssues: () => JiraIssue[];
   prs: () => PullRequest[];
-  teams: () => Team[];
   /** Folders of the workspace repositories. */
   repoDirs: () => string[];
   logsDir: () => string | undefined;
@@ -117,7 +119,7 @@ export interface AssignDeps {
   report: (text: string) => void;
 }
 
-/** "Giao cho agent": fills in the dialog for a piece of work and hands the work to the chosen agent. */
+/** "Giao cho agent": fills in the dialog for a piece of work and hands the work over. */
 export class AssignService {
   private readonly jobs = new Set<Promise<void>>();
 
@@ -125,17 +127,20 @@ export class AssignService {
 
   draft(source: AssignSource, ref: string): AssignDraft {
     const work = this.work(source, ref);
-    const teams = this.teamOptions(work.repo);
+    const repos = this.repos(work.repo);
     const own = OWN_AGENT_IDS.filter((id) => this.deps.agents.isEnabled(id)).map((id) => this.ownOption(id));
+    // Work on a ticket or a PR needs a repository; without one only the read-only agents can take it.
+    const suggested: AssignAgentRef | null = repos.length ? SESSION.ref : (own[0]?.ref ?? null);
     return {
       source,
       ref,
       task: { chip: work.chip, key: work.key, title: work.title, meta: work.meta },
-      workKey: work.workKey,
       kind: work.kind,
-      teams,
+      session: SESSION,
+      sessionName: work.sessionName,
+      repos,
       own,
-      suggested: suggest(teams, work.role, work.kind === 'Review PR'),
+      suggested,
       branch: work.branch,
       steps: work.steps,
       after: this.after(),
@@ -145,7 +150,7 @@ export class AssignService {
   /** Hands the work over now, or keeps it until `startAt`. */
   async assign(request: AssignRequest): Promise<AssignResult> {
     const work = this.work(request.source, request.ref);
-    const target = this.resolve(request, work);
+    const target = this.resolve(request);
     const now = this.deps.clock.now();
     if (request.startAt && request.startAt > clockOf(now)) {
       this.deps.db
@@ -154,7 +159,7 @@ export class AssignService {
         .run(randomUUID(), JSON.stringify(request), dayOf(now), request.startAt, now.toISOString());
       return {
         state: 'scheduled',
-        title: `Đã lên lịch ${work.key} · ${target.name}`,
+        title: `Đã lên lịch ${titleOf(work, target)}`,
         meta: `${metaOf(request, target)} · lúc ${request.startAt}`,
       };
     }
@@ -173,8 +178,7 @@ export class AssignService {
       this.deps.db.get().prepare('DELETE FROM assign_jobs WHERE id = ?').run(row.id);
       const request = JSON.parse(row.request) as AssignRequest;
       try {
-        const work = this.work(request.source, request.ref);
-        await this.start(request, work, this.resolve(request, work));
+        await this.start(request, this.work(request.source, request.ref), this.resolve(request));
       } catch (error) {
         this.deps.report(`Không bắt đầu được việc đã lên lịch cho ${request.ref}: ${messageOf(error)}`);
       }
@@ -193,23 +197,22 @@ export class AssignService {
       this.runOwn(request, work, target);
       return {
         state: 'running',
-        title: `Đang chạy ${work.key} · ${target.name}`,
+        title: `Đang chạy ${titleOf(work, target)}`,
         meta: metaOf(request, target),
       };
     }
     if (!this.deps.demo) {
       if (!this.deps.opener) throw new AssignError('Máy này không mở được terminal cho session.', 400);
       await this.deps.opener.open(target.repoDir, {
-        agent: agentFlagOf(target.plugin, target.file),
         model: MODEL_IDS[request.model],
         effort: request.effort,
-        name: sessionNameOf(work.workKey, target.name),
+        name: work.sessionName,
         prompt: promptOf(request, work),
       });
     }
     return {
       state: 'started',
-      title: `Đã mở session ${work.key} · ${target.name}`,
+      title: `Đã mở session ${titleOf(work, target)}`,
       meta: metaOf(request, target),
     };
   }
@@ -237,9 +240,9 @@ export class AssignService {
     this.jobs.add(job);
   }
 
-  // ---- The agent --------------------------------------------------------------------------------
+  // ---- Who and where ----------------------------------------------------------------------------
 
-  private resolve(request: AssignRequest, work: Work): Target {
+  private resolve(request: AssignRequest): Target {
     const ref = request.agent;
     if (ref.kind === 'own') {
       if (!this.deps.agents.isEnabled(ref.agent)) {
@@ -247,68 +250,26 @@ export class AssignService {
       }
       return { kind: 'own', id: ref.agent, name: OWN_NAMES[ref.agent] };
     }
-    const team = this.deps.teams().find((candidate) => candidate.id === ref.teamId);
-    const agent = team?.agents.find((candidate) => candidate.name === ref.agent);
-    if (!team || !agent) throw new AssignError('Không tìm thấy agent này trong team.', 400);
-    const repo = request.repo ?? this.teamRepos(team, work.repo)[0] ?? null;
-    const repoDir = repo ? this.repoDir(team, repo) : null;
-    if (!repo || !repoDir) {
-      throw new AssignError(`Không tìm thấy repo của ${team.name} trong Workspace AIDD.`, 400);
+    const repoDir = request.repo ? this.repoDir(request.repo) : null;
+    if (!request.repo || !repoDir) {
+      throw new AssignError('Không tìm thấy repo này trong Workspace AIDD.', 400);
     }
-    return {
-      kind: 'team',
-      name: agent.name,
-      plugin: team.plugin,
-      file: agent.file,
-      repo,
-      repoDir,
-      branch: request.branch,
-    };
+    return { kind: 'session', repo: request.repo, repoDir, branch: request.branch };
   }
 
-  /**
-   * The repositories a team may work in, the work's own repository first: the ones the team names
-   * that exist in the workspace. A team added from a plugin names none (a plugin does not say which
-   * repositories it is for), so every workspace repository is offered.
-   */
-  private teamRepos(team: Team, preferred: string | null): string[] {
-    const named = team.repos.length ? team.repos : this.deps.repoDirs().map((dir) => path.basename(dir));
-    const found = named.filter((name) => this.repoDir(team, name));
-    return preferred && found.includes(preferred)
-      ? [preferred, ...found.filter((name) => name !== preferred)]
-      : found;
+  /** The repositories of the workspace, the work's own repository first. */
+  private repos(preferred: string | null): string[] {
+    const names = this.deps.demo ? DEMO_REPOS : this.deps.repoDirs().map((dir) => path.basename(dir));
+    return preferred && names.includes(preferred)
+      ? [preferred, ...names.filter((name) => name !== preferred)]
+      : names;
   }
 
-  private repoDir(team: Team, name: string): string | null {
-    if (team.repos.length > 0 && !team.repos.includes(name)) return null;
-    // The sample teams of demo mode name repositories that are not on this machine; nothing is opened there.
-    if (this.deps.demo) return name;
+  /** Only a repository of the workspace can be opened; the name never becomes a path by itself. */
+  private repoDir(name: string): string | null {
+    // The sample repositories of demo mode are not on this machine; nothing is opened there.
+    if (this.deps.demo) return DEMO_REPOS.includes(name) ? name : null;
     return this.deps.repoDirs().find((dir) => path.basename(dir) === name) ?? null;
-  }
-
-  private teamOptions(preferredRepo: string | null): AssignTeamOption[] {
-    const teams = this.deps.teams().map((team) => ({
-      id: team.id,
-      name: team.name,
-      plugin: team.plugin,
-      repos: this.teamRepos(team, preferredRepo),
-      agents: orderPhases(team.agents).map((agent): AssignAgentOption => ({
-        ref: { kind: 'team', teamId: team.id, agent: agent.name },
-        name: agent.name,
-        model: toModelName(agent.model),
-        effort: TEAM_EFFORT,
-        does: agent.role,
-        flag: agentFlagOf(team.plugin, agent.file),
-        ...(isModelName(agent.model) ? {} : { modelUnset: true }),
-      })),
-    }));
-    // The team that owns the work's repository comes first.
-    return preferredRepo
-      ? [
-          ...teams.filter((team) => team.repos[0] === preferredRepo),
-          ...teams.filter((team) => team.repos[0] !== preferredRepo),
-        ]
-      : teams;
   }
 
   private ownOption(id: OwnAgentId): AssignAgentOption {
@@ -342,13 +303,13 @@ export class AssignService {
       const review = /^review\b/i.test(issue.title);
       return {
         key: issue.key,
-        workKey: issue.key,
+        sessionName: issue.key,
         chip: `Jira · ${issue.type}`,
         title: issue.title,
         meta: [`Ưu tiên ${issue.priority}`, issue.status, issue.due ? `hạn ${dayMonth(issue.due)}` : null]
           .filter(Boolean)
           .join(' · '),
-        // A ticket that asks for a review (e.g. "Review PR thông báo") goes to a developer, not to Team Lead.
+        url: issue.url,
         kind: review ? 'Review PR' : 'Làm ticket',
         branch: `feature/${issue.key}-${slug(issue.title)}`,
         repo: null,
@@ -361,10 +322,9 @@ export class AssignService {
             ].join('\n')
           : [
               `1. Đọc ticket ${issue.key}: ${issue.title}`,
-              '2. Làm theo luồng của plugin cho ticket này',
+              '2. Làm ticket theo quy trình của plugin và skill đang cài cho repo này',
               '3. Mở PR và gắn link vào ticket',
             ].join('\n'),
-        role: review ? 'dev' : 'lead',
       };
     }
     const pr = this.deps.prs().find((candidate) => prRef(candidate) === ref);
@@ -373,10 +333,11 @@ export class AssignService {
     const ticket = pr.ticket ? ` và ticket ${pr.ticket}` : '';
     return {
       key: `#${pr.number}`,
-      workKey: pr.ticket ?? `PR #${pr.number}`,
+      sessionName: pr.ticket ?? `PR #${pr.number}`,
       chip: fixCi ? 'PR · CI lỗi' : pr.review === 'mine' ? 'PR · chờ bạn review' : 'PR',
       title: pr.title,
       meta: pr.meta,
+      url: pr.url,
       kind: fixCi ? 'Sửa CI lỗi' : 'Review PR',
       branch: pr.branch,
       repo: pr.repo.split('/').pop() ?? null,
@@ -393,7 +354,6 @@ export class AssignService {
             '3. Viết nhận xét nháp; không tự gửi lên GitHub',
             '4. Tóm tắt cho bạn: điểm cần sửa và mức độ',
           ].join('\n'),
-      role: 'dev',
     };
   }
 }
@@ -403,36 +363,28 @@ interface OwnTarget {
   id: OwnAgentId;
   name: string;
 }
-interface TeamTarget {
-  kind: 'team';
-  name: string;
-  plugin: string;
-  file: string;
+interface SessionTarget {
+  kind: 'session';
   repo: string;
   repoDir: string;
   branch: string | null;
 }
-type Target = OwnTarget | TeamTarget;
+type Target = OwnTarget | SessionTarget;
 
 /** The reference of a PR in the dialog: `owner/name#number`. */
 export function prRef(pr: Pick<PullRequest, 'repo' | 'number'>): string {
   return `${pr.repo}#${pr.number}`;
 }
 
-function suggest(teams: AssignTeamOption[], role: Work['role'], review: boolean): AssignAgentRef | null {
-  const team = teams[0];
-  if (!team) return null;
-  // Plugins that are not shaped like an AIDD team have other agents: a review goes to a reviewer.
-  const agent =
-    (review ? team.agents.find((candidate) => /review/i.test(candidate.name)) : undefined) ??
-    team.agents.find((candidate) => roleKindOf(candidate.name) === role) ??
-    team.agents.find((candidate) => roleKindOf(candidate.name) === (role === 'dev' ? 'qa' : 'dev')) ??
-    team.agents[0];
-  return agent ? agent.ref : null;
+/** `PROJ-150` for a session, `PROJ-150 · Assistant` for a dashboard agent. */
+function titleOf(work: Work, target: Target): string {
+  return target.kind === 'own' ? `${work.key} · ${target.name}` : work.key;
 }
 
+/** The first message of the session: what the work is, where it lives, and the user's instructions. */
 function promptOf(request: AssignRequest, work: Work): string {
   const lines = [`${request.kind} ${work.key}: ${work.title}`];
+  if (work.url) lines.push(`Link: ${work.url}`);
   if (request.branch) lines.push(`Branch: ${request.branch}`);
   lines.push('', request.instructions);
   return lines.join('\n');
@@ -440,18 +392,11 @@ function promptOf(request: AssignRequest, work: Work): string {
 
 function metaOf(request: AssignRequest, target: Target): string {
   const parts: string[] = [request.model, request.effort];
-  if (target.kind === 'team') {
+  if (target.kind === 'session') {
     parts.push(target.repo);
     if (target.branch) parts.push(target.branch);
   } else parts.push('chỉ đọc');
   return parts.join(' · ');
-}
-
-const isModelName = (model: string): model is ModelName => (MODEL_NAMES as readonly string[]).includes(model);
-
-/** The model of a team agent; a plugin that names none gets a middle one to start from. */
-function toModelName(model: string): ModelName {
-  return isModelName(model) ? model : FALLBACK_MODEL;
 }
 
 /** `Thêm rate limit cho API đăng nhập` → `them-rate-limit-cho-api-dang-nhap`, at most 40 characters. */

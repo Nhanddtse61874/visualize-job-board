@@ -17,7 +17,7 @@
   "order": ["Main.dc.html", "Agents.dc.html", "Settings.dc.html", "Tasks.dc.html", "Grade.dc.html", "Meetings.dc.html", "Assign.dc.html"],
   "notes": {
     "title": { "x": 0, "y": -300, "text": "Dev Cockpit — mockup v1", "kind": "title1", "maxW": 10560 },
-    "assign-entry": { "x": 9120, "y": 1620, "w": 640, "fill": "blue", "size": "m", "text": "Mở từ Tổng quan: thẻ Jira chưa chạy agent (\"Giao cho agent\"), thẻ chờ bạn review (\"Giao review cho agent\"), dòng PR (\"Review bằng agent\", \"Sửa CI bằng agent\" khi CI lỗi). Hộp thoại hiện trên trang đang mở. Đổi ví dụ Jira / PR ở tab Tweaks của artboard. Agent của team AIDD lấy từ plugin ở Module & cài đặt." }
+    "assign-entry": { "x": 9120, "y": 1620, "w": 640, "fill": "blue", "size": "m", "text": "Mở từ Tổng quan: thẻ Jira chưa chạy agent (\"Giao cho agent\"), thẻ chờ bạn review (\"Giao review cho agent\"), dòng PR (\"Review bằng agent\", \"Sửa CI bằng agent\" khi CI lỗi). Hộp thoại hiện trên trang đang mở. Đổi ví dụ Jira / PR ở tab Tweaks của artboard. \"Claude Code\" mở một session trong repo của Workspace AIDD; plugin và skill đã cài trong Claude Code tự làm theo hướng dẫn. Bốn agent còn lại chỉ đọc." }
   },
   "designSystems": []
 }

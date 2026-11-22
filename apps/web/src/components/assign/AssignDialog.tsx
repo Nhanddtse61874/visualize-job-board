@@ -32,8 +32,6 @@ const LABEL =
   'display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #C9CED8';
 const SELECT =
   'height: 40px; padding: 0 10px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 400';
-const GROUP =
-  'font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #8A93A2';
 const SECONDARY =
   'height: 40px; padding: 0 14px; border-radius: 9px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer';
 const SVG = {
@@ -91,16 +89,6 @@ export function AssignDialog({ target, onClose }: { target: AssignTarget; onClos
       setChoice((current) => (current ? { ...current, ...patch } : current));
     return {
       setKind: (kind) => change({ kind }),
-      setTeam: (teamId) => {
-        const team = draft?.teams.find((candidate) => candidate.id === teamId);
-        change({
-          teamId,
-          agent: team?.agents[0]?.ref ?? null,
-          model: null,
-          effort: null,
-          repo: team?.repos[0] ?? null,
-        });
-      },
       // Picking an agent goes back to that agent's own model and effort.
       pickAgent: (agent) => change({ agent, model: null, effort: null }),
       setModel: (model) => change({ model }),
@@ -221,11 +209,7 @@ function Started({ result, onClose }: { result: AssignResult; onClose: () => voi
   );
 }
 
-function AgentCard({
-  agent,
-}: {
-  agent: AssignView['teamAgents'][number] | (AssignView['ownAgents'][number] & { suggested?: boolean });
-}) {
+function AgentCard({ agent }: { agent: AssignView['agents'][number] }) {
   return (
     <button type="button" aria-pressed={agent.pressed} onClick={agent.pick} style={css(agent.style)}>
       <span style={css(agent.avatarStyle)}>
@@ -243,15 +227,7 @@ function AgentCard({
         </span>
         <span style={css('font-size: 12px; color: #A0A8B6')}>{agent.does}</span>
       </span>
-      {agent.suggested && (
-        <span
-          style={css(
-            'font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; color: #7FB2FF; background: rgba(127,178,255,0.14)',
-          )}
-        >
-          Gợi ý
-        </span>
-      )}
+      <span style={css(agent.capStyle)}>{agent.cap}</span>
     </button>
   );
 }
@@ -299,44 +275,7 @@ function Form({ v }: { v: AssignView }) {
           >
             Agent
           </legend>
-          <div
-            style={css(
-              'display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap',
-            )}
-          >
-            <span style={css(GROUP)}>Team AIDD · đọc và ghi repo</span>
-            {v.hasTeams && (
-              <label
-                style={css('display: flex; align-items: center; gap: 8px; font-size: 12px; color: #A0A8B6')}
-              >
-                Team
-                <select
-                  value={v.teamId}
-                  onChange={(event) => a.setTeam(event.target.value)}
-                  style={css(
-                    'height: 32px; padding: 0 8px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px',
-                  )}
-                >
-                  {v.teams.map((team) => (
-                    <option key={team.id} value={team.id}>
-                      {team.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-          </div>
-          {!v.hasTeams && (
-            <p style={css('margin: 0; font-size: 12px; line-height: 1.5; color: #8A93A2')}>
-              Chưa có team nào. Thêm plugin AIDD của team ở{' '}
-              <Link to="/settings#plugin-title">Module &amp; cài đặt</Link> để giao việc viết code.
-            </p>
-          )}
-          {v.teamAgents.map((agent) => (
-            <AgentCard key={agent.key} agent={agent} />
-          ))}
-          <span style={css(`margin-top: 6px; ${GROUP}`)}>Agent của dashboard · chỉ đọc</span>
-          {v.ownAgents.map((agent) => (
+          {v.agents.map((agent) => (
             <AgentCard key={agent.key} agent={agent} />
           ))}
         </fieldset>
@@ -400,7 +339,8 @@ function Form({ v }: { v: AssignView }) {
         )}
         {v.noRepo && (
           <p role="status" style={css('margin: 0; font-size: 12px; color: #F2B33D')}>
-            Không tìm thấy repo của team này trong Workspace AIDD.
+            Chưa có repo nào. Đặt Workspace AIDD ở <Link to="/settings">Module &amp; cài đặt</Link> để mở
+            session trong repo.
           </p>
         )}
         {v.readsOnly && (
