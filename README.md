@@ -19,6 +19,8 @@ npm start
 
 Mở `http://127.0.0.1:4000`. Server chỉ nhận kết nối từ chính máy này.
 
+Cài trên máy mới, từng bước kèm cách kiểm tra: `SETUP.md`.
+
 Muốn xem giao diện với dữ liệu mẫu của bản thiết kế: tạo file `.env` có dòng `DEMO=1` rồi chạy lại `npm start`. Chế độ này không đọc, không ghi dữ liệu thật và không gọi dịch vụ ngoài.
 
 ## Cấu hình
