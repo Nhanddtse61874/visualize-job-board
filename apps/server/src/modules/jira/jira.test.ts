@@ -87,6 +87,46 @@ describe('parseIssues', () => {
     ]);
   });
 
+  it('reads the trimmed fields of Atlassian MCP v2', () => {
+    // Status, priority and type as observed from mcp.atlassian.com/v2/mcp on 22/11/2026: the status
+    // category has a name but no key, the issue type has no subtask flag, custom fields are nested.
+    // The sprint value inside customFields was not observed (no ticket was in a sprint).
+    const raw = {
+      data: {
+        isLast: true,
+        issues: [
+          rawIssue('KAN-1', {
+            summary: 'Review',
+            status: { name: 'In Review', statusCategory: { name: 'In Progress' } },
+            priority: { name: 'High' },
+            issuetype: { name: 'Subtask' },
+            parent: { key: 'KAN-9' },
+            customFields: {
+              customfield_10020: {
+                id: 'customfield_10020',
+                value: [{ name: 'Sprint 5', state: 'active' }],
+              },
+            },
+          }),
+          rawIssue('KAN-2', { status: { name: 'To Do', statusCategory: { name: 'To Do' } } }),
+          rawIssue('KAN-3', { status: { name: 'Closed', statusCategory: { name: 'Done' } } }),
+        ],
+      },
+    };
+    expect(
+      parseIssues(raw, SITE, true).map((issue) => [
+        issue.key,
+        issue.statusCategory,
+        issue.type,
+        issue.sprint,
+      ]),
+    ).toEqual([
+      ['KAN-1', 'doing', 'Sub-task', 'Sprint 5'],
+      ['KAN-2', 'todo', 'Task', null],
+      ['KAN-3', 'done', 'Task', null],
+    ]);
+  });
+
   it('drops entries without a well-formed key and tolerates junk', () => {
     const raw = {
       issues: [rawIssue('PROJ-1) OR project = SECRET', {}), rawIssue('ok-1', {}), { key: 'X-1' }, null],
@@ -181,6 +221,28 @@ describe('AtlassianMcpJiraSource', () => {
     expect(String(searches[0]?.jql)).toContain('assignee = currentUser()');
     expect(searches[1]?.jql).toBe('parent in (PROJ-140) ORDER BY key ASC');
     expect(session.close).toHaveBeenCalled();
+  });
+
+  it('reads the site list in the envelope Atlassian MCP v2 returns', async () => {
+    // Shape observed from mcp.atlassian.com/v2/mcp on 22/11/2026.
+    const calls: [string, Record<string, unknown>][] = [];
+    const base = fakeSession({ cloudId: {}, jql: {}, fields: {}, maxResults: {} }, calls);
+    const session: McpSession = {
+      ...base,
+      callTool: async (name, args) =>
+        name === 'getAccessibleAtlassianResources'
+          ? JSON.stringify({
+              data: {
+                resources: [{ cloudId: 'cloud-acme', url: 'https://acme.atlassian.net', products: ['jira'] }],
+              },
+            })
+          : base.callTool(name, args),
+    };
+    const issues = await new AtlassianMcpJiraSource(async () => session).listMyIssues({ interactive: false });
+
+    expect(issues[0]?.url).toBe('https://acme.atlassian.net/browse/PROJ-140');
+    const search = calls.find(([name]) => name === 'searchJiraIssuesUsingJql')?.[1];
+    expect(search).toMatchObject({ cloudId: 'cloud-acme' });
   });
 
   it('sends only the arguments the server advertises', async () => {

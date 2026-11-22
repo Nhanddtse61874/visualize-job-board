@@ -96,17 +96,31 @@ export class AtlassianMcpJiraSource implements JiraSource {
     hasResourcesTool: boolean,
   ): Promise<{ cloudId: string; url: string }> {
     if (!hasResourcesTool) return { cloudId: '', url: '' };
-    const resources = parseJson(await session.callTool(RESOURCES_TOOL, {}));
-    const sites = (Array.isArray(resources) ? resources : []).filter(
-      (entry): entry is { id: string; url: string } =>
-        typeof entry === 'object' &&
-        entry !== null &&
-        typeof entry.id === 'string' &&
-        typeof entry.url === 'string',
-    );
+    const sites = findSites(parseJson(await session.callTool(RESOURCES_TOOL, {})));
     const wanted = this.preferredSite?.toLowerCase();
     const site = (wanted && sites.find((entry) => entry.url.toLowerCase().includes(wanted))) || sites[0];
     if (!site) throw new JiraSourceError('error', 'Tài khoản Atlassian không thấy site Jira nào');
-    return { cloudId: site.id, url: site.url };
+    return site;
   }
+}
+
+/**
+ * The sites in a `getAccessibleAtlassianResources` result. v1 returned a bare array of `{ id, url }`;
+ * v2 returns `{ data: { resources: [{ cloudId, url }] } }`. Both are accepted.
+ */
+function findSites(raw: unknown): { cloudId: string; url: string }[] {
+  const envelope = (value: unknown): unknown => {
+    if (Array.isArray(value) || typeof value !== 'object' || value === null) return value;
+    const record = value as Record<string, unknown>;
+    return envelope(record.data ?? record.resources ?? []);
+  };
+  const list = envelope(raw);
+  return (Array.isArray(list) ? list : []).flatMap((entry) => {
+    if (typeof entry !== 'object' || entry === null) return [];
+    const record = entry as Record<string, unknown>;
+    const cloudId = typeof record.cloudId === 'string' ? record.cloudId : record.id;
+    return typeof cloudId === 'string' && typeof record.url === 'string'
+      ? [{ cloudId, url: record.url }]
+      : [];
+  });
 }

@@ -26,9 +26,13 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 - Scribe tạo log họp và bản tóm tắt từ transcript tải tay
 - Supervisor đánh giá grade roles
 
+## Đã chạy thật với dịch vụ ngoài
+
+- Jira (22/11/2026): đăng nhập Atlassian qua trình duyệt, đọc ticket của bạn qua Atlassian MCP v2. Chưa gặp ticket có sub-task hay sprint thật; cách đọc sprint trong `customFields` là phỏng đoán.
+- PR & CI (22/11/2026): ba lệnh tìm của `gh` chạy được (tài khoản chưa có PR nào).
+
 ## Chưa kiểm chứng với dịch vụ thật
 
-- [ ] Jira: bước bạn bấm đồng ý trên trang Atlassian và lệnh tìm ticket thật
 - [ ] Lịch họp: đọc Outlook đang mở và đã đăng nhập (người tạo, số người, link Teams)
 - [ ] Claude Code hooks: `npm run hooks:install` vào `~/.claude` thật và nhận sự kiện từ một session thật
 - [ ] Agent & phase với plugin AIDD thật: các giả định A1–A11 trong `spec/SPEC-agent-runs.md`

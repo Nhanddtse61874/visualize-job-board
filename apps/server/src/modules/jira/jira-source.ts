@@ -28,11 +28,20 @@ export function toPriority(name: string | undefined): JiraPriority {
   return PRIORITIES.find(([pattern]) => pattern.test(name))?.[1] ?? 'TB';
 }
 
-export function toStatusCategory(key: string | undefined): JiraStatusCategory {
+/**
+ * Maps a Jira status category to the dashboard's three groups. Accepts the category key
+ * (`new`, `indeterminate`, `done`) or, when the server sends no key (Atlassian MCP v2), its name.
+ */
+export function toStatusCategory(key: string | undefined, name?: string): JiraStatusCategory {
   if (key === 'done') return 'done';
   if (key === 'indeterminate') return 'doing';
+  if (key) return 'todo';
+  if (name && /^done$/i.test(name)) return 'done';
+  if (name && /^in progress$/i.test(name)) return 'doing';
   return 'todo';
 }
+
+const SUBTASK_TYPE = /^sub-?task$/i;
 
 type Json = Record<string, unknown>;
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null;
@@ -51,13 +60,18 @@ function findIssues(value: unknown, depth = 0): Json[] {
   return Object.values(value).flatMap((item) => findIssues(item, depth + 1));
 }
 
-function activeSprint(fields: Json): string | null {
+/** The active sprint, from a sprint field at the top level or nested (v2 puts custom fields under `customFields`). */
+function activeSprint(fields: Json, depth = 0): string | null {
   for (const value of Object.values(fields)) {
-    if (!Array.isArray(value)) continue;
-    const sprint = value.find(
-      (item) => isObject(item) && 'state' in item && 'name' in item && item.state === 'active',
-    );
-    if (isObject(sprint)) return text(sprint.name) ?? null;
+    if (Array.isArray(value)) {
+      const sprint = value.find(
+        (item) => isObject(item) && 'state' in item && 'name' in item && item.state === 'active',
+      );
+      if (isObject(sprint)) return text(sprint.name) ?? null;
+    } else if (isObject(value) && depth < 2) {
+      const nested = activeSprint(value, depth + 1);
+      if (nested) return nested;
+    }
   }
   return null;
 }
@@ -81,10 +95,13 @@ export function parseIssues(raw: unknown, siteUrl: string, mine: boolean): JiraI
       {
         key,
         title: text(fields.summary) ?? key,
-        type: issueType.subtask === true ? 'Sub-task' : (text(issueType.name) ?? 'Task'),
+        type:
+          issueType.subtask === true || SUBTASK_TYPE.test(text(issueType.name) ?? '')
+            ? 'Sub-task'
+            : (text(issueType.name) ?? 'Task'),
         priority: toPriority(text(priority.name)),
         status: text(status.name) ?? '',
-        statusCategory: toStatusCategory(text(category.key)),
+        statusCategory: toStatusCategory(text(category.key), text(category.name)),
         due: due && /^\d{4}-\d{2}-\d{2}/.test(due) ? due.slice(0, 10) : null,
         parentKey: text(parent.key) ?? null,
         resolvedAt: text(fields.resolutiondate) ?? null,

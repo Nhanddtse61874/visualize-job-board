@@ -93,6 +93,7 @@ import { registerTeamsRoutes } from './modules/teams/teams.routes.js';
 import { TeamsService, teamsMigrations } from './modules/teams/teams.service.js';
 import { EventBus } from './realtime/event-bus.js';
 import { SyncStatusRegistry } from './realtime/sync-status.js';
+import { loggerOptions } from './config/logging.js';
 import { registerLocalOnlyGuard } from './security/local-only.js';
 import { demoHome, ensureHome, type HomePaths } from './storage/home.js';
 import { WindowsSystemBridge, openInBrowser, type SystemBridge } from './system/system.js';
@@ -489,7 +490,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ],
   });
 
-  const server = Fastify({ logger: options.logger ?? false });
+  const server = Fastify({ logger: loggerOptions(options.logger ?? false) });
   server.addHook('onClose', async () => {
     background.stop();
     sessionsBackground.stop();
