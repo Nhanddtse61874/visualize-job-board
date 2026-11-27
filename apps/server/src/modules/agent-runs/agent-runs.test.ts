@@ -25,6 +25,7 @@ import {
   activePhasesOf,
   buildAiddRuns,
   buildRoster,
+  buildSessionRuns,
   orderRuns,
   prEndLabel,
   ticketStatusesOf,
@@ -333,6 +334,82 @@ describe('buildAiddRuns', () => {
       session('PROJ-150 · Develop', at(20, 9, 30), { turn: 'running' }),
     ])[0];
     expect(run?.phases.map((phase) => phase.st)).toEqual(['skipped', 'skipped', 'running', 'pending']);
+  });
+});
+
+describe('buildSessionRuns', () => {
+  // A session opened from "Giao cho agent" is a plain Claude Code session named after its ticket.
+  const input = (sessions: SessionInfo[]) => ({
+    sessions,
+    teams: [GAME],
+    issues: [...ISSUES, issue('KAN-4', 'Thêm trang cài đặt', 'Task', null, true)],
+    prs: PRS,
+    planningFiles: () => [],
+    today: '2026-11-27',
+  });
+
+  it('shows a session named after a ticket as a run with one Claude Code phase', () => {
+    const running = session('KAN-4', '2026-11-27T02:54:34.000Z', {
+      model: 'claude-fable-5-2',
+      turn: 'running',
+      cwd: 'E:/Learning/Visualize-job-board',
+      ...usage(12, 90_000, 1.5, 21),
+    });
+    const [run, ...rest] = buildSessionRuns(input([running]));
+
+    expect(rest).toEqual([]);
+    expect(run).toMatchObject({
+      id: 'session:KAN-4',
+      key: 'KAN-4',
+      title: 'Thêm trang cài đặt',
+      type: 'Task',
+      team: 'Cá nhân',
+      plugin: 'claude-code',
+      parent: null,
+      end: 'Chưa có PR',
+      handoffs: [],
+    });
+    expect(run?.phases).toEqual([
+      expect.objectContaining({
+        role: expect.objectContaining({ id: 'claude-code', name: 'Claude Code', model: 'Fable 5.2' }),
+        st: 'running',
+        sessionId: running.id,
+        tokens: 90_000,
+        costUsd: 1.5,
+        contextPercent: 21,
+        rounds: 1,
+      }),
+    ]);
+  });
+
+  it('keeps the newest session of a ticket and counts the earlier ones as rounds', () => {
+    const first = session('KAN-4', '2026-11-26T02:00:00.000Z');
+    const second = session('KAN-4', '2026-11-27T02:00:00.000Z', { turn: 'failed', error: 'hết hạn mức' });
+    const [run] = buildSessionRuns(input([first, second]));
+    expect(run?.phases[0]).toMatchObject({
+      sessionId: second.id,
+      st: 'failed',
+      error: 'hết hạn mức',
+      rounds: 2,
+    });
+    expect(run?.date).toBe('2026-11-27');
+  });
+
+  it('leaves out sessions that belong to a team run, dashboard agents and sessions without a ticket', () => {
+    const runs = buildSessionRuns(
+      input([
+        session('PROJ-142 · Develop', '2026-11-20T02:00:00.000Z'),
+        session('ASSIST · Assistant', '2026-11-20T02:00:00.000Z'),
+        session('hook-check', '2026-11-20T02:00:00.000Z'),
+        session('refactor', '2026-11-20T02:00:00.000Z', { branch: 'feature/PROJ-150-x' }),
+      ]),
+    );
+    expect(runs).toEqual([]);
+  });
+
+  it('names a PR session after its pull request', () => {
+    const [run] = buildSessionRuns(input([session('PR #218', '2026-11-27T02:00:00.000Z')]));
+    expect(run).toMatchObject({ id: 'session:PR #218', key: 'PR #218', type: 'PR' });
   });
 });
 

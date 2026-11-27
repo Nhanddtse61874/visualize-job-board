@@ -37,9 +37,17 @@
 
 ## Chưa kiểm chứng
 
-- Bấm nút trong hộp thoại để mở cửa sổ terminal thật. Các tùy chọn `--model`, `--effort`, `--name` đã chạy thật trên Claude Code 2.1.327 (22/11/2026), nhưng ở chế độ không tương tác.
-- Session mở từ đây có hiện đúng ở Agent & phase hay không: tùy vào cách plugin của bạn đặt tên session và chia phase.
 - Agent của dashboard nhận việc từ hộp thoại, với Claude thật.
+- Việc hẹn giờ, với một session thật.
+
+## Đã chạy thật (27/11/2026)
+
+- Bấm "Mở session Claude Code" cho ticket KAN-4: cửa sổ terminal mở, session tên `KAN-4` chạy trong repo đã chọn.
+- Session đó hiện ở Agent & phase (xem dưới) sau khi cài hook.
+
+## Hiển thị ở Agent & phase
+
+Session mở từ đây không phải phase của plugin một team, nên nó hiện thành một lần chạy riêng: nhóm "Cá nhân", một phase "Claude Code" kèm model, trạng thái, token và chi phí lấy từ session. Điều kiện để một session được nhận là tên của nó chứa mã ticket Jira hoặc có dạng `PR #<số>`; chỉ tên branch thì không đủ. Nhiều session cho cùng một ticket gộp thành một lần chạy: session mới nhất là phase, các session trước tính là vòng chạy lại. Session khớp một agent của team (`<KEY> · <agent>`) vẫn thuộc lần chạy của team đó.
 
 ## Để sau
 
