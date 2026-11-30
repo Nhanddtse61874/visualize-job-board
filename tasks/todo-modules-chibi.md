@@ -16,7 +16,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
 
 ## Phase 1: `modules`
 
-- [ ] **T2: Nhóm cài đặt `modules`**
+- [x] **T2: Nhóm cài đặt `modules`**
   - Acceptance:
     - Thêm `MODULE_IDS` (`agents`, `tasks`, `grade`, `jira`, `git`, `meetings`) và nhóm `modules` vào `settingsSchema`, `settingsPatchSchema`, `DEFAULT_SETTINGS` (mặc định tất cả `true`) và `applySettingsPatch`.
     - Dữ liệu đã lưu thiếu nhóm này thì coi như tất cả bật.
@@ -25,7 +25,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `packages/shared/src/settings.ts`, `packages/shared/src/settings.test.ts`, test của settings phía server
   - Scope: S
 
-- [ ] **T3: Dừng job nền của module đang tắt**
+- [x] **T3: Dừng job nền của module đang tắt**
   - Acceptance:
     - Có `whenModuleOn(settings, id, task)`.
     - Poller Jira, poller nhắc ticket đến hạn, poller PR, job Lịch họp, `SessionsBackground` và việc làm mới lần chạy chỉ chạy khi module của nó bật.
@@ -35,7 +35,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `apps/server/src/app.ts`, `apps/server/src/background/module-gate.ts` (mới) kèm test, `apps/server/src/modules/sessions/sessions-background.ts`, `apps/server/src/modules/meetings/calendar-sync.ts`, `apps/server/src/modules/notifications/notification-rules.ts`
   - Scope: M
 
-- [ ] **T4: Menu và router theo module**
+- [x] **T4: Menu và router theo module**
   - Acceptance:
     - Bảng `apps/web/src/app/modules.ts` liệt kê module, mục menu, đường dẫn, các khung Tổng quan và dòng chân trang của từng module.
     - Mục menu của module tắt bị ẩn.
@@ -57,11 +57,18 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `apps/web/src/pages/overview/overview.view.ts` kèm test, `OverviewContent.tsx`, `OverviewPage.tsx`, `apps/web/src/app/SyncFooter.tsx`
   - Scope: M
 
+- [ ] **T5b: Màn Jira (`/jira`, từ `spec/SPEC-jira-board.md`, session khác làm) theo module**
+  - Cần trước: session kia commit màn Jira lên `refactor/modularize-features`; merge vào `feat/modules-chibi`.
+  - Acceptance: route `/jira` bọc `ModuleRoute module="jira"`; mục menu "Jira" mở `/jira`, thuộc module `jira`; link "Mở Jira →" trên Tổng quan ẩn khi module tắt; poller "Cả project" chỉ chạy khi module bật.
+  - Verify: test `AppLayout` (tắt `jira` thì `/jira` về `/`); e2e `jira.spec.ts` vẫn qua.
+  - Files: `apps/web/src/app/App.tsx`, `nav-items.tsx`, `OverviewContent.tsx`, `apps/server/src/app.ts`
+  - Scope: S
+
 ### Checkpoint A (sau T2–T5)
 
 - [ ] Đủ định nghĩa "xong". Tắt và bật từng module trên app thật (`npm run dev`), menu, Tổng quan và job nền đổi đúng.
 
-- [ ] **T6: Trang Settings, thẻ module và phần Dùng chung**
+- [x] **T6: Trang Settings, thẻ module và phần Dùng chung**
   - Acceptance:
     - Lưới 6 thẻ module theo A1: chip, dòng tóm tắt, công tắc, nút "Cài đặt"; thẻ của module tắt có nét đứt.
     - Phần Dùng chung: Agent dùng chung (Assistant), Lưu trữ local, Thư mục logs & MCP, Kênh thông báo, Log dùng chung, Luồng dữ liệu.
@@ -71,7 +78,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `apps/web/src/pages/settings/settings.view.ts` kèm test, `SettingsContent.tsx`, `SettingsPage.tsx`
   - Scope: M
 
-- [ ] **T7: Thông tin bộ tiêu chí Grade và "Mở file tiêu chí"**
+- [x] **T7: Thông tin bộ tiêu chí Grade và "Mở file tiêu chí"**
   - Acceptance:
     - `GET /api/grade/criteria-file` trả đường dẫn file, danh sách bậc và cờ "đang dùng nội dung mẫu".
     - `POST /api/grade/criteria-file/open` mở file qua `SystemBridge` (thêm `openPath`).
@@ -80,7 +87,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `apps/server/src/modules/grade/grade.routes.ts`, `grade.criteria.ts`, `apps/server/src/system/system.ts`, test của grade, `packages/shared/src/grade.ts`
   - Scope: M
 
-- [ ] **T8: Popup cài đặt của module**
+- [x] **T8: Popup cài đặt của module**
   - Acceptance:
     - `ModuleSettingsDialog` theo A2, các nhóm theo bảng trong spec:
       - Agent & phase: Plugin AIDD theo team
@@ -91,7 +98,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `apps/web/src/components/ModuleSettingsDialog.tsx` (mới) kèm test, `settings.view.ts`, `SettingsContent.tsx`, `SettingsPage.tsx`
   - Scope: M
 
-- [ ] **T9: E2E cho modules**
+- [x] **T9: E2E cho modules**
   - Acceptance:
     - Ảnh chụp toàn trang ở demo cho A1, A2 (popup Grade roles mở) và A3 (Grade roles và Lịch họp tắt), lưu vào `test-results/`.
     - Trên dữ liệu thật: tắt Grade roles thì tab biến mất, tải lại vẫn tắt, tab thứ hai thấy trong 1 giây, `/grade` chuyển về `/`.
@@ -188,6 +195,12 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Verify: test view model: ánh xạ trạng thái và cảnh; mốc 90 phút với đồng hồ giả (89, 90, 91 phút).
   - Files: `apps/web/src/pages/agents/agents.view.ts` kèm test, `AgentsContent.tsx`
   - Scope: M
+
+- [ ] **T17b: Nhân vật trên màn Jira**
+  - Acceptance: ở Chibi, mỗi ô của pipeline phase trên `/jira` và tab Agent của panel chi tiết hiện nhân vật nhỏ theo vai và trạng thái (đang chạy, quá 90 phút thì mệt), như Agent & phase.
+  - Verify: test `jira.view` cho nhân vật theo theme.
+  - Files: `apps/web/src/pages/jira/jira.view.ts` kèm test, `JiraContent.tsx`
+  - Scope: S
 
 - [ ] **T18: E2E cho chibi-theme**
   - Acceptance:
