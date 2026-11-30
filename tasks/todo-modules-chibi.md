@@ -147,7 +147,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
 
 - [ ] Đủ định nghĩa "xong". Mở mọi trang ở Chibi, không còn mảng tối sót lại. Chụp ảnh gửi bạn.
 
-- [ ] **T13: Component `Chibi`**
+- [x] **T13: Component `Chibi`**
   - Acceptance:
     - Chép đúng `Chibi.dc.html`: 8 vai, 6 trạng thái, tư thế `stand`/`type`/`draw`, `tired`, chuyển động theo trạng thái.
     - Bật `prefers-reduced-motion` thì không có phần tử animation.
