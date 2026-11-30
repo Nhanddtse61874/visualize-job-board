@@ -33,6 +33,8 @@ export interface SettingsData {
   address: string;
   /** The Grade criteria file; null until loaded. */
   criteria: GradeCriteriaFile | null;
+  /** True in the Chibi theme: modules and agents show their character. */
+  chibi?: boolean;
 }
 
 export interface SettingsActions {
@@ -398,9 +400,32 @@ function buildOwnAgents(data: SettingsData, actions: SettingsActions) {
       setEffort: (effort: EffortLevel) => actions.setEffort(id, effort),
       toggle: () => actions.toggle(id),
       avatarStyle: `width:40px;height:40px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:${color};background:${hexA(color, 0.14)};border:1px solid ${hexA(color, 0.38)}`,
+      /** Chibi theme: the agent's character, asleep while the agent is off. */
+      look: data.chibi ? { role: id, mood: isOn ? ('idle' as const) : ('sleep' as const) } : null,
       ...switchStyles(isOn),
     };
   });
+}
+
+/** The character of a module that has its own agent (Chibi theme). */
+const MODULE_MASCOT: Partial<Record<ModuleId, OwnAgentId | 'lead'>> = {
+  agents: 'lead',
+  tasks: 'planner',
+  grade: 'supervisor',
+  meetings: 'scribe',
+};
+
+/** The module's character in a tinted box, asleep while the module is off; null outside Chibi. */
+function mascotOf(data: SettingsData, id: ModuleId, color: string, isOn: boolean, size: number) {
+  const role = MODULE_MASCOT[id];
+  if (!data.chibi || !role) return null;
+  return {
+    role,
+    mood: isOn ? ('idle' as const) : ('sleep' as const),
+    size,
+    // Shown in the Chibi theme only, so the box keeps these colours (rendered with cssRaw).
+    boxStyle: `width:${size}px;height:${Math.round((size * 140) / 120) + 2}px;flex-shrink:0;border-radius:18px;background:${hexA(color, 0.2)};display:flex;align-items:flex-end;justify-content:center;overflow:hidden`,
+  };
 }
 
 // ---- Data sources and notifications -----------------------------------------------------------
@@ -725,6 +750,7 @@ function buildModules(data: SettingsData, actions: SettingsActions) {
       cardStyle: CARD + (isOn ? 'background:#12141A' : 'background:#101217;border-style:dashed'),
       switchText: isOn ? 'Đang bật' : 'Đang tắt',
       settingsLabel: `Cài đặt ${MODULE_LABELS[spec.id]}`,
+      mascot: mascotOf(data, spec.id, spec.color, isOn, 56),
       ...moduleSwitch(spec.id, isOn, actions),
     };
   });
@@ -825,6 +851,7 @@ function buildPopups(
         desc: spec.desc,
         icon: spec.icon,
         avatarStyle: moduleAvatarStyle(spec.color),
+        mascot: mascotOf(data, spec.id, spec.color, isOn, 60),
         ...moduleSwitch(spec.id, isOn, actions),
         switchText: isOn ? 'Module đang bật' : 'Module đang tắt',
         moduleNote: isOn

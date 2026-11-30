@@ -329,6 +329,37 @@ describe('appearance', () => {
   });
 });
 
+describe('Chibi theme', () => {
+  it('shows no character in the default theme', () => {
+    const v = view();
+    expect(v.modules.every((m) => m.mascot === null)).toBe(true);
+    expect(v.own.every((own) => own.look === null)).toBe(true);
+  });
+
+  it('gives modules with their own agent a character that sleeps while the module is off', () => {
+    const v = view({ chibi: true }, {}, actions(), { grade: false });
+    expect(v.modules.map((m) => [m.id, m.mascot?.role ?? null, m.mascot?.mood ?? null])).toEqual([
+      ['agents', 'lead', 'idle'],
+      ['tasks', 'planner', 'idle'],
+      ['grade', 'supervisor', 'sleep'],
+      ['jira', null, null],
+      ['git', null, null],
+      ['meetings', 'scribe', 'idle'],
+    ]);
+    expect(v.popups.grade.mascot?.size).toBe(60);
+  });
+
+  it('draws each dashboard agent, asleep while switched off', () => {
+    const v = view({ chibi: true }, { planner: false });
+    expect(v.own.map((own) => [own.id, own.look?.mood])).toEqual([
+      ['supervisor', 'idle'],
+      ['scribe', 'idle'],
+      ['planner', 'sleep'],
+      ['assistant', 'idle'],
+    ]);
+  });
+});
+
 describe('module popups', () => {
   it('holds the agent, the criteria and the Grade log in the Grade roles popup', () => {
     const act = actions();

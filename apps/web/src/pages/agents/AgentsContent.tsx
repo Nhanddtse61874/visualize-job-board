@@ -1,4 +1,6 @@
-import { Fragment } from 'react';
+import { Fragment, type CSSProperties } from 'react';
+import { Chibi } from '../../components/chibi/Chibi';
+import { ChibiScene } from '../../components/chibi/ChibiScene';
 import { DateRangeFilter } from '../../components/DateRangeFilter';
 import { JumpNav, type JumpTarget } from '../../components/JumpNav';
 import { PageMain } from '../../components/PageMain';
@@ -6,6 +8,15 @@ import { PagerButtons } from '../../components/Pager';
 import { Tabs, type TabItem } from '../../components/Tabs';
 import { css } from '../../lib/css';
 import type { AgentsTab, AgentsView } from './agents.view';
+
+/** Ground of the scene of a running phase (Chibi theme only, so the colour is fixed). */
+const SCENE_BOX: CSSProperties = {
+  display: 'flex',
+  justifyContent: 'center',
+  borderRadius: 18,
+  background: '#F3F7FF',
+  border: '2px solid #E3DAF6',
+};
 
 const JUMP_TARGETS: JumpTarget[] = [
   { id: 'runs-title', label: 'Lần chạy', color: '#C9CED8' },
@@ -403,21 +414,31 @@ export function AgentsContent({ v }: { v: AgentsView }) {
                         style={css(nd.style)}
                       >
                         <span style={css('display: flex; align-items: center; gap: 8px')}>
-                          <span style={css(nd.avatarStyle)}>
-                            <svg
-                              width="14"
-                              height="14"
-                              viewBox="0 0 24 24"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="2.2"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                              aria-hidden="true"
-                            >
-                              <path d={nd.icon}></path>
-                            </svg>
-                          </span>
+                          {nd.look ? (
+                            <Chibi
+                              role={nd.look.role}
+                              mood={nd.look.mood}
+                              tired={nd.look.tired}
+                              size={30}
+                              decorative
+                            />
+                          ) : (
+                            <span style={css(nd.avatarStyle)}>
+                              <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                              >
+                                <path d={nd.icon}></path>
+                              </svg>
+                            </span>
+                          )}
                           <span style={css('flex: 1; min-width: 0')}>
                             <span style={css('display: block; font-size: 13px; font-weight: 700')}>
                               {nd.name}
@@ -548,21 +569,31 @@ export function AgentsContent({ v }: { v: AgentsView }) {
                 )}
               >
                 <div style={css('display: flex; align-items: center; gap: 12px; flex-wrap: wrap')}>
-                  <span style={css(sel.avatarStyle)}>
-                    <svg
-                      width="18"
-                      height="18"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d={sel.icon}></path>
-                    </svg>
-                  </span>
+                  {sel.look ? (
+                    <Chibi
+                      role={sel.look.role}
+                      mood={sel.look.mood}
+                      tired={sel.look.tired}
+                      size={40}
+                      decorative
+                    />
+                  ) : (
+                    <span style={css(sel.avatarStyle)}>
+                      <svg
+                        width="18"
+                        height="18"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d={sel.icon}></path>
+                      </svg>
+                    </span>
+                  )}
                   <div style={css('flex: 1; min-width: 0')}>
                     <h2 id="session-title" style={css('margin: 0; font-size: 18px; font-weight: 700')}>
                       Agent {sel.name}
@@ -577,6 +608,17 @@ export function AgentsContent({ v }: { v: AgentsView }) {
                   </div>
                   <span style={css(sel.pillStyle)}>{sel.statusLabel}</span>
                 </div>
+                {sel.look?.scene && (
+                  <div style={SCENE_BOX}>
+                    <ChibiScene
+                      activity={sel.look.scene}
+                      role={sel.look.role}
+                      tired={sel.look.tired}
+                      elapsed={sel.look.elapsed}
+                      width={300}
+                    />
+                  </div>
+                )}
                 {sel.isPending && (
                   <>
                     <div

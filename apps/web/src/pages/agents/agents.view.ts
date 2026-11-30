@@ -17,6 +17,7 @@ import {
   type SessionChatMessage,
 } from '@dev-cockpit/shared';
 import type { QuickRange } from '../../components/DateRangeFilter';
+import { chibiOfPhase, type PhaseLook } from '../../components/chibi/agent-look';
 import { hexA } from '../../lib/design';
 import { paginate, type PageInfo } from '../../lib/paginate';
 
@@ -57,6 +58,8 @@ export interface AgentsData {
   /** Conversation of the selected phase. */
   chat: readonly SessionChatMessage[];
   now: Date;
+  /** True in the Chibi theme: phases show their character, a running one acts out its work. */
+  chibi?: boolean;
 }
 
 export interface AgentsActions {
@@ -245,6 +248,12 @@ function buildDetail(
     select(index)();
     actions.openSession(R.id, index);
   };
+  const lookOf = (p: AgentPhase): PhaseLook | null => {
+    if (!data.chibi) return null;
+    const index = R.phases.indexOf(p);
+    const waitingForYou = index > 0 && R.handoffs[index - 1]?.st === 'waiting';
+    return chibiOfPhase({ roleId: p.role.id, st: p.st, startedAt: p.startedAt, waitingForYou }, data.now);
+  };
 
   const nodes = R.phases.map((p, i) => {
     const role = p.role;
@@ -268,6 +277,7 @@ function buildDetail(
       dotStyle: `width:8px;height:8px;border-radius:50%;flex-shrink:0;background:${s.c}${p.st === 'running' ? ';animation:dcpulse 1.4s ease-out infinite' : ''}`,
       pillStyle: `display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;color:${s.c};background:${hexA(s.c, 0.14)}`,
       pick: select(i),
+      look: lookOf(p),
       style:
         `position:absolute;left:${x(i + 1).toFixed(0)}px;top:${NODE_Y}px;width:${PW}px;height:${NODE_H}px;box-sizing:border-box;padding:10px 12px;border-radius:14px;text-align:left;font:inherit;color:#E7E9EE;cursor:pointer;` +
         (p.st === 'skipped'
@@ -486,6 +496,7 @@ function buildDetail(
     isPending: p0.st === 'pending',
     isSkipped: p0.st === 'skipped',
     hasSession: p0.st !== 'pending' && p0.st !== 'skipped',
+    look: lookOf(p0),
     avatarStyle: `width:40px;height:40px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:${role0.color};background:${hexA(role0.color, 0.14)};border:1px solid ${hexA(role0.color, 0.4)}`,
     pillStyle: `font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;color:${s0.c};background:${hexA(s0.c, 0.14)}`,
     metrics: [

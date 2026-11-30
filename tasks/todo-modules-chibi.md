@@ -176,7 +176,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
 
 - [ ] Đủ định nghĩa "xong". Trang xem thử nội bộ (chỉ ở `npm run dev`) hiện đủ bảng nhân vật B3 và các cảnh B4 để đối chiếu với canvas.
 
-- [ ] **T16: Gắn nhân vật vào Settings và Tổng quan**
+- [ ] **T16: Gắn nhân vật vào Settings và Tổng quan** (Settings xong; Tổng quan chờ ghép màn Jira vì session kia đang sửa các file Tổng quan)
   - Acceptance:
     - Ở Chibi:
       - thẻ module có agent riêng hiện nhân vật (module tắt thì `sleep`)
@@ -187,7 +187,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `settings.view.ts`, `SettingsContent.tsx`, `overview.view.ts`, `OverviewContent.tsx`, kèm test
   - Scope: M
 
-- [ ] **T17: Gắn nhân vật vào Agent & phase**
+- [x] **T17: Gắn nhân vật vào Agent & phase**
   - Acceptance:
     - Mỗi phase hiện nhân vật theo trạng thái; phase đang chạy hiện cảnh của vai.
     - Chạy quá 90 phút thì mệt.

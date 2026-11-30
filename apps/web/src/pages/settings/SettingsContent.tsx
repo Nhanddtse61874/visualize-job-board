@@ -3,7 +3,7 @@ import { Fragment } from 'react';
 import { JumpNav, type JumpTarget } from '../../components/JumpNav';
 import { PageMain } from '../../components/PageMain';
 import { css, cssRaw } from '../../lib/css';
-import { ItemRows, LogBoxes, OwnAgentRows } from './SettingsBlocks';
+import { ItemRows, LogBoxes, ModuleAvatar, OwnAgentRows } from './SettingsBlocks';
 import type { SettingsView } from './settings.view';
 
 const JUMP_TARGETS: JumpTarget[] = [
@@ -77,21 +77,7 @@ export function SettingsContent({
           {v.modules.map((md) => (
             <article key={md.id} aria-labelledby={md.titleId} style={css(md.cardStyle)}>
               <div style={css('display: flex; align-items: flex-start; gap: 12px')}>
-                <span style={css(md.avatarStyle)}>
-                  <svg
-                    width="20"
-                    height="20"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d={md.icon}></path>
-                  </svg>
-                </span>
+                <ModuleAvatar mascot={md.mascot} avatarStyle={md.avatarStyle} icon={md.icon} />
                 <div style={css('flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px')}>
                   <div style={css('display: flex; flex-wrap: wrap; align-items: center; gap: 8px')}>
                     <h3 id={md.titleId} style={css('margin: 0; font-size: 15px; font-weight: 700')}>

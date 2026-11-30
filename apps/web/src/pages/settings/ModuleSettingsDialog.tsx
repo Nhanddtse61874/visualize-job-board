@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { css } from '../../lib/css';
-import { ItemRows, LogBoxes, OwnAgentRows, TeamsBlock } from './SettingsBlocks';
+import { ItemRows, LogBoxes, ModuleAvatar, OwnAgentRows, TeamsBlock } from './SettingsBlocks';
 import type { SettingsView } from './settings.view';
 
 type Popup = SettingsView['popups'][keyof SettingsView['popups']];
@@ -55,21 +55,7 @@ export function ModuleSettingsDialog({
             'display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px; border-bottom: 1px solid #232731',
           )}
         >
-          <span style={css(popup.avatarStyle)}>
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d={popup.icon}></path>
-            </svg>
-          </span>
+          <ModuleAvatar mascot={popup.mascot} avatarStyle={popup.avatarStyle} icon={popup.icon} />
           <div style={css('flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px')}>
             <span
               style={css(

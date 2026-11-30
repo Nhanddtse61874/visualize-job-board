@@ -1,5 +1,6 @@
 import type { EffortLevel, LogKeep, ModelName } from '@dev-cockpit/shared';
-import { css } from '../../lib/css';
+import { Chibi } from '../../components/chibi/Chibi';
+import { css, cssRaw } from '../../lib/css';
 import type { SettingsView } from './settings.view';
 
 /*
@@ -30,6 +31,32 @@ function Glyph({ d, size }: { d: string; size: number }) {
   );
 }
 
+type Mascot = SettingsView['modules'][number]['mascot'];
+
+/** The picture of a module: its character in the Chibi theme, else its icon. */
+export function ModuleAvatar({
+  mascot,
+  avatarStyle,
+  icon,
+}: {
+  mascot: Mascot;
+  avatarStyle: string;
+  icon: string;
+}) {
+  if (mascot) {
+    return (
+      <span style={cssRaw(mascot.boxStyle)}>
+        <Chibi role={mascot.role} mood={mascot.mood} size={mascot.size} decorative />
+      </span>
+    );
+  }
+  return (
+    <span style={css(avatarStyle)}>
+      <Glyph d={icon} size={20} />
+    </span>
+  );
+}
+
 /** "Agent {name}" rows with model, effort and the on/off switch. */
 export function OwnAgentRows({ rows }: { rows: OwnRow[] }) {
   return rows.map((ow) => (
@@ -39,9 +66,13 @@ export function OwnAgentRows({ rows }: { rows: OwnRow[] }) {
         'display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 14px 18px; border-top: 1px solid #232731',
       )}
     >
-      <span style={css(ow.avatarStyle)}>
-        <Glyph d={ow.icon} size={17} />
-      </span>
+      {ow.look ? (
+        <Chibi role={ow.look.role} mood={ow.look.mood} size={48} decorative />
+      ) : (
+        <span style={css(ow.avatarStyle)}>
+          <Glyph d={ow.icon} size={17} />
+        </span>
+      )}
       <div style={css('flex: 1 1 240px; min-width: 0')}>
         <div style={css('font-size: 14px; font-weight: 700')}>Agent {ow.name}</div>
         <div style={css('font-size: 12px; color: #A0A8B6; margin-top: 3px')}>{ow.role}</div>
