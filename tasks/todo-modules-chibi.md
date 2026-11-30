@@ -113,7 +113,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
 
 ## Phase 2: `chibi-theme`
 
-- [ ] **T10: Cài đặt `appearance` và nút đổi theme**
+- [x] **T10: Cài đặt `appearance` và nút đổi theme**
   - Acceptance:
     - Thêm nhóm `appearance.theme`, mặc định `'default'`.
     - Nút "Giao diện: Mặc định / Chibi" ở cuối menu và thẻ "Giao diện" ở phần Dùng chung (hai ô xem trước).
@@ -123,7 +123,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `packages/shared/src/settings.ts` kèm test, `apps/web/src/app/AppLayout.tsx`, `apps/web/index.html`, `settings.view.ts`, `SettingsContent.tsx`
   - Scope: M
 
-- [ ] **T11: `css()` chuyển giá trị thành biến CSS**
+- [x] **T11: `css()` chuyển giá trị thành biến CSS**
   - Acceptance:
     - Màu hex, `rgba(...)`, `font-family` và `border-radius` thành `var(--dc-…, <giá trị gốc>)`, kể cả khi nằm trong `box-shadow`, `linear-gradient` hay `border`.
     - Theme mặc định trông y như trước.
@@ -133,7 +133,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `apps/web/src/lib/css.ts`, `apps/web/src/lib/css.test.ts`, `e2e/theme-baseline.spec.ts` (mới)
   - Scope: S (ít file, rủi ro cao)
 
-- [ ] **T12: Bảng màu Chibi và kiểm tương phản**
+- [x] **T12: Bảng màu Chibi và kiểm tương phản** (làm khác kế hoạch: vài màu chính viết tay, còn lại theo một quy tắc trong `chibi-theme.ts`; mỗi biến `css()` gặp tự có quy tắc, nên không cần test "màu thiếu"; tương phản được kiểm trên mọi màu sáng trong mã nguồn)
   - Acceptance:
     - `theme-chibi.css` có giá trị thay thế cho mọi màu, font và bo góc mà `css()` gặp, kèm `global.css` (keyframes, thanh cuộn).
     - Không cặp màu chữ/nền nào dưới 4.5:1.

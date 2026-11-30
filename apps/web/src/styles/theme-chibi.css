@@ -1,0 +1,29 @@
+/*
+ * Chibi theme (spec/SPEC-chibi-theme.md): what css() does not reach. The colours of inline styles
+ * come from src/styles/chibi-theme.ts.
+ */
+:root[data-theme='chibi'] body {
+  background: #f4f0fc;
+  color: #3b3355;
+}
+:root[data-theme='chibi'] h1,
+:root[data-theme='chibi'] h2,
+:root[data-theme='chibi'] h3 {
+  font-family: 'Baloo 2', Nunito, system-ui, sans-serif;
+}
+:root[data-theme='chibi'] a {
+  color: #5a3fc4;
+}
+:root[data-theme='chibi'] a:hover {
+  color: #4e36b0;
+}
+:root[data-theme='chibi'] input::placeholder,
+:root[data-theme='chibi'] textarea::placeholder {
+  color: #6e6690;
+}
+:root[data-theme='chibi'] .dc-nav {
+  scrollbar-color: #d7ccf0 transparent;
+}
+:root[data-theme='chibi'] .dc-nav::-webkit-scrollbar-thumb {
+  background: #d7ccf0;
+}

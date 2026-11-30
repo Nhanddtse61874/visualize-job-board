@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { defineChibiVar } from '../styles/chibi-theme';
 
 const cache = new Map<string, CSSProperties>();
 
@@ -43,15 +44,23 @@ function rgbaName(args: string): string {
 function themeable(name: string, value: string): string {
   if (name.startsWith('--') || value.includes('var(')) return value;
   if (name === 'font-family') {
-    return `var(--dc-font-${/JetBrains|monospace/.test(value) ? 'mono' : 'body'}, ${value})`;
+    const variable = `--dc-font-${/JetBrains|monospace/.test(value) ? 'mono' : 'body'}`;
+    defineChibiVar(variable);
+    return `var(${variable}, ${value})`;
   }
   if (name === 'border-radius') {
-    const key = value.replaceAll('%', 'pct').replace(/\s+/g, '_').replaceAll('.', 'p');
-    return `var(--dc-radius-${key}, ${value})`;
+    const key = value.replaceAll('%', 'pct').replace(/\s+/g, '_').replaceAll('.', 'd');
+    const variable = `--dc-radius-${key}`;
+    defineChibiVar(variable);
+    return `var(${variable}, ${value})`;
   }
+  const variable = (key: string, match: string): string => {
+    defineChibiVar(`--dc-${key}`);
+    return `var(--dc-${key}, ${match})`;
+  };
   return value
-    .replace(RGBA, (match, args: string) => `var(--dc-${rgbaName(args)}, ${match})`)
-    .replace(HEX, (match, hex: string) => `var(--dc-${hex.toUpperCase()}, ${match})`);
+    .replace(RGBA, (match, args: string) => variable(rgbaName(args), match))
+    .replace(HEX, (match, hex: string) => variable(hex.toUpperCase(), match));
 }
 
 /**
