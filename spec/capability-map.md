@@ -54,10 +54,14 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | `notifications` | Quy tắc thông báo và 2 kênh: desktop, âm thanh | `agent-runs`, `jira`, `pr-ci`, `meetings` |
 | `mcp-server` | MCP server của dashboard cho các session: `list_tasks`, `get_plan`, `search_logs` | `tasks-plan`, `logs`, `jira` |
 | `assign` | "Giao cho agent" từ thẻ Jira và dòng PR: mở một session Claude Code trong repo (plugin và skill đã cài tự làm theo hướng dẫn) hoặc chạy nền một agent chỉ đọc của dashboard, với model cho lần đó (design thêm 22/11/2026: `Assign.dc.html`) | `jira`, `pr-ci`, `storage` (workspace), `own-agents`, `meetings` |
+| `modules` | Mỗi tab lớn là một module bật/tắt được (ẩn khỏi menu và Tổng quan, dừng job nền, giữ dữ liệu); màn hình Module & cài đặt chia thành thẻ module với popup cài đặt riêng và phần dùng chung (design thêm 30/11/2026) · delta spec `SPEC-modules.md` | `settings`, `overview` và các module có tab |
+| `chibi-theme` | Theme thứ hai "Chibi" chạy song song theme mặc định: lớp vỏ pastel cho mọi trang, nhân vật chibi theo trạng thái, cảnh hoạt động khi đang chạy, biến thể mệt sau 1 giờ (design thêm 30/11/2026) · delta spec `SPEC-chibi-theme.md` | `modules` (thẻ Giao diện), `agent-runs`, `own-agents` |
 
 ## Thứ tự làm
 
 `foundation` → `settings` → `sessions` → `logs` → `own-agents` → `tasks-plan` → `jira`, `pr-ci` → `meetings` → `grade` → `agent-runs` → `overview` → `notifications` → `mcp-server`
+
+Sau V1: `modules` → `chibi-theme`.
 
 `agent-runs` được lùi xuống sau `grade` để chờ plugin AIDD. Nếu plugin tới sớm hơn, module này quay lại ngay sau `sessions`.
 

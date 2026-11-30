@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Agent &amp; phase · Chibi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;700&amp;family=Nunito:wght@400;600;700;800&amp;display=swap">
+<style>
+body{margin:0;background:#F4F0FC}
+a{color:#6C4FD8}a:hover{color:#4E36B0}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #F4F0FC; color: #3B3355; font-family: Nunito, system-ui, sans-serif; display: flex; flex-wrap: wrap">
+
+<nav aria-label="Điều hướng chính" style="flex: 1 1 220px; background: #FFFFFF; border-right: 1px solid #EEE7FA; border-radius: 0 28px 28px 0; padding: 20px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 12px 18px">
+<div style="width: 30px; height: 30px; border-radius: 50%; background: #8B6CF0; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px; font-family: 'Baloo 2', Nunito, sans-serif">DC</div>
+<div style="font-weight: 700; font-size: 16px; font-family: 'Baloo 2', Nunito, sans-serif">Dev Cockpit</div>
+</div>
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="7">
+<a href="#" aria-current="{{n.current}}" style="{{n.style}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg>
+<span style="flex: 1">{{n.label}}</span>
+<sc-if value="{{n.hasBadge}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #EDE6FF; color: #5A3FC4">{{n.badge}}</span></sc-if>
+</a>
+</sc-for>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; padding: 28px 32px 48px; box-sizing: border-box; display: flex; flex-direction: column; gap: 26px">
+
+<header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px">
+<div>
+<h1 style="margin: 0; font-size: 32px; font-weight: 700; font-family: 'Baloo 2', Nunito, sans-serif; line-height: 1.15">Agent &amp; phase</h1>
+<p style="margin: 6px 0 0; font-size: 14px; color: #625A82">Team Game · PROJ-140 Lobby realtime v2 · 4 sub-task · hôm nay 20/11</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span style="font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 999px; background: #E4EEFF; color: #2D5BB8">1 đang làm</span>
+<span style="font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 999px; background: #FFEFD6; color: #9A5A06">1 chờ bạn</span>
+<span style="font-size: 12px; font-weight: 800; padding: 6px 12px; border-radius: 999px; background: #FFE1E6; color: #B4233C">1 lỗi</span>
+</div>
+</header>
+
+<section aria-labelledby="need-title" style="display: flex; flex-direction: column; gap: 12px">
+<h2 id="need-title" style="margin: 0; font-size: 20px; font-weight: 700; font-family: 'Baloo 2', Nunito, sans-serif">Cần bạn</h2>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 14px">
+<sc-for list="{{needs}}" as="nd" hint-placeholder-count="2">
+<article style="{{nd.style}}">
+<div style="{{nd.mascotBox}}"><dc-import name="Chibi" role="{{nd.role}}" mood="{{nd.mood}}" size="84" hint-size="84px,98px"></dc-import></div>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
+<span style="{{nd.chipStyle}}">{{nd.chip}}</span>
+<h3 style="margin: 0; font-size: 17px; font-weight: 700; font-family: 'Baloo 2', Nunito, sans-serif">{{nd.title}}</h3>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #625A82">{{nd.text}}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px">
+<button type="button" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 18px; border-radius: 999px; border: none; background: #6C4FD8; color: #FFFFFF; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 3px 0 #4E36B0">{{nd.action}}</button>
+<button type="button" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 999px; border: 2px solid #E3DAF6; background: #F8F5FE; color: #3B3355; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Mở session</button>
+</div>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<section aria-labelledby="run-title" style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 id="run-title" style="margin: 0; font-size: 20px; font-weight: 700; font-family: 'Baloo 2', Nunito, sans-serif">Lần chạy theo ticket</h2>
+<p style="margin: 0; font-size: 12px; color: #6E6690">Mỗi nhân vật là một phase · biểu cảm theo trạng thái</p>
+</div>
+
+<article style="background: #FFFFFF; border: 2px solid #E3DAF6; border-radius: 24px; box-shadow: 0 4px 0 #E3DAF6; padding: 16px 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 16px">
+<div style="width: 76px; height: 88px; border-radius: 20px; background: rgba(127,178,255,0.22); display: flex; align-items: flex-end; justify-content: center; overflow: hidden; flex-shrink: 0"><dc-import name="Chibi" role="lead" mood="done" size="72" hint-size="72px,84px"></dc-import></div>
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; color: #6E6690">PROJ-140 · Story</span>
+<span style="font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: #DDF5E8; color: #1F7A52">Team Lead · xong 08:11</span>
+</div>
+<h3 style="margin: 0; font-size: 18px; font-weight: 700; font-family: 'Baloo 2', Nunito, sans-serif">Lobby realtime v2</h3>
+<p style="margin: 0; font-size: 13px; color: #625A82">Rã thành 4 sub-task · requirement.md · tasks.md · 07:55 · 16 phút</p>
+</div>
+</article>
+
+<sc-for list="{{lanes}}" as="ln" hint-placeholder-count="4">
+<article aria-label="{{ln.aria}}" style="background: #FFFFFF; border: 2px solid #E3DAF6; border-radius: 24px; box-shadow: 0 4px 0 #E3DAF6; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; min-width: 0">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; color: #6E6690">{{ln.key}}</span>
+<h3 style="margin: 0; font-size: 17px; font-weight: 700; font-family: 'Baloo 2', Nunito, sans-serif">{{ln.title}}</h3>
+</div>
+<span style="{{ln.endStyle}}">{{ln.end}}</span>
+</div>
+<div style="overflow-x: auto">
+<div style="display: flex; align-items: stretch; gap: 8px; min-width: 640px">
+<sc-for list="{{ln.seats}}" as="s" hint-placeholder-count="3">
+<sc-if value="{{s.hasArrow}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 92px; flex-shrink: 0">
+<svg width="56" height="14" viewBox="0 0 56 14" aria-hidden="true"><path d="M2 7h48M44 2l6 5-6 5" fill="none" stroke="{{s.arrowColor}}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="{{s.arrowDash}}"></path></svg>
+<span style="{{s.handoffStyle}}">{{s.handoff}}</span>
+</div>
+</sc-if>
+<div style="{{s.style}}">
+<sc-if value="{{s.hasChibi}}" hint-placeholder-val="{{ true }}">
+<div style="{{s.mascotBox}}"><dc-import name="Chibi" role="{{s.role}}" mood="{{s.mood}}" size="78" hint-size="78px,91px"></dc-import></div>
+</sc-if>
+<sc-if value="{{s.hasScene}}" hint-placeholder-val="{{ false }}">
+<div style="border-radius: 18px; background: #E9F1FF; overflow: hidden"><dc-import name="ChibiScene" activity="{{s.activity}}" role="{{s.role}}" width="174" hint-size="174px,116px"></dc-import></div>
+</sc-if>
+<sc-if value="{{s.skipped}}" hint-placeholder-val="{{ false }}">
+<div style="width: 100%; height: 96px; border-radius: 18px; border: 2px dashed #E3DAF6; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: #6E6690">Plugin bỏ qua</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center">
+<span style="font-size: 14px; font-weight: 800">{{s.name}}</span>
+<span style="{{s.chipStyle}}">{{s.chip}}</span>
+<span style="font-size: 12px; line-height: 1.45; color: #625A82">{{s.meta}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+</article>
+</sc-for>
+</section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+const ICON = {
+  grid: 'M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z',
+  agents: 'M4 4h16v16H4z M9 9h6v6H9z M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3',
+  tasks: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  grade: 'M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M8.21 13.89L7 23l5-3 5 3-1.21-9.12',
+  jira: 'M9 11l3 3L22 4 M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+  cal: 'M3 4h18v18H3z M16 2v4M8 2v4M3 10h18',
+  sliders: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+};
+const NAV = [
+  ['Tổng quan', ICON.grid], ['Agent & phase', ICON.agents, '3', true], ['Việc cá nhân', ICON.tasks], ['Grade roles', ICON.grade],
+  ['Jira', ICON.jira], ['Lịch họp', ICON.cal], ['Module & cài đặt', ICON.sliders],
+];
+const ROLE = { design: ['Design', '#B3A6FF'], dev: ['Develop', '#5FD49C'], qa: ['QA', '#F2B33D'] };
+/* The scene a running phase acts out. */
+const ACTIVITY = { design: 'design', dev: 'code', qa: 'test' };
+const STATE = {
+  done: { chip: 'Xong', bg: '#DDF5E8', fg: '#1F7A52', mood: 'done' },
+  running: { chip: 'Đang làm', bg: '#E4EEFF', fg: '#2D5BB8', mood: 'working' },
+  waiting: { chip: 'Chờ bạn', bg: '#FFEFD6', fg: '#9A5A06', mood: 'waiting' },
+  failed: { chip: 'Lỗi', bg: '#FFE1E6', fg: '#B4233C', mood: 'error' },
+  pending: { chip: 'Chưa tới lượt', bg: '#EFEBF7', fg: '#6E6690', mood: 'idle' },
+  skipped: { chip: 'Bỏ qua', bg: '#EFEBF7', fg: '#6E6690', mood: 'idle' },
+};
+const LANES = [
+  { key: 'PROJ-142', title: 'Refactor lobby socket handlers', end: 'PR #221 · CI đang chạy', endTone: 'running',
+    seats: [['design', 'done', '09:42 · 22 phút · design.md'], ['dev', 'running', '10:05 · 18 phút · 38% context · PR #221'], ['qa', 'pending', 'Nhận PR #221 và diff']],
+    handoffs: [['done', 'design.md'], ['pending', 'PR #221']] },
+  { key: 'PROJ-147', title: 'Migration bảng sessions', end: 'Chưa có PR', endTone: 'pending',
+    seats: [['design', 'done', 'design.md · migration-plan.md'], ['dev', 'waiting', 'Chờ bạn duyệt bàn giao'], ['qa', 'pending', '']],
+    handoffs: [['waiting', 'Chờ duyệt'], ['pending', '']] },
+  { key: 'PROJ-149', title: 'E2E test lobby', end: 'PR #219 · CI lỗi E2E', endTone: 'failed',
+    seats: [['design', 'skipped', ''], ['dev', 'done', 'PR #219'], ['qa', 'failed', 'test-report.md · 3/24 fail']],
+    handoffs: [['pending', ''], ['done', 'PR #219']] },
+  { key: 'PROJ-152', title: 'Chặn join khi phòng đầy', end: 'Chưa có PR', endTone: 'pending',
+    seats: [['design', 'pending', ''], ['dev', 'pending', ''], ['qa', 'pending', '']],
+    handoffs: [['pending', ''], ['pending', '']] },
+];
+const HANDOFF = {
+  done: ['#2BB673', '0', '#1F7A52'],
+  waiting: ['#E39A2B', '5 5', '#9A5A06'],
+  pending: ['#CFC4EA', '5 5', '#6E6690'],
+};
+
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+const chipStyle = (st) => 'font-size:11px;font-weight:800;padding:2px 10px;border-radius:999px;white-space:nowrap;background:' + st.bg + ';color:' + st.fg;
+
+class Component extends DCLogic {
+  renderVals() {
+    const nav = NAV.map(([label, icon, badge, current]) => ({
+      label, icon, hasBadge: Boolean(badge), badge: badge || '', current: current ? 'page' : 'false',
+      style: 'display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:999px;text-decoration:none;font-size:14px;font-weight:700;' +
+        (current ? 'background:#EDE6FF;color:#3B3355' : 'color:#625A82'),
+    }));
+
+    const lanes = LANES.map((ln) => {
+      const end = STATE[ln.endTone];
+      return {
+        key: ln.key, title: ln.title, end: ln.end, endStyle: chipStyle(end), aria: ln.key + ' ' + ln.title,
+        seats: ln.seats.map(([role, state, meta], i) => {
+          const st = STATE[state];
+          const [name, color] = ROLE[role];
+          const ho = i > 0 ? ln.handoffs[i - 1] : null;
+          const hs = ho ? HANDOFF[ho[0]] : HANDOFF.pending;
+          const quiet = state === 'pending' || state === 'skipped';
+          return {
+            role, name, mood: st.mood, chip: st.chip, chipStyle: chipStyle(st), meta: meta || ' ',
+            hasChibi: state !== 'skipped' && state !== 'running', skipped: state === 'skipped',
+            hasScene: state === 'running', activity: ACTIVITY[role],
+            mascotBox: 'width:92px;height:100px;border-radius:22px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;background:' + hexA(color, quiet ? 0.12 : 0.26) + (quiet ? ';opacity:.7' : ''),
+            style: 'flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:10px;padding:14px 10px;border-radius:20px;background:' +
+              (state === 'running' ? '#F3F7FF' : state === 'waiting' ? '#FFF8EC' : state === 'failed' ? '#FFF3F5' : '#FBFAFE') +
+              ';border:2px ' + (quiet ? 'dashed' : 'solid') + ' ' + (state === 'running' ? '#BCD3FF' : state === 'waiting' ? '#F6D9A8' : state === 'failed' ? '#F7C2CC' : '#EEE7FA'),
+            hasArrow: i > 0, arrowColor: hs[0], arrowDash: hs[1], handoff: ho && ho[1] ? ho[1] : ' ',
+            handoffStyle: 'font-family:\'JetBrains Mono\',monospace;font-size:11px;font-weight:700;text-align:center;color:' + hs[2],
+          };
+        }),
+      };
+    });
+
+    const needs = [
+      { role: 'dev', mood: 'waiting', chip: 'Chờ bạn duyệt', bg: '#FFF8EC', border: '#F6D9A8', box: '#5FD49C', tone: STATE.waiting,
+        title: 'PROJ-147 · Develop chờ bạn duyệt bàn giao', text: 'Design đã xong design.md và migration-plan.md. Duyệt để Develop bắt đầu.', action: 'Xem bàn giao' },
+      { role: 'qa', mood: 'error', chip: 'QA lỗi', bg: '#FFF3F5', border: '#F7C2CC', box: '#F2B33D', tone: STATE.failed,
+        title: 'PROJ-149 · QA báo 3/24 test lỗi', text: 'PR #219 · CI lỗi E2E. Xem test-report.md rồi giao sửa cho agent.', action: 'Xem test-report.md' },
+    ].map((n) => ({
+      role: n.role, mood: n.mood, chip: n.chip, chipStyle: chipStyle(n.tone) + ';align-self:flex-start', title: n.title, text: n.text, action: n.action,
+      style: 'display:flex;gap:16px;align-items:flex-start;padding:16px;border-radius:24px;background:' + n.bg + ';border:2px solid ' + n.border + ';box-shadow:0 4px 0 ' + n.border,
+      mascotBox: 'width:96px;height:108px;flex-shrink:0;border-radius:22px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;background:' + hexA(n.box, 0.28),
+    }));
+
+    return { nav, lanes, needs };
+  }
+}
+</script>
+</body>
+</html>

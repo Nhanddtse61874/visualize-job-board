@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Hiệu ứng chibi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;700&amp;family=Nunito:wght@400;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1240px; height: 1300px; box-sizing: border-box; padding: 40px; background: #F4F0FC; color: #3B3355; font-family: Nunito, system-ui, sans-serif; display: flex; flex-direction: column; gap: 22px">
+
+<header style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 34px; font-weight: 800; font-family: 'Baloo 2', Nunito, sans-serif; line-height: 1.1">Hiệu ứng theo việc đang làm</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #625A82; max-width: 820px">Khi một phase hoặc một agent đang chạy, nhân vật diễn đúng việc của nó. Đứng yên thì vẫn thở nhẹ, xong việc thì nhảy lên, lỗi thì run, chờ bạn thì vẫy tay.</p>
+</header>
+
+<section aria-labelledby="code-title" style="display: flex; flex-direction: column; gap: 12px">
+<h2 id="code-title" style="margin: 0; font-size: 20px; font-weight: 800; font-family: 'Baloo 2', Nunito, sans-serif">Develop đang code</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<article style="background: #FFFFFF; border: 2px solid #E3DAF6; border-radius: 24px; box-shadow: 0 4px 0 #E3DAF6; padding: 18px; display: flex; gap: 18px; align-items: center">
+<div style="border-radius: 18px; background: #F3F7FF; flex-shrink: 0"><dc-import name="ChibiScene" activity="code" width="300" hint-size="300px,200px"></dc-import></div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<span style="align-self: flex-start; font-size: 11px; font-weight: 800; padding: 2px 10px; border-radius: 999px; background: #E4EEFF; color: #2D5BB8">Phiên tới 90 phút</span>
+<h3 style="margin: 0; font-size: 17px; font-weight: 800; font-family: 'Baloo 2', Nunito, sans-serif">Ngồi trước laptop gõ phím</h3>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #625A82">Đầu nhún theo nhịp gõ, màn hình hắt sáng lên mặt, ký hiệu code bay lên từ laptop.</p>
+</div>
+</article>
+<article style="background: #FFFFFF; border: 2px solid #F6D9A8; border-radius: 24px; box-shadow: 0 4px 0 #F6D9A8; padding: 18px; display: flex; gap: 18px; align-items: center">
+<div style="border-radius: 18px; background: #FFF8EC; flex-shrink: 0"><dc-import name="ChibiScene" activity="code" tired="{{ true }}" elapsed="1 giờ 42 phút" width="300" hint-size="300px,200px"></dc-import></div>
+<div style="display: flex; flex-direction: column; gap: 6px; min-width: 0">
+<span style="align-self: flex-start; font-size: 11px; font-weight: 800; padding: 2px 10px; border-radius: 999px; background: #FFEFD6; color: #9A5A06">Phiên trên 90 phút</span>
+<h3 style="margin: 0; font-size: 17px; font-weight: 800; font-family: 'Baloo 2', Nunito, sans-serif">Mệt: mắt díp, quầng thâm</h3>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #625A82">Mí mắt sụp, quầng thâm dưới mắt, đầu gật gù chậm. Có cốc cà phê bốc khói và đồng hồ ghi thời gian của session. Áp dụng cho mọi cảnh khi phiên chạy quá 90 phút.</p>
+</div>
+</article>
+</div>
+</section>
+
+<section aria-labelledby="own-title" style="display: flex; flex-direction: column; gap: 12px">
+<h2 id="own-title" style="margin: 0; font-size: 20px; font-weight: 800; font-family: 'Baloo 2', Nunito, sans-serif">Agent của dashboard</h2>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px">
+<sc-for list="{{own}}" as="c" hint-placeholder-count="4">
+<article style="background: #FFFFFF; border: 2px solid #E3DAF6; border-radius: 24px; box-shadow: 0 4px 0 #E3DAF6; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="{{c.box}}"><dc-import name="ChibiScene" activity="{{c.activity}}" width="236" hint-size="236px,157px"></dc-import></div>
+<h3 style="margin: 0; font-size: 16px; font-weight: 800; font-family: 'Baloo 2', Nunito, sans-serif">{{c.title}}</h3>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #625A82">{{c.text}}</p>
+</article>
+</sc-for>
+</div>
+</section>
+
+<section aria-labelledby="aidd-title" style="display: flex; flex-direction: column; gap: 12px">
+<h2 id="aidd-title" style="margin: 0; font-size: 20px; font-weight: 800; font-family: 'Baloo 2', Nunito, sans-serif">Vai trong team AIDD</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{aidd}}" as="c" hint-placeholder-count="3">
+<article style="background: #FFFFFF; border: 2px solid #E3DAF6; border-radius: 24px; box-shadow: 0 4px 0 #E3DAF6; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<div style="{{c.box}}"><dc-import name="ChibiScene" activity="{{c.activity}}" width="320" hint-size="320px,213px"></dc-import></div>
+<h3 style="margin: 0; font-size: 16px; font-weight: 800; font-family: 'Baloo 2', Nunito, sans-serif">{{c.title}}</h3>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #625A82">{{c.text}}</p>
+</article>
+</sc-for>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1240,"height":1300}}'>
+const OWN = [
+  ['plan', '#F3F7FF', 'Planner lên kế hoạch', 'Đứng cạnh bảng trắng, cầm bút dạ vẽ từng dòng plan. Dòng nào xong thì hiện dấu tích.'],
+  ['write', '#EFFAF8', 'Scribe viết log họp', 'Ngồi bàn với cuốn sổ mở, bút lông chạy trên trang, chữ hiện dần theo nét bút.'],
+  ['grade', '#FFF3FA', 'Supervisor chấm grade', 'Ngồi bàn đóng dấu lên bản đánh giá. Mỗi lần dấu chạm giấy là hiện dấu đạt và bậc PE.'],
+  ['sort', '#F6F3FF', 'Assistant phân loại inbox', 'File trong inbox bay vào đúng thư mục: Họp, Ghi chú, 1on1.'],
+];
+const AIDD = [
+  ['breakdown', '#FFF8EC', 'Team Lead rã task', 'Cầm sticky note đứng cạnh bảng ghim. Ticket cha PROJ-140 tách dần thành 4 sub-task.'],
+  ['design', '#F6F3FF', 'Design thiết kế giải pháp', 'Cầm cọ vẽ wireframe lên giá vẽ: thanh đầu trang, hai khối, nút, dòng chữ.'],
+  ['test', '#FFF8EC', 'QA chạy test', 'Cầm bút đánh dấu, kính lúp quét dọc test-report, từng test hiện đạt hoặc lỗi.'],
+];
+const card = ([activity, bg, title, text]) => ({ activity, title, text, box: 'border-radius:18px;align-self:center;background:' + bg });
+
+class Component extends DCLogic {
+  renderVals() {
+    return { own: OWN.map(card), aidd: AIDD.map(card) };
+  }
+}
+</script>
+</body>
+</html>
