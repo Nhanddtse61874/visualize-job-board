@@ -158,7 +158,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `apps/web/src/components/chibi/Chibi.tsx`, `chibi-parts.ts`, kèm test
   - Scope: M
 
-- [ ] **T14: `ChibiScene`, 4 cảnh code, plan, write, test**
+- [x] **T14: `ChibiScene`, 4 cảnh code, plan, write, test**
   - Acceptance:
     - Cảnh code có biến thể mệt: cốc cà phê và đồng hồ ghi thời gian đã chạy.
     - Reduced motion thì cảnh đứng yên.
@@ -166,7 +166,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `apps/web/src/components/chibi/ChibiScene.tsx`, `scenes-a.tsx`, kèm test
   - Scope: M
 
-- [ ] **T15: `ChibiScene`, 4 cảnh grade, sort, breakdown, design**
+- [x] **T15: `ChibiScene`, 4 cảnh grade, sort, breakdown, design**
   - Acceptance: đúng B4.
   - Verify: test component từng cảnh.
   - Files: `apps/web/src/components/chibi/scenes-b.tsx`, test

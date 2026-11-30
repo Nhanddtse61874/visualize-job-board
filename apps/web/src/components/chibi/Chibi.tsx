@@ -10,18 +10,28 @@ export interface ChibiProps {
   tired?: boolean;
   /** Width in pixels; the height follows the 120×140 drawing. */
   size?: number;
+  /** Hidden from screen readers, for a character inside a scene that has its own label. */
+  decorative?: boolean;
 }
 
 /** A Chibi character (design/prototype/Chibi.dc.html), only shown in the Chibi theme. */
-export function Chibi({ role, mood, pose = 'stand', tired = false, size = 160 }: ChibiProps) {
+export function Chibi({
+  role,
+  mood,
+  pose = 'stand',
+  tired = false,
+  size = 160,
+  decorative = false,
+}: ChibiProps) {
   const reduced = usePrefersReducedMotion();
   const drawing = useMemo(() => buildChibi({ role, mood, pose, tired }), [role, mood, pose, tired]);
   const { arm } = drawing;
 
   return (
     <svg
-      role="img"
-      aria-label={drawing.label}
+      role={decorative ? undefined : 'img'}
+      aria-label={decorative ? undefined : drawing.label}
+      aria-hidden={decorative ? true : undefined}
       width={size}
       height={Math.round((size * 140) / 120)}
       viewBox="0 0 120 140"

@@ -41,8 +41,10 @@ const ModulesContext = createContext<ModulesState>({
  */
 export function ModulesProvider({ children }: { children: ReactNode }) {
   const { data, setData } = useResource('/api/settings', 'settings.changed');
-  const modules = data?.modules;
-  const theme = data?.appearance.theme ?? DEFAULT_SETTINGS.appearance.theme;
+  // A server older than these groups (e.g. while a dev server is being updated) leaves them out.
+  const partial = data as Partial<Settings> | null;
+  const modules = partial?.modules;
+  const theme = partial?.appearance?.theme ?? DEFAULT_SETTINGS.appearance.theme;
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;

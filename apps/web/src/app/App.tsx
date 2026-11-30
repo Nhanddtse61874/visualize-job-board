@@ -7,6 +7,7 @@ import { AgentsPage } from '../pages/agents/AgentsPage';
 import { useRunningPhases } from '../pages/agents/use-agent-runs';
 import { MeetingsPage } from '../pages/meetings/MeetingsPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
+import { ChibiPreviewPage } from '../pages/dev/ChibiPreviewPage';
 import { TasksPage } from '../pages/tasks/TasksPage';
 import { AppLayout } from './AppLayout';
 import { ModuleRoute, ModulesProvider } from './modules';
@@ -66,6 +67,7 @@ export function App() {
             }
           />
           <Route path="settings" element={<SettingsPage />} />
+          {import.meta.env.DEV && <Route path="dev/chibi" element={<ChibiPreviewPage />} />}
           <Route path="*" element={<TitleOnlyPage title="Không tìm thấy trang" />} />
         </Route>
       </Routes>
