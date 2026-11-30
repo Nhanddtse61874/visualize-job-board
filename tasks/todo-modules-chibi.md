@@ -66,7 +66,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
 
 ### Checkpoint A (sau T2–T5)
 
-- [ ] Đủ định nghĩa "xong". Tắt và bật từng module trên app thật (`npm run dev`), menu, Tổng quan và job nền đổi đúng.
+- [x] Đủ định nghĩa "xong". Tắt và bật từng module trên app thật (`npm run dev`), menu, Tổng quan và job nền đổi đúng.
 
 - [x] **T6: Trang Settings, thẻ module và phần Dùng chung**
   - Acceptance:
@@ -109,7 +109,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
 
 ### Checkpoint B (sau T6–T9)
 
-- [ ] Đủ định nghĩa "xong". Đối chiếu các tiêu chí 1–8 của `SPEC-modules.md`. Commit. Gửi ảnh chụp cho bạn xem trước khi sang theme.
+- [x] Đủ định nghĩa "xong". Đối chiếu các tiêu chí 1–8 của `SPEC-modules.md`. Commit. Gửi ảnh chụp cho bạn xem trước khi sang theme.
 
 ## Phase 2: `chibi-theme`
 
@@ -145,7 +145,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
 
 ### Checkpoint C (sau T10–T12)
 
-- [ ] Đủ định nghĩa "xong". Mở mọi trang ở Chibi, không còn mảng tối sót lại. Chụp ảnh gửi bạn.
+- [x] Đủ định nghĩa "xong". Mở mọi trang ở Chibi, không còn mảng tối sót lại. Chụp ảnh gửi bạn.
 
 - [x] **T13: Component `Chibi`**
   - Acceptance:
@@ -174,9 +174,9 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
 
 ### Checkpoint D (sau T13–T15)
 
-- [ ] Đủ định nghĩa "xong". Trang xem thử nội bộ (chỉ ở `npm run dev`) hiện đủ bảng nhân vật B3 và các cảnh B4 để đối chiếu với canvas.
+- [x] Đủ định nghĩa "xong". Trang xem thử nội bộ (chỉ ở `npm run dev`) hiện đủ bảng nhân vật B3 và các cảnh B4 để đối chiếu với canvas.
 
-- [ ] **T16: Gắn nhân vật vào Settings và Tổng quan** (Settings xong; Tổng quan chờ ghép màn Jira vì session kia đang sửa các file Tổng quan)
+- [x] **T16: Gắn nhân vật vào Settings và Tổng quan**
   - Acceptance:
     - Ở Chibi:
       - thẻ module có agent riêng hiện nhân vật (module tắt thì `sleep`)
@@ -196,13 +196,13 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `apps/web/src/pages/agents/agents.view.ts` kèm test, `AgentsContent.tsx`
   - Scope: M
 
-- [ ] **T17b: Nhân vật trên màn Jira**
+- [x] **T17b: Nhân vật trên màn Jira**
   - Acceptance: ở Chibi, mỗi ô của pipeline phase trên `/jira` và tab Agent của panel chi tiết hiện nhân vật nhỏ theo vai và trạng thái (đang chạy, quá 90 phút thì mệt), như Agent & phase.
   - Verify: test `jira.view` cho nhân vật theo theme.
   - Files: `apps/web/src/pages/jira/jira.view.ts` kèm test, `JiraContent.tsx`
   - Scope: S
 
-- [ ] **T18: E2E cho chibi-theme**
+- [x] **T18: E2E cho chibi-theme**
   - Acceptance:
     - Ảnh chụp toàn trang ở Chibi cho Tổng quan, Agent & phase, Module & cài đặt (demo).
     - Theme còn nguyên sau khi tải lại.
@@ -214,5 +214,14 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
 
 ### Checkpoint E (sau T16–T18)
 
-- [ ] Đủ định nghĩa "xong". Đối chiếu tiêu chí 1–7 của `SPEC-chibi-theme.md`.
-- [ ] Đổi `Status:` của hai spec thành `implemented`, cập nhật `spec/SPEC-settings.md`, thêm hai dòng vào mục "Xong" của `tasks/todo.md`.
+- [x] Đủ định nghĩa "xong". Đối chiếu tiêu chí 1–7 của `SPEC-chibi-theme.md`.
+- [x] Đổi `Status:` của hai spec thành `implemented`, cập nhật `spec/SPEC-settings.md`, thêm hai dòng vào mục "Xong" của `tasks/todo.md`.
+
+## Ghi chú: những chỗ làm khác kế hoạch
+
+- **Làm trong worktree riêng:** đợt này làm trên branch `feat/modules-chibi`, trong worktree `.claude/worktrees/modules-chibi`, vì một session khác cùng sửa thư mục chính. Màn Jira của session đó (`feat/jira-board`) đã được merge vào branch này.
+- **Ảnh mốc theme mặc định (T11):** chỉ so một lần, trước và sau khi sửa `css()`, với cả 6 trang, không lệch điểm ảnh nào. Bộ ảnh mốc không được giữ trong repo, vì mỗi lần đổi design sẽ phải chụp lại.
+- **Bảng màu Chibi (T12):** dùng quy tắc tính màu thay cho bảng thay thế viết tay (xem T12).
+- **Nhân vật trên Tổng quan:** dữ liệu phase ở đây không có vai, nên vai được đọc từ tên agent ("PROJ-142 · Develop"). Không có biến thể mệt, vì Tổng quan không có giờ bắt đầu của phase.
+- **Màn Jira:** mốc mệt tính theo `durationMs` của phase đang chạy.
+- **Trang xem thử `/dev/chibi`:** chỉ có khi chạy `npm run dev`, dùng để so với `Cast.dc.html` và `Effects.dc.html`.

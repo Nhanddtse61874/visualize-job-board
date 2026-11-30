@@ -1,6 +1,6 @@
 # Spec Delta: Dev Cockpit · `chibi-theme` — theme Chibi
 
-Status: approved (30/11/2026)
+Status: implemented (30/11/2026)
 
 Design: canvas "Dev Cockpit · Module hóa & theme Chibi", hàng B (B1 Module & cài đặt Chibi, B2 Agent & phase Chibi, B3 Bộ nhân vật, B4 Hiệu ứng, cùng hai component Chibi và Cảnh hoạt động), duyệt 30/11/2026. Làm sau `modules` (`spec/SPEC-modules.md`).
 

@@ -19,6 +19,8 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 - [x] `notifications` — kênh desktop/âm thanh; quy tắc phase, AIDD chờ xác nhận, họp, transcript, PR, ticket đến hạn
 - [x] `mcp-server` — ba công cụ, nối việc cá nhân và plan
 - [x] `assign` — "Giao cho agent" từ thẻ Jira và dòng PR ở Tổng quan
+- [x] `modules` — bật/tắt từng tab lớn; Module & cài đặt thành thẻ module với popup cài đặt riêng (chi tiết: `tasks/todo-modules-chibi.md`)
+- [x] `chibi-theme` — theme Chibi song song theme mặc định: lớp vỏ pastel, nhân vật, cảnh hoạt động, mệt sau 90 phút
 
 ## Đã chạy thật với Claude (một lần mỗi việc, 21/11/2026)
 

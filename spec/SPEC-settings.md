@@ -6,6 +6,15 @@ Màn hình "Module & cài đặt" (`design/prototype/Settings.dc.html`) chạy t
 
 Người dùng bật/tắt từng nguồn dữ liệu, agent và thông báo; xem dữ liệu local nằm ở đâu và đổi thư mục; khai báo team và plugin AIDD của team.
 
+## Bố cục từ 30/11/2026
+
+Trang không còn xếp 7 mục liền nhau. Theo `SPEC-modules.md`, đầu trang là 6 thẻ module, mỗi thẻ có popup cài đặt riêng. Bên dưới là phần "Dùng chung": Giao diện (`SPEC-chibi-theme.md`), Agent dùng chung (Assistant), Lưu trữ local, Thư mục logs & MCP, Kênh thông báo, Log dùng chung (Hoạt động công cụ), Luồng dữ liệu.
+
+Mọi thông số trong bảng dưới vẫn chỉnh được như trước, chỉ đổi chỗ:
+
+- Team và plugin AIDD, Supervisor, Scribe, Planner, các nguồn và thông báo thuộc một module, log của module: nằm trong popup của module đó.
+- Những gì không thuộc module nào: ở phần "Dùng chung".
+
 ## Phạm vi chức năng
 
 | Mục trên màn hình | Dữ liệu | Hành động |
