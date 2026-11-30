@@ -1,6 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { parseEnv } from 'node:util';
 import { z } from 'zod';
 
 export const DEFAULT_ATLASSIAN_MCP_URL = 'https://mcp.atlassian.com/v2/mcp';
@@ -67,9 +68,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   };
 }
 
-/** Loads `.env` into process.env when the file exists. Returns whether a file was loaded. */
-export function loadEnvFile(filePath: string): boolean {
-  if (!existsSync(filePath)) return false;
-  process.loadEnvFile(filePath);
-  return true;
+/**
+ * Reads `.env` when the file exists. The values are returned and never put into `process.env`:
+ * every terminal, Claude session and tool the server starts inherits that, and the file may hold
+ * `ATLASSIAN_API_TOKEN`.
+ */
+export function readEnvFile(filePath: string): NodeJS.ProcessEnv {
+  if (!existsSync(filePath)) return {};
+  return parseEnv(readFileSync(filePath, 'utf8'));
 }

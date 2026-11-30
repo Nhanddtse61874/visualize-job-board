@@ -1,7 +1,9 @@
+import { writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig, loadEnvFile } from './env.js';
+import { afterEach, describe, expect, it } from 'vitest';
+import { makeTempHome } from '../test/temp-home.js';
+import { ConfigError, loadConfig, readEnvFile } from './env.js';
 
 describe('loadConfig', () => {
   it('uses defaults when nothing is set', () => {
@@ -59,8 +61,29 @@ describe('loadConfig', () => {
   });
 });
 
-describe('loadEnvFile', () => {
-  it('returns false when the file does not exist', () => {
-    expect(loadEnvFile(path.join(os.tmpdir(), 'dev-cockpit-missing.env'))).toBe(false);
+describe('readEnvFile', () => {
+  const homes = makeTempHome();
+  afterEach(() => homes.cleanup());
+
+  it('returns nothing when the file does not exist', () => {
+    expect(readEnvFile(path.join(os.tmpdir(), 'dev-cockpit-missing.env'))).toEqual({});
+  });
+
+  it('returns the values without putting them into process.env', () => {
+    const file = path.join(homes.create(), '.env');
+    writeFileSync(
+      file,
+      ['# comment', 'PORT=4100', 'ATLASSIAN_API_TOKEN=tok-from-file', 'DEV_COCKPIT_HOME=D:\\data\\new'].join(
+        '\n',
+      ),
+    );
+
+    expect(readEnvFile(file)).toEqual({
+      PORT: '4100',
+      ATLASSIAN_API_TOKEN: 'tok-from-file',
+      DEV_COCKPIT_HOME: 'D:\\data\\new',
+    });
+    // Every terminal, Claude session and tool the server starts inherits process.env.
+    expect(process.env.ATLASSIAN_API_TOKEN).toBeUndefined();
   });
 });

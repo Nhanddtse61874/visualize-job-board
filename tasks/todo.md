@@ -32,6 +32,12 @@ Thứ tự và phụ thuộc: `spec/capability-map.md`. Mỗi module xong khi te
 - Jira (22/11/2026): đăng nhập Atlassian qua trình duyệt, đọc ticket của bạn qua Atlassian MCP v2. Chưa gặp ticket có sub-task hay sprint thật; cách đọc sprint trong `customFields` là phỏng đoán.
 - PR & CI (22/11/2026): ba lệnh tìm của `gh` chạy được (tài khoản chưa có PR nào).
 
+## Đã chạy trên bản clone sạch (27/11/2026, KAN-4)
+
+- `SETUP.md` bước 3, 4, 5 và 9: clone, `npm install`, `npm run build`, chạy dữ liệu mẫu, chạy trên thư mục dữ liệu trống, cài và gỡ hook vào một thư mục Claude tạm. Node 24.
+- Node 26 (bản `winget install OpenJS.NodeJS.LTS` đang cài): `npm install`, build, test, typecheck, lint và e2e đều sạch.
+- Chưa chạy trên một máy Windows thật sự mới: bước 1, 2 và các bước đăng nhập (6, 7, 8, 11) chỉ được đối chiếu với code.
+
 ## Chưa kiểm chứng với dịch vụ thật
 
 - [ ] Lịch họp: đọc Outlook đang mở và đã đăng nhập (người tạo, số người, link Teams)

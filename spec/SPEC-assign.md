@@ -23,7 +23,7 @@
 ## Quyết định
 
 - Repo phải là một repo trong Workspace AIDD; tên repo không bao giờ tự thành đường dẫn, và yêu cầu nêu repo khác bị từ chối. Branch chỉ nhận chữ, số và `. _ / -`.
-- Mọi giá trị đưa vào dòng lệnh (model, effort, tên session, hướng dẫn) đi qua biến môi trường, không bao giờ được shell diễn giải.
+- Mọi giá trị đưa vào dòng lệnh (model, effort, tên session, hướng dẫn) đi qua biến môi trường, không bao giờ được shell diễn giải. Tên session và tin nhắn đầu chứa tiêu đề từ Jira và GitHub, nên được escape để tới `claude` thành đúng một tham số (PowerShell 5.1 không tự escape dấu `"`), và tin nhắn đầu đứng sau `--` để không phần nào của nó bị đọc thành tùy chọn của `claude`.
 - Review PR: hướng dẫn mặc định yêu cầu viết nhận xét nháp và không tự gửi lên GitHub.
 - Chế độ demo: hộp thoại dùng dữ liệu và repo mẫu; "Mở session" báo đã mở mà không mở terminal; agent của dashboard trả lời bằng câu mẫu.
 - Offline và test: không mở terminal; test truyền bản giả (`agentSessions`).

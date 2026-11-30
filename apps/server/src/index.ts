@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { createApp } from './app.js';
-import { ConfigError, loadConfig, loadEnvFile } from './config/env.js';
+import { ConfigError, loadConfig, readEnvFile } from './config/env.js';
 import { claudeHomeFromEnv } from './modules/sessions/claude-home.js';
 
 /** Loopback only: the dashboard must never be reachable from the network. */
@@ -9,13 +9,15 @@ const repoRoot = path.resolve(import.meta.dirname, '../../..');
 
 async function main(): Promise<void> {
   // Offline runs (browser tests) take everything from their own environment, never the user's .env.
-  if (process.env.DEV_COCKPIT_OFFLINE !== '1') loadEnvFile(path.join(repoRoot, '.env'));
-  const config = loadConfig();
+  const fileEnv = process.env.DEV_COCKPIT_OFFLINE === '1' ? {} : readEnvFile(path.join(repoRoot, '.env'));
+  // A variable already set in the environment wins over the same line in `.env`.
+  const env = { ...fileEnv, ...process.env };
+  const config = loadConfig(env);
   const app = await createApp({
     config,
     webDir: path.join(repoRoot, 'apps/web/dist'),
     logger: true,
-    claudeHome: claudeHomeFromEnv(),
+    claudeHome: claudeHomeFromEnv(env),
   });
 
   const shutdown = (): void => {

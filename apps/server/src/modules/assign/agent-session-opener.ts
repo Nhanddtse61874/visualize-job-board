@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import type { EffortLevel } from '@dev-cockpit/shared';
+import { toPowerShellNativeArgument } from '../../system/native-argument.js';
 
 export interface AgentSessionOptions {
   /** Claude model id, e.g. `claude-opus-5-5`. */
@@ -18,20 +19,22 @@ export interface AgentSessionOpener {
 
 /**
  * Opens a new PowerShell window in the repository and starts `claude` there. Every value travels
- * in an environment variable and PowerShell passes each variable's value to `claude` as one
- * argument, so nothing written by the user or a model is ever parsed by a shell.
+ * in an environment variable, so nothing written by the user or a model is ever parsed by a shell.
+ * The name and the prompt carry text from Jira and GitHub: they are escaped to arrive as one
+ * argument each, and the prompt comes after `--` so that no part of it can be read as an option.
  */
 export class WindowsAgentSessionOpener implements AgentSessionOpener {
   async open(cwd: string, options: AgentSessionOptions): Promise<void> {
-    const command = 'claude --model $env:DC_MODEL --effort $env:DC_EFFORT --name $env:DC_NAME $env:DC_PROMPT';
+    const command =
+      'claude --model $env:DC_MODEL --effort $env:DC_EFFORT --name $env:DC_NAME -- $env:DC_PROMPT';
     const child = spawn('cmd.exe', ['/c', 'start', '""', 'powershell.exe', '-NoExit', '-Command', command], {
       cwd,
       env: {
         ...process.env,
         DC_MODEL: options.model,
         DC_EFFORT: options.effort,
-        DC_NAME: options.name,
-        DC_PROMPT: options.prompt,
+        DC_NAME: toPowerShellNativeArgument(options.name),
+        DC_PROMPT: toPowerShellNativeArgument(options.prompt),
       },
       detached: true,
       stdio: 'ignore',

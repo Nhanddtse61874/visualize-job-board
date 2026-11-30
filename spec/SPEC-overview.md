@@ -36,7 +36,7 @@ Mỗi ngày một lần, từ 8:00, agent Assistant xem lịch họp, ticket và
 
 ## An toàn
 
-- Kế hoạch do model viết nên không bao giờ đi qua shell: nó nằm trong biến môi trường và PowerShell truyền nguyên giá trị cho `claude` thành một tham số.
+- Kế hoạch do model viết nên không bao giờ đi qua shell: nó nằm trong biến môi trường, được escape để tới `claude` thành đúng một tham số, và đứng sau `--` để không phần nào của nó bị đọc thành tùy chọn.
 - Trợ lý chỉ có công cụ đọc trong thư mục logs. Dữ liệu ngữ cảnh và nội dung log được đánh dấu là dữ liệu, không phải chỉ dẫn.
 - Tên repo, tên nhánh, mã ticket và giờ trong đề xuất giao việc đều bị kiểm tra dạng trước khi dùng.
 
