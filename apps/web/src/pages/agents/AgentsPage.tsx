@@ -1,6 +1,7 @@
 import type { SessionChatMessage } from '@dev-cockpit/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppInfo } from '../../app/AppInfo';
+import { useModules } from '../../app/modules';
 import { api } from '../../lib/api';
 import { useEvent } from '../../lib/realtime';
 import { AgentsContent } from './AgentsContent';
@@ -50,6 +51,7 @@ function usePhaseChat(url: string | null) {
 /** "Agent & phase": loads the runs, keeps the selection, turns the two actions into API calls. */
 export function AgentsPage() {
   const { now } = useAppInfo();
+  const { theme } = useModules();
   const overview = useAgentRuns();
   const [state, setState] = useState<AgentsState>(INITIAL_AGENTS_STATE);
 
@@ -78,6 +80,10 @@ export function AgentsPage() {
   );
 
   if (!overview) return null;
-  const view = buildAgentsView({ overview, chat: messages, now: now() }, state, actions);
+  const view = buildAgentsView(
+    { overview, chat: messages, now: now(), chibi: theme === 'chibi' },
+    state,
+    actions,
+  );
   return <AgentsContent v={view} />;
 }

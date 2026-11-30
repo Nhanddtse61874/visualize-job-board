@@ -25,6 +25,7 @@ import {
   activePhasesOf,
   buildAiddRuns,
   buildRoster,
+  buildSessionRuns,
   orderRuns,
   prEndLabel,
   ticketStatusesOf,
@@ -336,6 +337,82 @@ describe('buildAiddRuns', () => {
   });
 });
 
+describe('buildSessionRuns', () => {
+  // A session opened from "Giao cho agent" is a plain Claude Code session named after its ticket.
+  const input = (sessions: SessionInfo[]) => ({
+    sessions,
+    teams: [GAME],
+    issues: [...ISSUES, issue('KAN-4', 'Thêm trang cài đặt', 'Task', null, true)],
+    prs: PRS,
+    planningFiles: () => [],
+    today: '2026-11-27',
+  });
+
+  it('shows a session named after a ticket as a run with one Claude Code phase', () => {
+    const running = session('KAN-4', '2026-11-27T02:54:34.000Z', {
+      model: 'claude-fable-5-2',
+      turn: 'running',
+      cwd: 'E:/Learning/Visualize-job-board',
+      ...usage(12, 90_000, 1.5, 21),
+    });
+    const [run, ...rest] = buildSessionRuns(input([running]));
+
+    expect(rest).toEqual([]);
+    expect(run).toMatchObject({
+      id: 'session:KAN-4',
+      key: 'KAN-4',
+      title: 'Thêm trang cài đặt',
+      type: 'Task',
+      team: 'Cá nhân',
+      plugin: 'claude-code',
+      parent: null,
+      end: 'Chưa có PR',
+      handoffs: [],
+    });
+    expect(run?.phases).toEqual([
+      expect.objectContaining({
+        role: expect.objectContaining({ id: 'claude-code', name: 'Claude Code', model: 'Fable 5.2' }),
+        st: 'running',
+        sessionId: running.id,
+        tokens: 90_000,
+        costUsd: 1.5,
+        contextPercent: 21,
+        rounds: 1,
+      }),
+    ]);
+  });
+
+  it('keeps the newest session of a ticket and counts the earlier ones as rounds', () => {
+    const first = session('KAN-4', '2026-11-26T02:00:00.000Z');
+    const second = session('KAN-4', '2026-11-27T02:00:00.000Z', { turn: 'failed', error: 'hết hạn mức' });
+    const [run] = buildSessionRuns(input([first, second]));
+    expect(run?.phases[0]).toMatchObject({
+      sessionId: second.id,
+      st: 'failed',
+      error: 'hết hạn mức',
+      rounds: 2,
+    });
+    expect(run?.date).toBe('2026-11-27');
+  });
+
+  it('leaves out sessions that belong to a team run, dashboard agents and sessions without a ticket', () => {
+    const runs = buildSessionRuns(
+      input([
+        session('PROJ-142 · Develop', '2026-11-20T02:00:00.000Z'),
+        session('ASSIST · Assistant', '2026-11-20T02:00:00.000Z'),
+        session('hook-check', '2026-11-20T02:00:00.000Z'),
+        session('refactor', '2026-11-20T02:00:00.000Z', { branch: 'feature/PROJ-150-x' }),
+      ]),
+    );
+    expect(runs).toEqual([]);
+  });
+
+  it('names a PR session after its pull request', () => {
+    const [run] = buildSessionRuns(input([session('PR #218', '2026-11-27T02:00:00.000Z')]));
+    expect(run).toMatchObject({ id: 'session:PR #218', key: 'PR #218', type: 'PR' });
+  });
+});
+
 describe('derived views', () => {
   it('summarises the runs as the KPI row of the design does', () => {
     expect(summarizeRuns(build())).toEqual({
@@ -407,7 +484,7 @@ describe('derived views', () => {
       'Develop · Sonnet 5.5',
       'QA · Sonnet 5.5',
       'Reviewer · Opus 5.5',
-      'Supervisor · Fable 5.2',
+      'Supervisor · Opus 5.5',
       'Scribe · Haiku 5.5',
       'Planner · Sonnet 5.5',
       'Assistant · Haiku 5.5',
@@ -564,7 +641,7 @@ describe('demo mode', () => {
       'Design · Opus 5.5',
       'Develop · Sonnet 5.5',
       'QA · Sonnet 5.5',
-      'Supervisor · Fable 5.2',
+      'Supervisor · Opus 5.5',
       'Scribe · Haiku 5.5',
       'Planner · Sonnet 5.5',
       'Assistant · Haiku 5.5',
@@ -620,7 +697,7 @@ describe('demo mode', () => {
     });
     expect(runs.find((run) => run.id === 'r6')?.phases[0]?.role).toMatchObject({
       name: 'Supervisor',
-      model: 'Fable 5.2',
+      model: 'Opus 5.5',
       color: '#E89BD8',
       task: 'đánh giá grade roles',
     });
@@ -852,6 +929,8 @@ describe('real data', () => {
     ]);
     expect(overview.attention).toEqual([
       {
+        // The end of the phase is part of the id: if it stops again later, that is a new item.
+        id: expect.stringMatching(/^approve:.+:0:2026-11-20T[\d:.]+Z$/),
         kind: 'approve',
         when: '3 phút trước',
         title: 'PROJ-142 · Design xong, chờ bạn xác nhận bàn giao → Develop',
@@ -871,8 +950,16 @@ describe('real data', () => {
   });
 
   it('opens the session of a phase and sends it a message', async () => {
-    const { app, hook, openTerminal, repo } = await withTeam();
-    await hook(DEVELOP, 'SessionStart', { source: 'startup', session_title: 'PROJ-142 · Develop' });
+    const { app, hook, openTerminal, repo, claudeHome } = await withTeam();
+    // Claude Code resumes a session from its transcript, so the session must have one.
+    const transcript = path.join(claudeHome, 'projects', 'gameboard-api', `${DEVELOP}.jsonl`);
+    mkdirSync(path.dirname(transcript), { recursive: true });
+    writeFileSync(transcript, '');
+    await hook(DEVELOP, 'SessionStart', {
+      source: 'startup',
+      session_title: 'PROJ-142 · Develop',
+      transcript_path: transcript,
+    });
     const run = runOf((await overviewOf(app)).runs, 'PROJ-142');
     const base = `/api/agent-runs/${encodeURIComponent(run.id)}/phases`;
 

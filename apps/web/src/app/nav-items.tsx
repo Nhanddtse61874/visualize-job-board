@@ -1,3 +1,4 @@
+import type { ModuleId } from '@dev-cockpit/shared';
 import type { ReactNode } from 'react';
 
 export interface NavItem {
@@ -7,6 +8,8 @@ export interface NavItem {
   icon: ReactNode;
   /** Shows the number of running phases next to the label. */
   showsRunningCount?: boolean;
+  /** The module the entry belongs to; the entry is hidden while that module is off. */
+  module?: ModuleId;
 }
 
 /** The seven entries of the main navigation, in the order and with the icons of the design. */
@@ -26,6 +29,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'Agent & phase',
     to: '/agents',
+    module: 'agents',
     showsRunningCount: true,
     icon: (
       <>
@@ -38,16 +42,19 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'Việc cá nhân',
     to: '/tasks',
+    module: 'tasks',
     icon: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
   },
   {
     label: 'Grade roles',
     to: '/grade',
+    module: 'grade',
     icon: <path d="M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M8.21 13.89L7 23l5-3 5 3-1.21-9.12" />,
   },
   {
     label: 'Jira',
-    to: '/#jira-title',
+    to: '/jira',
+    module: 'jira',
     icon: (
       <>
         <path d="M9 11l3 3L22 4" />
@@ -58,6 +65,7 @@ export const NAV_ITEMS: NavItem[] = [
   {
     label: 'Lịch họp',
     to: '/meetings',
+    module: 'meetings',
     icon: (
       <>
         <rect x="3" y="4" width="18" height="18" rx="2" />

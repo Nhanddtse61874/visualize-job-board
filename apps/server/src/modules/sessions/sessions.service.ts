@@ -545,10 +545,22 @@ export class SessionsService {
     throw new SessionError('Không tìm thấy thư mục làm việc của session');
   }
 
+  /**
+   * Claude Code resumes a session from its transcript. A session started as the child of another
+   * Claude Code session can run for an hour without ever writing one; resuming it then fails with
+   * "No conversation found".
+   */
+  private requireTranscript(row: SessionRow): void {
+    if (row.transcript_path && existsSync(row.transcript_path)) return;
+    throw new SessionError('Claude Code không lưu cuộc hội thoại của session này nên không tiếp tục được');
+  }
+
   /** "Mở session": a new terminal running `claude --resume <session id>` in the session's folder. */
   async open(id: string): Promise<void> {
     const row = this.require(id);
-    await this.deps.system.openTerminal(this.cwdOf(row), ['claude', '--resume', row.id]);
+    const cwd = this.cwdOf(row);
+    this.requireTranscript(row);
+    await this.deps.system.openTerminal(cwd, ['claude', '--resume', row.id]);
   }
 
   /**
@@ -563,6 +575,7 @@ export class SessionsService {
     if (!messenger) throw new SessionError('Không gửi được tin nhắn ở chế độ này');
     if (this.pending.get(id)?.error === null) throw new SessionError('Agent đang xử lý tin nhắn trước');
     const cwd = this.cwdOf(row);
+    this.requireTranscript(row);
 
     this.pending.set(id, { text: message, error: null });
     void messenger

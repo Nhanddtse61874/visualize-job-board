@@ -22,6 +22,7 @@ import { readPlanningFiles } from './planning.js';
 import {
   activePhasesOf,
   buildAiddRuns,
+  buildSessionRuns,
   buildRoster,
   orderRuns,
   ownRunToAgentRun,
@@ -88,14 +89,16 @@ export class AgentRunsService {
     if (deps.demo) aidd = DEMO_AIDD_RUNS;
     else if (settings.on.aidd) {
       const repos = deps.storage.repos();
-      aidd = buildAiddRuns({
+      const input = {
         sessions: deps.sessions.list(),
         teams,
         issues: deps.jira.list(),
         prs: deps.prs.list(),
-        planningFiles: (workKey) => readPlanningFiles(repos, workKey),
+        planningFiles: (workKey: string) => readPlanningFiles(repos, workKey),
         today,
-      });
+      };
+      // The teams' phases, then the plain Claude Code sessions given a ticket ("Giao cho agent").
+      aidd = [...buildAiddRuns(input), ...buildSessionRuns(input)];
     }
     const runs = orderRuns(aidd, deps.ownRuns.list().map(ownRunToAgentRun));
 

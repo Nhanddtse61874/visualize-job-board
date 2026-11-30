@@ -4,7 +4,7 @@ Bảng điều khiển cá nhân chạy trên máy của bạn: ticket Jira, PR 
 
 ## Yêu cầu
 
-- Windows 10/11, Node.js 24 trở lên
+- Windows 10/11, Git, Node.js 24 trở lên
 - Claude Code đã đăng nhập (dashboard gọi Claude bằng chính đăng nhập này, không cần API key)
 - GitHub CLI (`gh`) đã đăng nhập, nếu dùng mục PR & CI
 - Outlook classic, nếu dùng lịch họp
@@ -40,7 +40,7 @@ Sao chép `.env.example` thành `.env`. Mọi dòng đều tùy chọn; thiếu 
 Dashboard có một MCP server chỉ đọc (`list_tasks`, `get_plan`, `search_logs`). Kết nối một lần:
 
 ```
-claude mcp add --transport http dev-cockpit http://127.0.0.1:4000/mcp
+claude mcp add --transport http --scope user dev-cockpit http://127.0.0.1:4000/mcp
 ```
 
 ## Dữ liệu nằm ở đâu
@@ -56,6 +56,10 @@ npm run test:e2e     # test trên trình duyệt (chạy npm run build trước)
 npm run typecheck
 npm run lint
 ```
+
+Lần đầu chạy `npm run test:e2e` trên một máy, tải trình duyệt của Playwright trước: `npx playwright install chromium`.
+
+`.npmrc` tắt install script của mọi thư viện (`ignore-scripts=true`); lý do ghi trong file đó. Khi thêm một thư viện cần install script, chạy riêng cho nó: `npm rebuild <tên gói> --ignore-scripts=false`.
 
 Test không bao giờ gọi dịch vụ ngoài: test unit dùng bản giả, server của test trình duyệt chạy với `DEV_COCKPIT_OFFLINE=1` (không Claude, GitHub, Atlassian, Outlook, thông báo, và không đọc `.env`).
 

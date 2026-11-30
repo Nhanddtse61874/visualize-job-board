@@ -78,8 +78,9 @@ describe('StatusPill', () => {
         <StatusPill status="failed">3/24 test fail</StatusPill>
       </>,
     );
-    expect(screen.getByText('Chờ bạn')).toHaveStyle({ color: '#F2B33D' });
-    expect(screen.getByText('3/24 test fail')).toHaveStyle({ color: '#FF8F8F' });
+    // Styles are theme variables with the design colour as fallback (jsdom does not resolve var()).
+    expect(screen.getByText('Chờ bạn').getAttribute('style')).toContain('#F2B33D');
+    expect(screen.getByText('3/24 test fail').getAttribute('style')).toContain('#FF8F8F');
   });
 });
 

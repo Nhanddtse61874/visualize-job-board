@@ -26,7 +26,7 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | Lịch Teams "Graph · calendarView", "Microsoft Graph · /me/calendarView · …" và cảnh báo quyền Calendars.Read | "Outlook · trên máy", bỏ cảnh báo quyền | Lịch đọc từ Outlook |
 | PR & CI "qua MCP có sẵn", chip "Qua MCP", "repo ở đâu cũng được (GitHub, GitLab, Azure DevOps…)" | "qua GitHub CLI", chip "Đã kết nối", "repo trên GitHub" | PR đi qua `gh` |
 | Không có nút đồng bộ Jira | Nút "Đồng bộ ngay" cạnh tiêu đề khung Jira ở Tổng quan (kèm giờ đồng bộ và lý do lỗi), và dòng "Jira" ở chân trang bấm được. Ẩn ở chế độ demo | Bạn yêu cầu (22/11/2026) |
-| Mục "Jira" ở menu trái không bao giờ là mục đang chọn | Sáng lên khi URL trỏ tới khung Jira (`/#jira-title`); "Tổng quan" khi đó không sáng | Bạn yêu cầu (22/11/2026) |
+| ~~Mục "Jira" ở menu trái không bao giờ là mục đang chọn~~ | Không còn là điểm lệch: từ 30/11/2026 design có màn Jira riêng (`Jira.dc.html`), mục "Jira" mở `/jira` và sáng ở đó | Bạn yêu cầu (22/11, 30/11/2026) |
 | Khung Trợ lý AI có hai tin nhắn, không cuộn | Cuộc trò chuyện cuộn trong khung (cao tối đa 460px), luôn hiện tin mới nhất | Hội thoại thật dài hơn design; bạn yêu cầu (22/11/2026) |
 | Agent & phase: một dòng ASSIST cho mỗi lần Trợ lý chạy | Câu hỏi chat của Trợ lý dùng chung một session trong ngày, nên là một dòng ASSIST cho mỗi session | Bạn yêu cầu (22/11/2026) |
 
@@ -53,10 +53,16 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | `overview` | Màn hình Tổng quan: chỉ số, phase đang chạy, dòng thời gian, bảng Jira, PR & CI, cần bạn xử lý, việc cá nhân, Trợ lý AI, tìm kiếm, "Giao việc cho agent" | `agent-runs`, `jira`, `pr-ci`, `meetings`, `tasks-plan` |
 | `notifications` | Quy tắc thông báo và 2 kênh: desktop, âm thanh | `agent-runs`, `jira`, `pr-ci`, `meetings` |
 | `mcp-server` | MCP server của dashboard cho các session: `list_tasks`, `get_plan`, `search_logs` | `tasks-plan`, `logs`, `jira` |
+| `assign` | "Giao cho agent" từ thẻ Jira và dòng PR: mở một session Claude Code trong repo (plugin và skill đã cài tự làm theo hướng dẫn) hoặc chạy nền một agent chỉ đọc của dashboard, với model cho lần đó (design thêm 22/11/2026: `Assign.dc.html`) | `jira`, `pr-ci`, `storage` (workspace), `own-agents`, `meetings` |
+| `modules` | Mỗi tab lớn là một module bật/tắt được (ẩn khỏi menu và Tổng quan, dừng job nền, giữ dữ liệu); màn hình Module & cài đặt chia thành thẻ module với popup cài đặt riêng và phần dùng chung (design thêm 30/11/2026) · delta spec `SPEC-modules.md` | `settings`, `overview` và các module có tab |
+| `jira-board` | Màn hình Jira riêng: bộ lọc (Của tôi / Cả project, loại, ưu tiên, agent, hạn, tìm), chỉ số, biểu đồ, cây ticket với pipeline phase agent, dòng thời gian theo hạn, bảng, panel chi tiết (design thêm 30/11/2026: `Jira.dc.html`) · spec `SPEC-jira-board.md` | `jira`, `agent-runs`, `assign`, `sessions` |
+| `chibi-theme` | Theme thứ hai "Chibi" chạy song song theme mặc định: lớp vỏ pastel cho mọi trang, nhân vật chibi theo trạng thái, cảnh hoạt động khi đang chạy, biến thể mệt sau 1 giờ (design thêm 30/11/2026) · delta spec `SPEC-chibi-theme.md` | `modules` (thẻ Giao diện), `agent-runs`, `own-agents` |
 
 ## Thứ tự làm
 
 `foundation` → `settings` → `sessions` → `logs` → `own-agents` → `tasks-plan` → `jira`, `pr-ci` → `meetings` → `grade` → `agent-runs` → `overview` → `notifications` → `mcp-server`
+
+Sau V1: `modules` → `chibi-theme`. `jira-board` làm song song (30/11/2026).
 
 `agent-runs` được lùi xuống sau `grade` để chờ plugin AIDD. Nếu plugin tới sớm hơn, module này quay lại ngay sau `sessions`.
 

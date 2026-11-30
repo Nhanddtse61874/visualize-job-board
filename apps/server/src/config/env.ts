@@ -1,6 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { parseEnv } from 'node:util';
 import { z } from 'zod';
 
 export const DEFAULT_ATLASSIAN_MCP_URL = 'https://mcp.atlassian.com/v2/mcp';
@@ -16,7 +17,32 @@ const envSchema = z.object({
   ATLASSIAN_EMAIL: optionalText,
   ATLASSIAN_API_TOKEN: optionalText,
   ATLASSIAN_SITE: optionalText,
+  JIRA_PROJECT_URLS: optionalText,
 });
+
+/** `/projects/KAN/…` in a board or list link, or `/browse/KAN-12` in a ticket link. */
+const PROJECT_IN_URL = /\/(?:projects\/([A-Z][A-Z0-9_]*)(?:\/|$)|browse\/([A-Z][A-Z0-9_]*)-\d+)/;
+
+/** The project keys of "Cả project", or null when one of the links names no project. */
+function projectKeys(urls: string | undefined): string[] | null {
+  const keys: string[] = [];
+  for (const entry of (urls ?? '')
+    .split(',')
+    .map((url) => url.trim())
+    .filter(Boolean)) {
+    let pathname: string;
+    try {
+      pathname = new URL(entry).pathname;
+    } catch {
+      return null;
+    }
+    const match = PROJECT_IN_URL.exec(pathname);
+    const key = match?.[1] ?? match?.[2];
+    if (!key) return null;
+    if (!keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
 
 /** How to reach Jira through Atlassian's MCP server. */
 export interface AtlassianConfig {
@@ -40,6 +66,8 @@ export interface AppConfig {
    */
   offline?: boolean;
   atlassian?: AtlassianConfig;
+  /** Projects of the "Cả project" scope on the Jira screen; empty when not configured. */
+  jira?: { projects: string[] };
 }
 
 export class ConfigError extends Error {}
@@ -53,6 +81,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     // Only variable names are reported: values may be secrets.
     throw new ConfigError(`Giá trị không hợp lệ trong .env: ${names}`);
   }
+  const projects = projectKeys(parsed.data.JIRA_PROJECT_URLS);
+  if (!projects) throw new ConfigError('Giá trị không hợp lệ trong .env: JIRA_PROJECT_URLS');
   return {
     port: parsed.data.PORT,
     home: path.resolve(parsed.data.DEV_COCKPIT_HOME ?? path.join(os.homedir(), 'dev-cockpit')),
@@ -64,12 +94,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       apiToken: parsed.data.ATLASSIAN_API_TOKEN,
       site: parsed.data.ATLASSIAN_SITE,
     },
+    jira: { projects },
   };
 }
 
-/** Loads `.env` into process.env when the file exists. Returns whether a file was loaded. */
-export function loadEnvFile(filePath: string): boolean {
-  if (!existsSync(filePath)) return false;
-  process.loadEnvFile(filePath);
-  return true;
+/**
+ * Reads `.env` when the file exists. The values are returned and never put into `process.env`:
+ * every terminal, Claude session and tool the server starts inherits that, and the file may hold
+ * `ATLASSIAN_API_TOKEN`.
+ */
+export function readEnvFile(filePath: string): NodeJS.ProcessEnv {
+  if (!existsSync(filePath)) return {};
+  return parseEnv(readFileSync(filePath, 'utf8'));
 }

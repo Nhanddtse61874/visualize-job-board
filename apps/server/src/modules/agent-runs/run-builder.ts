@@ -36,7 +36,8 @@ import {
   type RunShape,
   type SessionIdentity,
 } from './aidd-conventions.js';
-import { aiddRole, ownRole } from './roles.js';
+import { toModelDisplayName } from '../teams/plugin-scan.js';
+import { aiddRole, ownRole, sessionRole } from './roles.js';
 
 /** Team and plugin names the design gives to the dashboard's own agents. */
 export const OWN_TEAM = 'Cá nhân';
@@ -316,6 +317,83 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
     if (teamIndex !== null) {
       runs.push(buildRun(key, 'single', teamIndex, null, { agents: [], manual: [] }, input.today));
     }
+  }
+  return runs;
+}
+
+// ---- Runs of plain Claude Code sessions ----------------------------------------------------------
+
+export const SESSION_PLUGIN = 'claude-code';
+const PR_NAME = /^PR #(\d+)$/;
+
+/**
+ * The work a session is named after: a Jira key anywhere in its name, or `PR #<number>`. Only the
+ * name counts ("Giao cho agent" names its sessions so); a branch name alone does not make a run.
+ */
+function namedWorkOf(session: Pick<SessionInfo, 'title'>): string | null {
+  const title = session.title?.trim();
+  if (!title) return null;
+  return jiraKeyIn(title) ?? (PR_NAME.test(title) ? title : null);
+}
+
+/**
+ * Runs for the sessions that work on a ticket or a PR without being a phase of a team's plugin:
+ * one run per ticket, with a single "Claude Code" phase. The newest session of a ticket is the
+ * phase; earlier ones count as rounds.
+ */
+export function buildSessionRuns(input: AiddRunsInput): AgentRun[] {
+  const byWork = new Map<string, SessionInfo[]>();
+  for (const session of input.sessions) {
+    const identity = identifySession(session);
+    // A phase of a team's plugin is shown in that team's run.
+    if (identity && teamIndexOf(identity, session.cwd, input.teams) >= 0) continue;
+    const work = namedWorkOf(session);
+    if (!work) continue;
+    byWork.set(work, [...(byWork.get(work) ?? []), session]);
+  }
+
+  const runs: AgentRun[] = [];
+  for (const [key, sessions] of byWork) {
+    const session = [...sessions].sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] as SessionInfo;
+    const issue = input.issues.find((candidate) => candidate.key === key);
+    const prNumber = Number(PR_NAME.exec(key)?.[1] ?? Number.NaN);
+    const pr = input.prs.find((candidate) =>
+      Number.isNaN(prNumber) ? candidate.ticket === key : candidate.number === prNumber,
+    );
+    const st = phaseStateOf(session, false);
+    runs.push({
+      id: `session:${key}`,
+      lead: false,
+      manual: 0,
+      team: OWN_TEAM,
+      plugin: SESSION_PLUGIN,
+      parent: null,
+      key,
+      job: null,
+      title: issue?.title ?? (pr?.title || null) ?? session.aiTitle ?? EMPTY,
+      type: issue?.type ?? (Number.isNaN(prNumber) ? 'Task' : 'PR'),
+      date: toIsoDate(new Date(session.startedAt)),
+      end: prEndLabel(pr),
+      doneAt: null,
+      loops: [],
+      phases: [
+        {
+          role: sessionRole(toModelDisplayName(session.model ?? undefined)),
+          st,
+          startedAt: session.startedAt,
+          durationMs:
+            session.usage?.durationMs ?? Date.parse(session.updatedAt) - Date.parse(session.startedAt),
+          tokens: session.usage?.tokens ?? null,
+          costUsd: session.usage?.costUsd ?? null,
+          contextPercent: session.usage?.contextPercent ?? null,
+          rounds: sessions.length,
+          out: pr ? [`PR #${pr.number}${st === 'running' ? ' (đang làm)' : ''}`] : [],
+          error: st === 'failed' ? (session.error ?? null) : null,
+          sessionId: session.id,
+        },
+      ],
+      handoffs: [],
+    });
   }
   return runs;
 }

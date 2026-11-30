@@ -68,7 +68,7 @@ const DEMO_RUNS: DemoRun[] = [
     key: 'GRADE',
     job: null,
     title: 'Đánh giá grade roles FY2026_2nd · lần #3',
-    model: 'Fable 5.2',
+    model: 'Opus 5.5',
     effort: 'high',
     startedAt: at(18, 21, 10),
     durationMs: 19 * MINUTE,

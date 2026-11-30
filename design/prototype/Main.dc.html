@@ -41,7 +41,7 @@ Việc cá nhân</a>
 <a href="Grade.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M8.21 13.89L7 23l5-3 5 3-1.21-9.12"></path></svg>
 Grade roles</a>
-<a href="Main.dc.html#jira-title" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
+<a href="Jira.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
 Jira</a>
 <a href="Meetings.dc.html" style="display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 8px; color: #A0A8B6; text-decoration: none; font-size: 14px; font-weight: 500">
@@ -169,6 +169,7 @@ Giao việc cho agent</button>
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px">
 <h2 id="jira-title" style="margin: 0; font-size: 16px; font-weight: 600">Task Jira của tôi</h2>
 <span style="font-size: 12px; color: #8A93A2">Cột theo trạng thái Jira · ticket lớn gom sub-task bên trong · <span title="Chỉ hiện khi team có dùng sprint">Sprint 23 (tham khảo)</span> · JQL: assignee = currentUser()</span>
+<a href="Jira.dc.html" style="font-size: 14px; font-weight: 500; text-decoration: none">Mở Jira →</a>
 </div>
 <div style="overflow-x: auto; border-top: 1px solid #232731; background-color: #0D0F13; background-image: radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1.3px); background-size: 22px 22px">
 <div style="display: grid; grid-template-columns: repeat(3, minmax(220px, 1fr)); gap: 14px; min-width: 700px; padding: 16px; box-sizing: border-box">
@@ -187,6 +188,9 @@ Giao việc cho agent</button>
 <span style="{{c.agentTextStyle}}">{{c.agent}}</span>
 <span style="{{c.dotStyle}}"></span>
 </div>
+<sc-if value="{{c.hasAssign}}" hint-placeholder-val="{{false}}">
+<a href="Assign.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font-size: 12px; font-weight: 500; text-decoration: none"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6 M8 6l-6 6 6 6"></path></svg>{{c.assign}}</a>
+</sc-if>
 <sc-if value="{{c.hasSubs}}" hint-placeholder-val="{{false}}">
 <div style="border-top: 1px solid #2A2F3A; padding-top: 8px; display: flex; flex-direction: column; gap: 4px">
 <div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2"><span>SUB-TASK</span><span style="font-family: 'JetBrains Mono', monospace">{{c.subInfo}}</span></div>
@@ -215,7 +219,7 @@ Giao việc cho agent</button>
 <span style="font-size: 12px; color: #8A93A2">Đọc qua MCP có sẵn trên máy · repo ở đâu cũng được (GitHub, GitLab, Azure DevOps…)</span>
 </div>
 <div style="overflow-x: auto; border-top: 1px solid #232731">
-<ul style="list-style: none; margin: 0; padding: 0; min-width: 560px">
+<ul style="list-style: none; margin: 0; padding: 0; min-width: 720px">
 <sc-for list="{{prs}}" as="pr" hint-placeholder-count="5">
 <li style="{{pr.rowStyle}}">
 <span style="font-size: 13px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{pr.no}}</span>
@@ -225,6 +229,12 @@ Giao việc cho agent</button>
 </div>
 <span style="{{pr.ciStyle}}"><span style="{{pr.ciDot}}"></span>{{pr.ci}}</span>
 <span style="{{pr.revStyle}}">{{pr.rev}}</span>
+<sc-if value="{{pr.hasAssign}}" hint-placeholder-val="{{false}}">
+<a href="Assign.dc.html" style="justify-self: end; display: inline-flex; align-items: center; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font-size: 12px; font-weight: 500; text-decoration: none; white-space: nowrap">{{pr.assign}}</a>
+</sc-if>
+<sc-if value="{{pr.noAssign}}" hint-placeholder-val="{{true}}">
+<span></span>
+</sc-if>
 </li>
 </sc-for>
 </ul>
@@ -236,11 +246,14 @@ Giao việc cho agent</button>
 <div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
 
 <section aria-labelledby="attention-title" style="background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; padding: 18px; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
-<h2 id="attention-title" style="margin: 0 0 14px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px">Cần bạn xử lý <span style="font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(242,179,61,0.15); color: #F2B33D">4</span></h2>
+<h2 id="attention-title" style="margin: 0 0 14px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px">Cần bạn xử lý <span style="font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(242,179,61,0.15); color: #F2B33D">{{attentionCount}}</span></h2>
 <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{attentionEmpty}}" hint-placeholder-val="{{false}}">
+<li style="font-size: 13px; color: #8A93A2; padding: 6px 2px">Không có gì cần bạn xử lý.</li>
+</sc-if>
 <sc-for list="{{attention}}" as="n" hint-placeholder-count="4">
 <li style="{{n.cardStyle}}">
-<span style="{{n.avatarStyle}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg></span>
+<button type="button" onClick="{{n.dismiss}}" aria-label="Gỡ khỏi danh sách" title="Gỡ khỏi danh sách" style="{{n.avatarStyle}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg></button>
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
 <div style="display: flex; align-items: center; gap: 8px"><span style="{{n.tagStyle}}">{{n.tag}}</span><span style="font-size: 12px; color: #8A93A2">{{n.when}}</span></div>
 <div style="font-size: 13px; font-weight: 500; line-height: 1.4">{{n.title}}</div>
@@ -335,7 +348,7 @@ Giao việc cho agent</button>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { navOpen: false };
+    this.state = { navOpen: false, dismissed: {} };
   }
   renderVals() {
     var self = this;
@@ -419,8 +432,9 @@ class Component extends DCLogic {
     function card(key, title, prio, s, agent, icon, type, subs) {
       subs = subs || [];
       var nDone = subs.filter(function (x) { return x[2] === 'done'; }).length;
+      var assign = s === 'idle' ? 'Giao cho agent' : (s === 'failed' ? 'Giao lại cho agent' : (s === 'you' && /^Review PR/.test(title) ? 'Giao review cho agent' : ''));
       return {
-        key: key, title: title, prio: prio, agent: agent, icon: icon, type: type || 'Task', hasSubs: subs.length > 0,
+        key: key, title: title, prio: prio, agent: agent, icon: icon, type: type || 'Task', hasSubs: subs.length > 0, assign: assign, hasAssign: assign !== '',
         subInfo: subs.length ? nDone + '/' + subs.length + ' xong' : '',
         subs: subs.map(function (x) { return { key: x[0], title: x[1], agent: x[3], dotStyle: dot(x[2], 6), agentStyle: 'font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + S[x[2]].c }; }),
         typeStyle: 'font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;color:#9CC2FF;background:rgba(127,178,255,0.12)',
@@ -434,7 +448,7 @@ class Component extends DCLogic {
     var jiraCols = [
       { name: 'TO DO', count: '3', cards: [
         card('PROJ-150', 'Thêm rate limit cho API đăng nhập', 'Cao', 'idle', 'Chưa chạy agent', I.dash, 'Task'),
-        card('PROJ-153', 'Nâng cấp thư viện socket', 'TB', 'idle', 'Chưa chạy agent', I.dash, 'Task'),
+        card('PROJ-153', 'Nâng cấp thư viện socket', 'TB', 'failed', 'Claude Code · lỗi', I.layers, 'Task'),
         card('PROJ-151', 'Cập nhật tài liệu deploy', 'Thấp', 'idle', 'Chưa chạy agent', I.dash, 'Task')
       ] },
       { name: 'IN PROGRESS', count: '2 · 7 sub', cards: [
@@ -466,23 +480,25 @@ class Component extends DCLogic {
       ['#212', 'Fix reconnect khi mất mạng', 'PROJ-138 · merge 19/11', 'pass', 'merged']
     ].map(function (p) {
       var c = CI[p[3]], r = RV[p[4]];
-      return { no: p[0], title: p[1], meta: p[2], ci: c[0], rev: r[0],
+      var assign = p[3] === 'fail' ? 'Sửa CI bằng agent' : (p[4] === 'mine' || p[4] === 'open' ? 'Review bằng agent' : '');
+      return { no: p[0], title: p[1], meta: p[2], ci: c[0], rev: r[0], assign: assign, hasAssign: assign !== '', noAssign: assign === '',
         ciDot: 'display:inline-block;width:7px;height:7px;border-radius:50%;background:' + c[1] + (p[3] === 'run' ? ';animation:dcpulse 1.6s ease-out infinite' : ''),
         ciStyle: 'display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:600;white-space:nowrap;color:' + c[1],
         revStyle: 'font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;text-align:center;color:' + r[1] + ';background:' + hexA(r[1], 0.14),
-        rowStyle: 'display:grid;grid-template-columns:52px minmax(0,1fr) 110px 120px;gap:12px;align-items:center;padding:11px 18px;border-bottom:1px solid #1E222B' + (p[4] === 'mine' ? ';background:rgba(242,179,61,0.05)' : '') };
+        rowStyle: 'display:grid;grid-template-columns:52px minmax(0,1fr) 110px 120px 150px;gap:12px;align-items:center;padding:11px 18px;border-bottom:1px solid #1E222B' + (p[4] === 'mine' ? ';background:rgba(242,179,61,0.05)' : '') };
     });
 
-    var T = { approve: ['#F2B33D', I.alert], error: ['#FF8F8F', I.xcircle], meet: ['#B3A6FF', I.cal], jira: ['#7FB2FF', I.jira] };
+    var T = { approve: ['#F2B33D'], error: ['#FF8F8F'], meet: ['#B3A6FF'], jira: ['#7FB2FF'] };
     var attention = [
       { tag: 'Chờ bạn xác nhận', t: 'approve', when: '3 phút trước', title: 'PROJ-147 · Design xong, chờ bạn xác nhận bàn giao → Develop', action: 'Mở session' },
       { tag: 'Phase lỗi', t: 'error', when: '12 phút trước', title: 'PROJ-149 · QA: 3/24 test E2E fail (timeout socket)', action: 'Xem session' },
       { tag: 'Họp sắp bắt đầu', t: 'meet', when: 'sau 15 phút', title: 'Sprint Review lúc 10:30 trên Teams', action: 'Tham gia Teams' },
       { tag: 'Jira đến hạn', t: 'jira', when: 'hôm nay', title: 'PROJ-150 ưu tiên cao, chưa chạy agent', action: 'Mở trong Jira' }
-    ].map(function (n) {
+    ].filter(function (n) { return !self.state.dismissed[n.title]; }).map(function (n) {
       var c = T[n.t][0];
       return Object.assign({}, n, {
-        icon: T[n.t][1], avatarStyle: avatar(c, 32, '10px'),
+        dismiss: function () { var d = Object.assign({}, self.state.dismissed); d[n.title] = true; self.setState({ dismissed: d }); },
+        icon: I.xcircle, avatarStyle: avatar(c, 32, '10px') + ';padding:0;font:inherit;cursor:pointer',
         tagStyle: 'font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:' + c,
         cardStyle: 'display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;background:linear-gradient(180deg,' + hexA(c, 0.07) + ' 0%,rgba(0,0,0,0) 100%),#1B1F28;border:1px solid #2A2F3A;border-left:3px solid ' + c
       });
@@ -506,7 +522,7 @@ class Component extends DCLogic {
 
     var chips = ['Tuần trước team chốt dùng Redis vì sao?', 'Tóm tắt buổi 1:1 lần trước', 'Session nào đã sửa auth.ts?'];
 
-    return { prs: prs, kpis: kpis, agents: agents, timeline: timeline, jiraCols: jiraCols, attention: attention, todos: todos, chips: chips, navOpen: !!self.state.navOpen, navExpanded: self.state.navOpen ? 'true' : 'false', toggleNav: function () { self.setState({ navOpen: !self.state.navOpen }); }, closeNav: function () { self.setState({ navOpen: false }); } };
+    return { prs: prs, kpis: kpis, agents: agents, timeline: timeline, jiraCols: jiraCols, attention: attention, attentionCount: String(attention.length), attentionEmpty: attention.length === 0, todos: todos, chips: chips, navOpen: !!self.state.navOpen, navExpanded: self.state.navOpen ? 'true' : 'false', toggleNav: function () { self.setState({ navOpen: !self.state.navOpen }); }, closeNav: function () { self.setState({ navOpen: false }); } };
   }
 }
 </script>

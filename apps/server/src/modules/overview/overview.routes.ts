@@ -5,6 +5,7 @@ import type { OverviewService } from './overview.service.js';
 
 const textSchema = z.strictObject({ text: z.string().trim().min(1).max(4000) });
 const idSchema = z.object({ id: z.uuid() });
+const attentionSchema = z.strictObject({ id: z.string().min(1).max(600) });
 
 export function registerOverviewRoutes(
   app: FastifyInstance,
@@ -15,6 +16,11 @@ export function registerOverviewRoutes(
 
   app.post('/api/overview/todos', async (request) => {
     overview.addTodo(textSchema.parse(request.body).text);
+    return overview.get();
+  });
+
+  app.post('/api/overview/attention/dismiss', async (request) => {
+    overview.dismissAttention(attentionSchema.parse(request.body).id);
     return overview.get();
   });
 

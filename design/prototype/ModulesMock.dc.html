@@ -1,0 +1,809 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Module &amp; cài đặt</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;700&amp;family=Nunito:wght@400;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="{{S.root}}">
+
+<nav aria-label="Điều hướng chính" style="{{S.nav}}">
+<div style="display: flex; align-items: center; gap: 10px; padding: 6px 12px 18px">
+<div style="{{S.logo}}">DC</div>
+<div style="{{S.brand}}">Dev Cockpit</div>
+</div>
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="7">
+<a href="{{n.href}}" aria-current="{{n.current}}" style="{{n.style}}">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg>
+<span style="flex: 1">{{n.label}}</span>
+<sc-if value="{{n.hasBadge}}" hint-placeholder-val="{{ false }}"><span style="{{S.navBadge}}">{{n.badge}}</span></sc-if>
+</a>
+</sc-for>
+<div style="flex: 1; min-height: 28px"></div>
+<sc-if value="{{hasOff}}" hint-placeholder-val="{{ false }}">
+<p style="{{S.navNote}}">{{offNote}}</p>
+</sc-if>
+<div style="{{S.themeBox}}">
+<span id="nav-theme-label" style="{{S.navLabel}}">Giao diện</span>
+<div role="group" aria-labelledby="nav-theme-label" style="display: flex; gap: 4px">
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<button type="button" aria-pressed="{{th.active}}" onClick="{{th.pick}}" style="{{th.segStyle}}">{{th.label}}</button>
+</sc-for>
+</div>
+</div>
+</nav>
+
+<main style="{{S.main}}">
+
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px">
+<div>
+<h1 style="{{S.h1}}">Module &amp; cài đặt</h1>
+<p style="{{S.sub}}">Toàn bộ chạy trên máy bạn · dữ liệu chỉ lưu local · chỉ gọi Claude qua gói công ty</p>
+</div>
+<span style="{{S.localChip}}"><span style="{{S.localDot}}"></span>Local · 127.0.0.1:4000</span>
+</header>
+
+<section id="modules" aria-labelledby="mod-title" style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 id="mod-title" style="{{S.h2}}">Module</h2>
+<p style="{{S.hint}}">{{modCount}} · Tổng quan và Module &amp; cài đặt luôn bật</p>
+</div>
+<div style="{{S.modGrid}}">
+<sc-for list="{{modules}}" as="m" hint-placeholder-count="6">
+<article aria-labelledby="{{m.titleId}}" style="{{m.cardStyle}}">
+<div style="display: flex; align-items: flex-start; gap: 12px">
+<sc-if value="{{m.showChibi}}" hint-placeholder-val="{{ false }}">
+<div style="{{m.mascotStyle}}"><dc-import name="Chibi" role="{{m.role}}" mood="{{m.mood}}" size="56" hint-size="56px,65px"></dc-import></div>
+</sc-if>
+<sc-if value="{{m.showIcon}}" hint-placeholder-val="{{ true }}">
+<span style="{{m.avatarStyle}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{m.icon}}"></path></svg></span>
+</sc-if>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 5px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<h3 id="{{m.titleId}}" style="{{S.h3}}">{{m.name}}</h3>
+<span style="{{m.chipStyle}}">{{m.chip}}</span>
+</div>
+<p style="{{S.desc}}">{{m.desc}}</p>
+</div>
+</div>
+<p style="{{m.summaryStyle}}">{{m.summary}}</p>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto">
+<button type="button" role="switch" aria-checked="{{m.on}}" aria-label="{{m.switchLabel}}" onClick="{{m.toggle}}" style="{{S.switchBtn}}">
+<span style="{{m.track}}"><span style="{{m.knob}}"></span></span>
+<span style="{{S.switchText}}">{{m.switchText}}</span>
+</button>
+<button type="button" onClick="{{m.openSettings}}" aria-label="{{m.settingsLabel}}" style="{{S.btn}}">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{icons.gear}}"></path></svg>
+Cài đặt</button>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<section aria-labelledby="shared-title" style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<h2 id="shared-title" style="{{S.h2}}">Dùng chung</h2>
+<p style="{{S.hint}}">Không thuộc riêng module nào · cài đặt riêng của module nằm trong nút Cài đặt của module đó</p>
+</div>
+<div style="{{S.sharedGrid}}">
+
+<div style="{{S.card}}">
+<div>
+<h3 style="{{S.h3}}">Giao diện</h3>
+<p style="{{S.descTop}}">Chọn cách hiển thị cho cả dashboard. Nội dung và bố cục giữ nguyên.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<sc-for list="{{themes}}" as="th" hint-placeholder-count="2">
+<button type="button" aria-pressed="{{th.active}}" onClick="{{th.pick}}" style="{{th.tileStyle}}">
+<span style="{{th.previewStyle}}">
+<span style="{{th.pvNav}}"></span>
+<span style="display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 8px">
+<span style="{{th.pvBar}}"></span>
+<span style="display: flex; gap: 6px">
+<span style="{{th.pvCard}}"></span>
+<span style="{{th.pvCard}}"></span>
+</span>
+<span style="{{th.pvCardWide}}"></span>
+</span>
+</span>
+<span style="display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%">
+<span style="{{th.nameStyle}}">{{th.label}}</span>
+<span style="{{th.stateStyle}}">{{th.state}}</span>
+</span>
+<span style="{{th.noteStyle}}">{{th.note}}</span>
+</button>
+</sc-for>
+</div>
+</div>
+
+<div style="{{S.card}}">
+<div>
+<h3 style="{{S.h3}}">Agent dùng chung</h3>
+<p style="{{S.descTop}}">Agent riêng của từng module (Supervisor, Scribe, Planner) nằm trong popup Cài đặt của module đó.</p>
+</div>
+<sc-for list="{{sharedAgents}}" as="a" hint-placeholder-count="1">
+<div style="{{S.agentRow}}">
+<sc-if value="{{a.showChibi}}" hint-placeholder-val="{{ false }}"><dc-import name="Chibi" role="{{a.role}}" mood="{{a.mood}}" size="48" hint-size="48px,56px"></dc-import></sc-if>
+<sc-if value="{{a.showIcon}}" hint-placeholder-val="{{ true }}"><span style="{{a.avatarStyle}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.icon}}"></path></svg></span></sc-if>
+<div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="{{S.rowName}}">{{a.name}}</span>
+<span style="{{S.rowDesc}}">{{a.desc}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<select aria-label="{{a.modelLabel}}" value="{{a.model}}" onChange="{{a.setModel}}" style="{{S.select}}">
+<sc-for list="{{models}}" as="mo" hint-placeholder-count="4"><option value="{{mo}}">{{mo}}</option></sc-for>
+</select>
+<div role="group" aria-label="{{a.effortLabel}}" style="display: flex; gap: 4px">
+<sc-for list="{{a.efforts}}" as="ef" hint-placeholder-count="4"><button type="button" aria-pressed="{{ef.active}}" onClick="{{ef.pick}}" style="{{ef.style}}">{{ef.label}}</button></sc-for>
+</div>
+<button type="button" role="switch" aria-checked="{{a.on}}" aria-label="{{a.switchLabel}}" onClick="{{a.toggle}}" style="{{S.switchOnly}}"><span style="{{a.track}}"><span style="{{a.knob}}"></span></span></button>
+</div>
+</div>
+</sc-for>
+</div>
+
+<div style="{{S.card}}">
+<div>
+<h3 style="{{S.h3}}">Lưu trữ local</h3>
+<p style="{{S.descTop}}">Mọi dữ liệu của dashboard nằm trên máy bạn.</p>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{storage}}" as="sr" hint-placeholder-count="4">
+<div style="{{S.row}}">
+<span style="{{sr.iconStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{sr.icon}}"></path></svg></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="{{S.rowName}}">{{sr.name}} <span style="{{S.rowSize}}">· {{sr.size}}</span></span>
+<span style="{{S.rowMono}}">{{sr.path}}</span>
+</div>
+<button type="button" aria-label="{{sr.changeLabel}}" style="{{S.btnSmall}}">Đổi thư mục</button>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="{{S.card}}">
+<div>
+<h3 style="{{S.h3}}">Thư mục logs &amp; MCP</h3>
+<p style="{{S.descTop}}">Nguồn và đầu ra mà nhiều module cùng dùng.</p>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{sharedSources}}" as="r" hint-placeholder-count="2">
+<div style="{{S.row}}">
+<span style="{{S.rowIcon}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.icon}}"></path></svg></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="{{S.rowName}}">{{r.name}}</span>
+<span style="{{S.rowDesc}}">{{r.desc}}</span>
+<sc-if value="{{r.hasConfig}}" hint-placeholder-val="{{ true }}"><span style="{{S.rowMono}}">{{r.config}}</span></sc-if>
+</div>
+<button type="button" role="switch" aria-checked="{{r.on}}" aria-label="{{r.label}}" onClick="{{r.toggle}}" style="{{S.switchOnly}}"><span style="{{r.track}}"><span style="{{r.knob}}"></span></span></button>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="{{S.card}}">
+<div>
+<h3 style="{{S.h3}}">Kênh thông báo</h3>
+<p style="{{S.descTop}}">Báo qua đâu. Báo khi nào thì chỉnh trong popup của từng module.</p>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{channels}}" as="r" hint-placeholder-count="2">
+<div style="{{S.row}}">
+<span style="{{S.rowIcon}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.icon}}"></path></svg></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="{{S.rowName}}">{{r.name}}</span>
+<span style="{{S.rowDesc}}">{{r.desc}}</span>
+</div>
+<button type="button" role="switch" aria-checked="{{r.on}}" aria-label="{{r.label}}" onClick="{{r.toggle}}" style="{{S.switchOnly}}"><span style="{{r.track}}"><span style="{{r.knob}}"></span></span></button>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="{{S.card}}">
+<div>
+<h3 style="{{S.h3}}">Log dùng chung</h3>
+<p style="{{S.descTop}}">Log không thuộc riêng module nào. Log của module nằm trong popup của module.</p>
+</div>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{sharedLogs}}" as="l" hint-placeholder-count="1">
+<div style="{{S.row}}">
+<span style="{{l.dot}}"></span>
+<div style="flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="{{S.rowName}}">{{l.name}}</span>
+<span style="{{S.rowMono}}">{{l.pattern}}</span>
+<span style="{{S.rowDesc}}">{{l.by}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<button type="button" aria-pressed="{{l.auto}}" onClick="{{l.toggleAuto}}" style="{{l.autoStyle}}">Tự lưu</button>
+<button type="button" aria-pressed="{{l.summary}}" onClick="{{l.toggleSummary}}" style="{{l.summaryStyle}}">Tóm tắt</button>
+<select aria-label="{{l.keepLabel}}" value="{{l.keep}}" onChange="{{l.setKeep}}" style="{{S.select}}">
+<sc-for list="{{keeps}}" as="k" hint-placeholder-count="4"><option value="{{k}}">Giữ: {{k}}</option></sc-for>
+</select>
+</div>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div style="{{S.cardWide}}">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px">
+<h3 style="{{S.h3}}">Luồng dữ liệu</h3>
+<p style="{{S.hint}}">Sơ đồ chi tiết giữ như bản hiện tại · nguồn và đầu ra của module đang tắt hiện nét đứt</p>
+</div>
+<div style="overflow-x: auto">
+<div style="min-width: 680px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 6px 2px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="{{S.sectionLabel}}">Nguồn</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{flow.sources}}" as="f" hint-placeholder-count="8"><span style="{{f.style}}">{{f.label}}</span></sc-for>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 10px">
+<svg width="40" height="12" viewBox="0 0 40 12" aria-hidden="true"><path d="M0 6h34M28 1l6 5-6 5" fill="none" stroke="{{flow.arrow}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<span style="{{S.hub}}">Dev Cockpit<span style="{{S.hubSub}}">127.0.0.1:4000</span></span>
+<svg width="40" height="12" viewBox="0 0 40 12" aria-hidden="true"><path d="M0 6h34M28 1l6 5-6 5" fill="none" stroke="{{flow.arrow}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="{{S.sectionLabel}}">Đầu ra</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{flow.outputs}}" as="f" hint-placeholder-count="6"><span style="{{f.style}}">{{f.label}}</span></sc-for>
+</div>
+</div>
+</div>
+</div>
+</div>
+
+</div>
+</section>
+
+</main>
+
+<sc-if value="{{hasPop}}" hint-placeholder-val="{{ false }}">
+<div style="{{S.overlay}}">
+<div role="dialog" aria-modal="true" aria-labelledby="pop-title" style="{{S.dialog}}">
+
+<div style="{{S.popHead}}">
+<sc-if value="{{pop.showChibi}}" hint-placeholder-val="{{ false }}"><div style="{{pop.mascotStyle}}"><dc-import name="Chibi" role="{{pop.role}}" mood="{{pop.mood}}" size="60" hint-size="60px,70px"></dc-import></div></sc-if>
+<sc-if value="{{pop.showIcon}}" hint-placeholder-val="{{ true }}"><span style="{{pop.avatarStyle}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{pop.icon}}"></path></svg></span></sc-if>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="{{S.sectionLabel}}">Cài đặt module</span>
+<h2 id="pop-title" style="{{S.popTitle}}">{{pop.name}}</h2>
+<p style="{{S.desc}}">{{pop.desc}}</p>
+</div>
+<button type="button" aria-label="Đóng" onClick="{{close}}" style="{{S.iconBtn}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
+</div>
+
+<div style="{{S.popBody}}">
+
+<div style="{{pop.moduleBoxStyle}}">
+<button type="button" role="switch" aria-checked="{{pop.on}}" aria-label="{{pop.switchLabel}}" onClick="{{pop.toggle}}" style="{{S.switchBtn}}">
+<span style="{{pop.track}}"><span style="{{pop.knob}}"></span></span>
+<span style="{{S.switchText}}">{{pop.switchText}}</span>
+</button>
+<span style="{{S.rowDesc}}">{{pop.moduleNote}}</span>
+</div>
+
+<sc-if value="{{pop.hasAgent}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="{{S.sectionLabel}}">Agent của module</span>
+<sc-for list="{{pop.agents}}" as="a" hint-placeholder-count="1">
+<div style="{{S.agentRow}}">
+<sc-if value="{{a.showIcon}}" hint-placeholder-val="{{ true }}"><span style="{{a.avatarStyle}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.icon}}"></path></svg></span></sc-if>
+<div style="flex: 1 1 200px; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="{{S.rowName}}">{{a.name}}</span>
+<span style="{{S.rowDesc}}">{{a.desc}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<select aria-label="{{a.modelLabel}}" value="{{a.model}}" onChange="{{a.setModel}}" style="{{S.select}}">
+<sc-for list="{{models}}" as="mo" hint-placeholder-count="4"><option value="{{mo}}">{{mo}}</option></sc-for>
+</select>
+<div role="group" aria-label="{{a.effortLabel}}" style="display: flex; gap: 4px">
+<sc-for list="{{a.efforts}}" as="ef" hint-placeholder-count="4"><button type="button" aria-pressed="{{ef.active}}" onClick="{{ef.pick}}" style="{{ef.style}}">{{ef.label}}</button></sc-for>
+</div>
+<button type="button" role="switch" aria-checked="{{a.on}}" aria-label="{{a.switchLabel}}" onClick="{{a.toggle}}" style="{{S.switchOnly}}"><span style="{{a.track}}"><span style="{{a.knob}}"></span></span></button>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{pop.criteria}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<span style="{{S.sectionLabel}}">Bộ tiêu chí</span>
+<div style="{{S.innerBox}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<span style="{{S.rowIcon}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{icons.file}}"></path></svg></span>
+<span style="{{S.rowMonoStrong}}">~/dev-cockpit/grade-criteria.json</span>
+<span style="{{pop.criteriaChip}}">Đang dùng nội dung mẫu</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px" aria-label="Các bậc trong bộ tiêu chí">
+<sc-for list="{{pop.levels}}" as="lv" hint-placeholder-count="6"><span style="{{S.levelChip}}">{{lv}}</span></sc-for>
+</div>
+<p style="{{S.rowDesc}}">Sửa file này để thay nội dung mẫu bằng tiêu chí thật của công ty. Supervisor đọc lại file mỗi lần đánh giá.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="{{S.btn}}">Mở file tiêu chí</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{pop.teams}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<span style="{{S.sectionLabel}}">Plugin AIDD theo team</span>
+<button type="button" style="{{S.btnSmall}}">+ Thêm team</button>
+</div>
+<sc-for list="{{pop.teamRows}}" as="tm" hint-placeholder-count="2">
+<div style="{{S.innerBox}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px">
+<span style="{{S.rowName}}">{{tm.name}}</span>
+<span style="{{S.rowMono}}">{{tm.plugin}}</span>
+</div>
+<div style="display: flex; gap: 6px">
+<button type="button" aria-label="{{tm.rescanLabel}}" style="{{S.btnSmall}}">Quét lại</button>
+<button type="button" aria-label="{{tm.sessionLabel}}" style="{{S.btnSmall}}">Mở session</button>
+</div>
+</div>
+<span style="{{S.rowDesc}}">{{tm.meta}}</span>
+<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{tm.agents}}" as="ta" hint-placeholder-count="4"><span style="{{ta.style}}">{{ta.label}}</span></sc-for>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{pop.hasSources}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column">
+<span style="{{S.sectionLabel}}">Nguồn dữ liệu</span>
+<sc-for list="{{pop.sources}}" as="r" hint-placeholder-count="2">
+<div style="{{S.row}}">
+<span style="{{S.rowIcon}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.icon}}"></path></svg></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="{{S.rowName}}">{{r.name}}</span>
+<span style="{{S.rowDesc}}">{{r.desc}}</span>
+<sc-if value="{{r.hasConfig}}" hint-placeholder-val="{{ true }}"><span style="{{S.rowMono}}">{{r.config}}</span></sc-if>
+<sc-if value="{{r.hasWarn}}" hint-placeholder-val="{{ false }}"><span style="{{S.rowWarn}}">{{r.warn}}</span></sc-if>
+</div>
+<button type="button" role="switch" aria-checked="{{r.on}}" aria-label="{{r.label}}" onClick="{{r.toggle}}" style="{{S.switchOnly}}"><span style="{{r.track}}"><span style="{{r.knob}}"></span></span></button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{pop.hasLogs}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column">
+<span style="{{S.sectionLabel}}">Log của module</span>
+<sc-for list="{{pop.logs}}" as="l" hint-placeholder-count="1">
+<div style="{{S.row}}">
+<span style="{{l.dot}}"></span>
+<div style="flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="{{S.rowName}}">{{l.name}}</span>
+<span style="{{S.rowMono}}">{{l.pattern}}</span>
+<span style="{{S.rowDesc}}">{{l.by}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<button type="button" aria-pressed="{{l.auto}}" onClick="{{l.toggleAuto}}" style="{{l.autoStyle}}">Tự lưu</button>
+<button type="button" aria-pressed="{{l.summary}}" onClick="{{l.toggleSummary}}" style="{{l.summaryStyle}}">Tóm tắt</button>
+<select aria-label="{{l.keepLabel}}" value="{{l.keep}}" onChange="{{l.setKeep}}" style="{{S.select}}">
+<sc-for list="{{keeps}}" as="k" hint-placeholder-count="4"><option value="{{k}}">Giữ: {{k}}</option></sc-for>
+</select>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{pop.hasNotify}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column">
+<span style="{{S.sectionLabel}}">Thông báo</span>
+<sc-for list="{{pop.notify}}" as="r" hint-placeholder-count="2">
+<div style="{{S.row}}">
+<span style="{{S.rowIcon}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{r.icon}}"></path></svg></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px">
+<span style="{{S.rowName}}">{{r.name}}</span>
+<span style="{{S.rowDesc}}">{{r.desc}}</span>
+<sc-if value="{{r.hasConfig}}" hint-placeholder-val="{{ false }}"><span style="{{S.rowMono}}">{{r.config}}</span></sc-if>
+</div>
+<button type="button" role="switch" aria-checked="{{r.on}}" aria-label="{{r.label}}" onClick="{{r.toggle}}" style="{{S.switchOnly}}"><span style="{{r.track}}"><span style="{{r.knob}}"></span></span></button>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+</div>
+
+<div style="{{S.popFoot}}">
+<span style="{{S.rowDesc}}">Thay đổi được lưu ngay.</span>
+<button type="button" onClick="{{close}}" style="{{S.btnPrimary}}">Xong</button>
+</div>
+
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["default","chibi"],"default":"default"},"open":{"editor":"enum","options":["","agents","tasks","grade","jira","git","meetings"],"default":""},"off":{"editor":"text","default":""},"$preview":{"width":1440,"height":1900}}'>
+const ICON = {
+  grid: 'M3 3h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M3 14h7v7H3z',
+  agents: 'M4 4h16v16H4z M9 9h6v6H9z M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3',
+  tasks: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+  grade: 'M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M8.21 13.89L7 23l5-3 5 3-1.21-9.12',
+  jira: 'M9 11l3 3L22 4 M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11',
+  cal: 'M3 4h18v18H3z M16 2v4M8 2v4M3 10h18',
+  sliders: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+  branch: 'M6 3v12 M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M18 9a9 9 0 0 1-9 9',
+  gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
+  folder: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z',
+  plug: 'M12 22v-5 M9 8V2 M15 8V2 M18 8v5a6 6 0 0 1-12 0V8z',
+  bell: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9 M13.73 21a2 2 0 0 1-3.46 0',
+  zap: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z',
+  file: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z M14 2v6h6',
+  puzzle: 'M4 7h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H4z',
+  mic: 'M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z M19 10v2a7 7 0 0 1-14 0v-2 M12 19v4 M8 23h8',
+  spark: 'M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z',
+  monitor: 'M2 3h20v14H2z M8 21h8 M12 17v4',
+  sound: 'M11 5L6 9H2v6h4l5 4z M15.54 8.46a5 5 0 0 1 0 7.07',
+  db: 'M12 8c4.97 0 9-1.34 9-3s-4.03-3-9-3-9 1.34-9 3 4.03 3 9 3z M21 12c0 1.66-4 3-9 3s-9-1.34-9-3 M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5',
+  download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3',
+  award: 'M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M8.21 13.89L7 23l5-3 5 3-1.21-9.12',
+  pen: 'M12 20h9 M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z',
+  list: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
+};
+
+const THEMES = {
+  default: {
+    id: 'default', label: 'Mặc định', note: 'Tối, gọn, như hiện tại',
+    bg: '#0E1014', nav: '#12141A', card: '#12141A', sunk: '#0D0F13', border: '#262A33', line: '#232731',
+    text: '#E7E9EE', muted: '#A0A8B6', faint: '#8A93A2', accent: '#7FB2FF', accentHex: '#7FB2FF', strong: '#5B9BFF', onStrong: '#0E1014',
+    ok: '#5FD49C', okSoft: 'rgba(95,212,156,0.14)', warn: '#F2B33D', warnSoft: 'rgba(242,179,61,0.14)', off: '#A0A8B6', offSoft: 'rgba(160,168,182,0.14)',
+    navActive: '#1E2330', r: '14px', rs: '8px', pill: '8px', font: 'Inter, system-ui, sans-serif', head: 'Inter, system-ui, sans-serif',
+    mono: "'JetBrains Mono', ui-monospace, monospace", shadow: 'none', overlay: 'rgba(6,7,10,0.72)', input: '#0D0F13',
+    swOn: '#5B9BFF', swOff: '#2A2F3A', knob: '#FFFFFF', h1: '26px',
+    pillOn: 'background:rgba(91,155,255,0.16);color:#7FB2FF;border:1px solid rgba(91,155,255,0.45)',
+    pillOff: 'background:#12141A;color:#8A93A2;border:1px solid #2A2F3A',
+  },
+  chibi: {
+    id: 'chibi', label: 'Chibi', note: 'Pastel, bo tròn, có nhân vật',
+    bg: '#F4F0FC', nav: '#FFFFFF', card: '#FFFFFF', sunk: '#F8F5FE', border: '#E3DAF6', line: '#EEE7FA',
+    text: '#3B3355', muted: '#625A82', faint: '#6E6690', accent: '#6C4FD8', accentHex: '#8B6CF0', strong: '#6C4FD8', onStrong: '#FFFFFF',
+    ok: '#1F7A52', okSoft: '#DDF5E8', warn: '#9A5A06', warnSoft: '#FFEFD6', off: '#6E6690', offSoft: '#EFEBF7',
+    navActive: '#EDE6FF', r: '24px', rs: '14px', pill: '999px', font: 'Nunito, system-ui, sans-serif', head: "'Baloo 2', Nunito, system-ui, sans-serif",
+    mono: "'JetBrains Mono', ui-monospace, monospace", shadow: '0 4px 0 #E3DAF6', overlay: 'rgba(59,51,85,0.38)', input: '#F8F5FE',
+    swOn: '#8B6CF0', swOff: '#E3DAF6', knob: '#FFFFFF', h1: '32px',
+    pillOn: 'background:#EDE6FF;color:#5A3FC4;border:1px solid #C9B8FA',
+    pillOff: 'background:#FFFFFF;color:#6E6690;border:1px solid #E3DAF6',
+  },
+};
+
+const MODELS = ['Fable 5.2', 'Opus 5.5', 'Sonnet 5.5', 'Haiku 5.5'];
+const EFFORTS = ['low', 'medium', 'high', 'xhigh'];
+const KEEPS = ['Vĩnh viễn', '2 kỳ', '1 năm', '6 tháng'];
+
+const AGENTS = {
+  supervisor: { name: 'Supervisor', desc: 'Đánh giá grade roles theo tiêu chí, evidence và note của bạn', icon: ICON.award, color: '#E89BD8', model: 'Opus 5.5', effort: 'high' },
+  scribe: { name: 'Scribe', desc: 'Sửa chính tả, phân loại, tóm tắt log họp (bản đầy đủ + _summary)', icon: ICON.pen, color: '#4FD1C5', model: 'Haiku 5.5', effort: 'low' },
+  planner: { name: 'Planner', desc: 'Đọc nhật ký hằng ngày và đề xuất cập nhật plan để bạn duyệt', icon: ICON.list, color: '#7FB2FF', model: 'Sonnet 5.5', effort: 'medium' },
+  assistant: { name: 'Assistant', desc: 'Việc nhỏ: trích xuất 1on1, phân loại file inbox', icon: ICON.spark, color: '#C9CED8', model: 'Haiku 5.5', effort: 'low' },
+};
+
+const ROWS = {
+  jira: { name: 'Jira', desc: 'Task được giao cho bạn, trạng thái, hạn chót · ticket là START của lần chạy AIDD · ticket lớn gom sub-task.', config: 'MCP Atlassian · polling 2 phút · assignee = currentUser() · cột theo trạng thái · sprint chỉ hiện khi team dùng sprint', icon: ICON.jira },
+  git: { name: 'PR & CI', desc: 'PR chờ bạn review, PR do agent mở, trạng thái build và test. Repo trên GitHub.', config: 'GitHub CLI (gh) · danh sách PR · trạng thái CI · polling 5 phút', icon: ICON.branch },
+  cal: { name: 'Lịch Teams / Outlook', desc: 'Lịch họp trong ngày và trong kỳ.', config: 'Outlook trên máy · lịch trong ngày và trong kỳ · polling 5 phút', icon: ICON.cal },
+  transcript: { name: 'Transcript Teams', desc: 'Tự lấy transcript các cuộc họp bạn tạo. Họp do người khác tạo thì không lấy được: dashboard nhắc bạn tải file tay sau khi họp.', config: 'Graph · onlineMeetings/{id}/transcripts · .vtt', warn: 'Cần quyền OnlineMeetingTranscript.Read.All (có thể cần admin duyệt).', icon: ICON.mic },
+  hooks: { name: 'Claude Code hooks', desc: 'Sự kiện SessionStart / SubagentStart / Stop / Notification để biết agent nào tạo session nào.', config: 'POST http://127.0.0.1:4000/hooks/claude', icon: ICON.zap },
+  sessions: { name: 'Đọc transcript session', desc: 'Đọc file .jsonl để hiển thị chat, tool, token, chi phí, context của từng session.', config: '~/.claude/projects/**/*.jsonl', icon: ICON.file },
+  aidd: { name: 'Plugin AIDD', desc: 'Đọc plugin của từng team và .planning/ trong workspace để vẽ phase và bàn giao.', config: '2 team · aidd-game, aidd-platform', icon: ICON.puzzle },
+  logs: { name: 'Thư mục logs', desc: 'Theo dõi inbox/, phân loại và đổi tên file theo quy tắc.', config: '~/dev-cockpit/logs/inbox/', icon: ICON.folder },
+  mcp: { name: 'MCP server của dashboard', desc: 'Cho session tra cứu task, plan, evidence từ dashboard.', config: 'list_tasks · get_plan · search_logs', icon: ICON.plug },
+  nDone: { name: 'Phase / session hoàn thành', desc: 'Báo khi một agent xong phase, kèm file bàn giao.', icon: ICON.bell },
+  nConfirm: { name: 'AIDD chờ bạn xác nhận', desc: 'Báo khi plugin dừng chờ bạn xác nhận trong session.', icon: ICON.bell },
+  nFail: { name: 'Phase lỗi', desc: 'Báo khi agent dừng vì lỗi hoặc test thất bại.', icon: ICON.bell },
+  nMeet: { name: 'Họp sắp bắt đầu', desc: 'Nhắc trước 10 phút, kèm link Teams.', config: 'Nhắc trước: 10 phút', icon: ICON.cal },
+  nTranscript: { name: 'Cần tải transcript tay', desc: 'Báo sau khi họp xong với cuộc họp người khác tạo, hoặc khi lấy tự động bị lỗi.', icon: ICON.mic },
+  nPR: { name: 'PR chờ review / CI lỗi', desc: 'Báo khi có PR giao cho bạn review hoặc CI của PR do agent mở bị lỗi.', icon: ICON.branch },
+  nDue: { name: 'Ticket đến hạn', desc: 'Nhắc lúc 9:00 các ticket đến hạn trong ngày.', icon: ICON.jira },
+  chPush: { name: 'Kênh: Desktop', desc: 'Thông báo hệ điều hành, kể cả khi tab đang đóng.', icon: ICON.monitor },
+  chSound: { name: 'Kênh: Âm thanh', desc: 'Phát âm thanh khi có thông báo.', icon: ICON.sound },
+};
+const FLAG_DEFAULTS = { nDue: false, chSound: false };
+
+const LOGS = {
+  meeting: { name: 'Họp', color: '#B3A6FF', pattern: 'meeting_<tên cuộc họp>_yyyymmdd.md', by: 'Scribe', auto: true, summary: true, keep: 'Vĩnh viễn' },
+  sharing: { name: 'Sharing', color: '#5FD49C', pattern: 'sharing_<chủ đề>_yyyymmdd.md', by: 'Scribe', auto: true, summary: true, keep: 'Vĩnh viễn' },
+  oneonone: { name: '1on1', color: '#F2B33D', pattern: '1on1_<thành viên>_yyyymmdd.md', by: 'Scribe', auto: true, summary: true, keep: 'Vĩnh viễn' },
+  plan: { name: 'Plan', color: '#F5A97F', pattern: 'plan_<mô tả>_yyyymmdd.md', by: 'Planner', auto: true, summary: false, keep: 'Vĩnh viễn' },
+  note: { name: 'Ghi chú', color: '#4FD1C5', pattern: 'note_<mô tả>_yyyymmdd.md', by: 'Bạn · Scribe phân loại', auto: true, summary: false, keep: '2 kỳ' },
+  agent: { name: 'Lần chạy agent', color: '#7FB2FF', pattern: 'agent_<ticket>-<mô tả>_yyyymmdd.md', by: 'Tự động khi lần chạy kết thúc', auto: true, summary: true, keep: '1 năm' },
+  tool: { name: 'Hoạt động công cụ', color: '#C9CED8', pattern: 'tool_<công cụ>-activity_yyyymmdd.md', by: 'Tự động mỗi tuần', auto: true, summary: false, keep: '2 kỳ' },
+  grade: { name: 'Đánh giá grade', color: '#E89BD8', pattern: 'grade_eval_<kỳ>_<thành viên>_yyyymmdd.md', by: 'Supervisor', auto: true, summary: false, keep: 'Vĩnh viễn' },
+};
+
+const TEAMS = [
+  { name: 'Team Game', plugin: 'aidd-game', meta: '4 agent · gameboard-api, gameboard-web · quét lúc 09:02 20/11', agents: [['Team Lead', '#7FB2FF'], ['Design', '#B3A6FF'], ['Develop', '#5FD49C'], ['QA', '#F2B33D']] },
+  { name: 'Team Platform', plugin: 'aidd-platform', meta: '3 agent · platform-infra · quét lúc 17:40 18/11', agents: [['Team Lead', '#7FB2FF'], ['Develop', '#5FD49C'], ['QA', '#F2B33D']] },
+];
+
+const MODULES = [
+  { id: 'agents', name: 'Agent & phase', icon: ICON.agents, color: '#7FB2FF', role: 'lead',
+    desc: 'Theo dõi lần chạy AIDD theo ticket: phase, bàn giao giữa các agent, session Claude Code.',
+    summary: () => '2 team · hooks realtime · đọc transcript session',
+    sources: ['hooks', 'sessions', 'aidd'], logs: ['agent'], notify: ['nDone', 'nConfirm', 'nFail'], teams: true },
+  { id: 'tasks', name: 'Việc cá nhân', icon: ICON.tasks, color: '#F5A97F', role: 'planner', agent: 'planner',
+    desc: 'Việc riêng và plan theo kỳ. Planner đọc nhật ký hằng ngày rồi đề xuất cập nhật để bạn duyệt.',
+    summary: (c) => 'Planner · ' + c.model('planner') + ' · log plan và ghi chú', logs: ['plan', 'note'] },
+  { id: 'grade', name: 'Grade roles', icon: ICON.grade, color: '#E89BD8', role: 'supervisor', agent: 'supervisor',
+    desc: 'Tự đánh giá theo tiêu chí từng bậc, gom evidence từ log. Supervisor đề xuất mức đạt để bạn duyệt.',
+    summary: (c) => 'Supervisor · ' + c.model('supervisor') + ' · 6 bậc PE1+ → PE4', logs: ['grade'], criteria: true },
+  { id: 'jira', name: 'Jira', icon: ICON.jira, color: '#9CC2FF',
+    desc: 'Task được giao cho bạn, trạng thái, hạn chót. Hiện thành bảng trên Tổng quan.',
+    summary: () => 'MCP Atlassian · polling 2 phút', sources: ['jira'], notify: ['nDue'] },
+  { id: 'git', name: 'PR & CI', icon: ICON.branch, color: '#5FD49C',
+    desc: 'PR chờ bạn review, PR do agent mở, trạng thái build và test. Hiện trên Tổng quan.',
+    summary: () => 'GitHub CLI (gh) · polling 5 phút', sources: ['git'], notify: ['nPR'] },
+  { id: 'meetings', name: 'Lịch họp', icon: ICON.cal, color: '#B3A6FF', role: 'scribe', agent: 'scribe',
+    desc: 'Lịch họp trong ngày và trong kỳ, transcript Teams, log họp do Scribe viết.',
+    summary: (c) => 'Outlook · Transcript Teams · Scribe · ' + c.model('scribe'),
+    sources: ['cal', 'transcript'], logs: ['meeting', 'sharing', 'oneonone'], notify: ['nMeet', 'nTranscript'] },
+];
+
+const NAV = [
+  { label: 'Tổng quan', icon: ICON.grid },
+  { label: 'Agent & phase', icon: ICON.agents, module: 'agents', badge: '3' },
+  { label: 'Việc cá nhân', icon: ICON.tasks, module: 'tasks' },
+  { label: 'Grade roles', icon: ICON.grade, module: 'grade' },
+  { label: 'Jira', icon: ICON.jira, module: 'jira' },
+  { label: 'Lịch họp', icon: ICON.cal, module: 'meetings' },
+  { label: 'Module & cài đặt', icon: ICON.sliders, current: true },
+];
+
+const STORAGE = [
+  { name: 'Cơ sở dữ liệu', path: '~/dev-cockpit/data.db', size: '18 MB', icon: ICON.db, color: '#5FD49C' },
+  { name: 'Thư mục logs', path: '~/dev-cockpit/logs/', size: '54 file', icon: ICON.folder, color: '#F2B33D' },
+  { name: 'Thư mục xuất file', path: '~/dev-cockpit/exports/', size: '6 file', icon: ICON.download, color: '#7FB2FF' },
+  { name: 'Workspace AIDD', path: 'E:/work/gameboard-api · E:/work/gameboard-web', size: '2 repo', icon: ICON.puzzle, color: '#B3A6FF' },
+];
+
+const FLOW_SOURCES = [
+  ['Jira', 'jira'], ['PR & CI', 'git'], ['Lịch Outlook', 'meetings'], ['Transcript Teams', 'meetings'],
+  ['Claude Code hooks', 'agents'], ['Transcript session', 'agents'], ['Plugin AIDD', 'agents'], ['Thư mục logs', null],
+];
+const FLOW_OUTPUTS = [
+  ['Tổng quan', null], ['Agent & phase', 'agents'], ['Việc cá nhân', 'tasks'], ['Grade roles', 'grade'], ['Lịch họp', 'meetings'], ['MCP server', null],
+];
+
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+
+class Component extends DCLogic {
+  s() { return this.state || {}; }
+
+  renderVals() {
+    const st = this.s();
+    const t = THEMES[st.theme || this.props.theme || 'default'] || THEMES.default;
+    const chibi = t.id === 'chibi';
+    const offProp = String(this.props.off || '').split(',').map((x) => x.trim()).filter(Boolean);
+    const on = {};
+    MODULES.forEach((m) => { on[m.id] = !offProp.includes(m.id); });
+    Object.assign(on, st.on || {});
+    const flags = Object.assign({}, FLAG_DEFAULTS, st.flags || {});
+    const flag = (k) => flags[k] !== false;
+    const models = Object.assign({}, st.models || {});
+    const efforts = Object.assign({}, st.efforts || {});
+    const logState = st.logs || {};
+    const open = st.open !== undefined ? st.open : (this.props.open || null);
+    const ctx = { model: (id) => models[id] || AGENTS[id].model };
+
+    const set = (patch) => this.setState(patch);
+    const toggleFlag = (k) => set({ flags: Object.assign({}, flags, { [k]: !flag(k) }) });
+    const toggleModule = (id) => set({ on: Object.assign({}, on, { [id]: !on[id] }) });
+
+    const sw = (isOn) => ({
+      track: 'position:relative;display:inline-block;width:40px;height:24px;border-radius:999px;flex-shrink:0;transition:background .15s;background:' + (isOn ? t.swOn : t.swOff),
+      knob: 'position:absolute;top:3px;left:' + (isOn ? 19 : 3) + 'px;width:18px;height:18px;border-radius:50%;background:' + t.knob + ';box-shadow:0 1px 2px rgba(0,0,0,.3);transition:left .15s',
+    });
+    const chip = (tone) => 'font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;color:' + t[tone] + ';background:' + t[tone + 'Soft'];
+    const avatar = (color, size) => {
+      const px = size || 40;
+      return 'width:' + px + 'px;height:' + px + 'px;flex-shrink:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;' +
+        (chibi
+          ? 'border-radius:50%;color:' + t.text + ';background:' + hexA(color, 0.28) + ';border:2px solid ' + hexA(color, 0.55)
+          : 'border-radius:12px;color:' + color + ';background:' + hexA(color, 0.14) + ';border:1px solid ' + hexA(color, 0.38));
+    };
+    const pill = (active) => 'min-height:34px;padding:0 12px;border-radius:' + t.pill + ';font:inherit;font-size:12px;font-weight:700;cursor:pointer;' + (active ? t.pillOn : t.pillOff);
+
+    const S = {
+      root: 'position:relative;min-height:100vh;background:' + t.bg + ';color:' + t.text + ';font-family:' + t.font + ';display:flex;flex-wrap:wrap',
+      nav: 'flex:1 1 220px;background:' + t.nav + ';border-right:1px solid ' + t.line + ';padding:20px 14px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px' + (chibi ? ';border-radius:0 28px 28px 0' : ''),
+      logo: 'width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;' + (chibi ? 'border-radius:50%;background:#8B6CF0;color:#FFFFFF;font-family:' + t.head : 'border-radius:8px;background:#5B9BFF;color:#0E1014'),
+      brand: 'font-weight:700;font-size:16px;letter-spacing:-0.01em;font-family:' + t.head,
+      navBadge: 'font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;' + (chibi ? 'background:#EDE6FF;color:#5A3FC4' : 'background:rgba(91,155,255,0.16);color:#7FB2FF'),
+      navNote: 'margin:0 0 8px;padding:10px 12px;font-size:12px;line-height:1.45;border-radius:' + t.rs + ';color:' + t.muted + ';background:' + t.sunk + ';border:1px dashed ' + t.border,
+      themeBox: 'display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-top:1px solid ' + t.line,
+      navLabel: 'font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:' + t.faint,
+      main: 'flex:999 1 560px;min-width:0;padding:28px 32px 48px;box-sizing:border-box;display:flex;flex-direction:column;gap:28px',
+      h1: 'margin:0;font-size:' + t.h1 + ';font-weight:700;letter-spacing:-0.02em;font-family:' + t.head + ';line-height:1.15',
+      sub: 'margin:6px 0 0;font-size:14px;color:' + t.muted,
+      localChip: 'display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;font-size:12px;font-weight:700;' + (chibi ? 'background:#DDF5E8;border:2px solid #B5E8CF;color:#1F7A52' : 'background:rgba(76,195,138,0.10);border:1px solid rgba(76,195,138,0.35);color:#5FD49C'),
+      localDot: 'width:7px;height:7px;border-radius:50%;background:' + (chibi ? '#2BB673' : '#5FD49C'),
+      h2: 'margin:0;font-size:' + (chibi ? '20px' : '16px') + ';font-weight:700;font-family:' + t.head,
+      h3: 'margin:0;font-size:' + (chibi ? '17px' : '15px') + ';font-weight:700;font-family:' + t.head,
+      hint: 'margin:0;font-size:12px;color:' + t.faint,
+      desc: 'margin:0;font-size:13px;line-height:1.5;color:' + t.muted,
+      descTop: 'margin:4px 0 0;font-size:13px;line-height:1.5;color:' + t.muted,
+      modGrid: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px',
+      sharedGrid: 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(440px,100%),1fr));gap:14px;align-items:start',
+      card: 'background:' + t.card + ';border:' + (chibi ? '2px' : '1px') + ' solid ' + t.border + ';border-radius:' + t.r + ';box-shadow:' + t.shadow + ';padding:18px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;min-width:0',
+      cardWide: 'grid-column:1/-1;background:' + t.card + ';border:' + (chibi ? '2px' : '1px') + ' solid ' + t.border + ';border-radius:' + t.r + ';box-shadow:' + t.shadow + ';padding:18px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;min-width:0',
+      switchBtn: 'display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 4px;background:none;border:none;color:inherit;font:inherit;cursor:pointer',
+      switchOnly: 'display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;background:none;border:none;cursor:pointer;flex-shrink:0',
+      switchText: 'font-size:13px;font-weight:600;color:' + t.muted,
+      btn: 'display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:' + t.pill + ';border:' + (chibi ? '2px' : '1px') + ' solid ' + t.border + ';background:' + t.sunk + ';color:' + t.text + ';font:inherit;font-size:13px;font-weight:700;cursor:pointer',
+      btnSmall: 'display:inline-flex;align-items:center;min-height:34px;padding:0 12px;border-radius:' + t.pill + ';border:1px solid ' + t.border + ';background:' + t.sunk + ';color:' + t.text + ';font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap',
+      btnPrimary: 'display:inline-flex;align-items:center;min-height:40px;padding:0 20px;border-radius:' + t.pill + ';border:none;background:' + t.strong + ';color:' + t.onStrong + ';font:inherit;font-size:13px;font-weight:800;cursor:pointer' + (chibi ? ';box-shadow:0 3px 0 #4E36B0' : ''),
+      iconBtn: 'display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex-shrink:0;border-radius:' + t.pill + ';border:1px solid ' + t.border + ';background:' + t.sunk + ';color:' + t.muted + ';cursor:pointer',
+      row: 'display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;padding:12px 0;border-top:1px solid ' + t.line,
+      rowIcon: 'width:32px;height:32px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:' + (chibi ? '50%' : '9px') + ';color:' + t.accent + ';background:' + hexA(t.accentHex, 0.13),
+      rowName: 'font-size:14px;font-weight:700',
+      rowSize: 'font-weight:500;color:' + t.faint,
+      rowDesc: 'font-size:12px;line-height:1.5;color:' + t.muted,
+      rowMono: 'font-family:' + t.mono + ';font-size:11.5px;line-height:1.5;color:' + t.faint + ';overflow-wrap:anywhere',
+      rowMonoStrong: 'font-family:' + t.mono + ';font-size:12.5px;font-weight:500;color:' + t.text + ';overflow-wrap:anywhere',
+      rowWarn: 'font-size:12px;line-height:1.5;color:' + t.warn,
+      select: 'min-height:36px;padding:0 10px;border-radius:' + t.rs + ';border:1px solid ' + t.border + ';background:' + t.input + ';color:' + t.text + ';font:inherit;font-size:13px;font-weight:600',
+      agentRow: 'display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 0;border-top:1px solid ' + t.line,
+      sectionLabel: 'font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:' + t.faint + ';padding-bottom:4px',
+      hub: 'display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 16px;font-size:13px;font-weight:800;border-radius:' + t.r + ';font-family:' + t.head + ';' + (chibi ? 'background:#EDE6FF;color:#3B3355;border:2px solid #C9B8FA' : 'background:#1E2330;color:#E7E9EE;border:1px solid #343A47'),
+      hubSub: 'font-family:' + t.mono + ';font-size:11px;font-weight:500;color:' + t.faint,
+      overlay: 'position:absolute;inset:0;z-index:30;background:' + t.overlay + ';display:flex;justify-content:center;align-items:flex-start;padding:84px 16px 40px;box-sizing:border-box',
+      dialog: 'width:100%;max-width:740px;background:' + t.card + ';border:' + (chibi ? '2px' : '1px') + ' solid ' + t.border + ';border-radius:' + (chibi ? '28px' : '16px') + ';box-shadow:' + (chibi ? '0 6px 0 #E3DAF6, 0 24px 60px rgba(59,51,85,.18)' : '0 24px 80px rgba(0,0,0,.55)') + ';display:flex;flex-direction:column;overflow:hidden',
+      popHead: 'display:flex;align-items:flex-start;gap:14px;padding:20px 22px;border-bottom:1px solid ' + t.line,
+      popTitle: 'margin:0;font-size:' + (chibi ? '24px' : '20px') + ';font-weight:700;font-family:' + t.head,
+      popBody: 'display:flex;flex-direction:column;gap:22px;padding:18px 22px 22px',
+      popFoot: 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:14px 22px;border-top:1px solid ' + t.line + ';background:' + t.sunk,
+      innerBox: 'display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:' + t.rs + ';background:' + t.sunk + ';border:1px solid ' + t.border,
+      levelChip: 'font-family:' + t.mono + ';font-size:12px;font-weight:700;padding:4px 10px;border-radius:' + t.pill + ';' + (chibi ? 'background:#FDE7F3;color:#9B2C6B;border:1px solid #F6C4DF' : 'background:rgba(232,155,216,0.12);color:#E89BD8;border:1px solid rgba(232,155,216,0.35)'),
+    };
+
+    const row = (k) => {
+      const r = ROWS[k];
+      const isOn = flag(k);
+      return Object.assign({ name: r.name, desc: r.desc, icon: r.icon, config: r.config || '', hasConfig: Boolean(r.config), warn: r.warn || '', hasWarn: Boolean(r.warn) && isOn,
+        on: isOn, label: (isOn ? 'Tắt ' : 'Bật ') + r.name, toggle: () => toggleFlag(k) }, sw(isOn));
+    };
+    const agentVm = (id) => {
+      const a = AGENTS[id];
+      const isOn = flag('ag_' + id);
+      const model = ctx.model(id);
+      const effort = efforts[id] || a.effort;
+      return Object.assign({ name: a.name, desc: a.desc, icon: a.icon, role: id,
+        mood: isOn ? 'idle' : 'sleep', showChibi: chibi, showIcon: !chibi, avatarStyle: avatar(a.color, 40),
+        model, modelLabel: 'Model của ' + a.name, effortLabel: 'Mức suy nghĩ của ' + a.name,
+        setModel: (e) => set({ models: Object.assign({}, models, { [id]: e.target.value }) }),
+        efforts: EFFORTS.map((lv) => ({ label: lv, active: lv === effort, style: pill(lv === effort),
+          pick: () => set({ efforts: Object.assign({}, efforts, { [id]: lv }) }) })),
+        on: isOn, switchLabel: (isOn ? 'Tắt agent ' : 'Bật agent ') + a.name, toggle: () => toggleFlag('ag_' + id) }, sw(isOn));
+    };
+    const logVm = (id) => {
+      const base = LOGS[id];
+      const cur = Object.assign({ auto: base.auto, summary: base.summary, keep: base.keep }, logState[id] || {});
+      const upd = (patch) => set({ logs: Object.assign({}, logState, { [id]: Object.assign({}, cur, patch) }) });
+      return { name: base.name, pattern: base.pattern, by: 'Ghi bởi: ' + base.by, auto: cur.auto, summary: cur.summary, keep: cur.keep,
+        dot: 'width:10px;height:10px;margin-top:5px;border-radius:50%;flex-shrink:0;background:' + base.color,
+        autoStyle: pill(cur.auto), summaryStyle: pill(cur.summary), keepLabel: 'Thời gian giữ log ' + base.name,
+        toggleAuto: () => upd({ auto: !cur.auto }), toggleSummary: () => upd({ summary: !cur.summary }),
+        setKeep: (e) => upd({ keep: e.target.value }) };
+    };
+
+    const modules = MODULES.map((m) => {
+      const isOn = on[m.id];
+      return Object.assign({
+        name: m.name, desc: m.desc, icon: m.icon, role: m.role || '', titleId: 'mod-' + m.id,
+        showChibi: chibi && Boolean(m.role), showIcon: !(chibi && m.role), mood: isOn ? 'idle' : 'sleep',
+        mascotStyle: 'width:56px;height:65px;flex-shrink:0;border-radius:18px;background:' + hexA(m.color, 0.2) + ';display:flex;align-items:flex-end;justify-content:center;overflow:hidden',
+        avatarStyle: avatar(m.color, chibi ? 56 : 40),
+        chip: isOn ? 'Đang bật' : 'Đang tắt', chipStyle: chip(isOn ? 'ok' : 'off'),
+        summary: isOn ? m.summary(ctx) : 'Ẩn khỏi menu · job nền dừng · dữ liệu giữ nguyên',
+        summaryStyle: 'margin:0;font-family:' + t.mono + ';font-size:11.5px;line-height:1.5;color:' + t.faint + ';padding:8px 10px;border-radius:' + t.rs + ';background:' + t.sunk + (isOn ? '' : ';border:1px dashed ' + t.border),
+        cardStyle: S.card + (isOn ? '' : ';border-style:dashed;background:' + (chibi ? '#FBFAFE' : '#101217')),
+        on: isOn, switchLabel: (isOn ? 'Tắt module ' : 'Bật module ') + m.name, switchText: isOn ? 'Đang bật' : 'Đang tắt',
+        toggle: () => toggleModule(m.id), openSettings: () => set({ open: m.id }), settingsLabel: 'Cài đặt ' + m.name,
+      }, sw(isOn));
+    });
+
+    const offNames = MODULES.filter((m) => !on[m.id]).map((m) => m.name);
+
+    const nav = NAV.filter((n) => !n.module || on[n.module]).map((n) => ({
+      label: n.label, icon: n.icon, href: n.current ? '#modules' : '#', current: n.current ? 'page' : 'false',
+      hasBadge: Boolean(n.badge), badge: n.badge || '',
+      style: 'display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:' + (chibi ? '999px' : '8px') + ';text-decoration:none;font-size:14px;font-weight:' + (chibi ? '700' : '500') + ';' +
+        (n.current ? 'background:' + t.navActive + ';color:' + t.text : 'color:' + t.muted),
+    }));
+
+    const themes = ['default', 'chibi'].map((id) => {
+      const th = THEMES[id];
+      const active = th.id === t.id;
+      const c = id === 'chibi';
+      return {
+        label: th.label, note: th.note, active, state: active ? 'Đang dùng' : 'Chọn',
+        pick: () => set({ theme: id }),
+        segStyle: 'flex:1;min-height:36px;padding:0 10px;border-radius:' + t.pill + ';font:inherit;font-size:12px;font-weight:700;cursor:pointer;' + (active ? t.pillOn : t.pillOff),
+        tileStyle: 'display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px;text-align:left;border-radius:' + t.rs + ';cursor:pointer;font:inherit;color:' + t.text + ';background:' + t.sunk + ';border:2px solid ' + (active ? t.strong : t.border),
+        previewStyle: 'display:flex;width:100%;height:84px;overflow:hidden;border-radius:' + (c ? '14px' : '6px') + ';background:' + th.bg + ';border:1px solid ' + th.border,
+        pvNav: 'width:26%;background:' + th.nav + ';border-right:1px solid ' + th.line,
+        pvBar: 'height:8px;width:55%;border-radius:4px;background:' + (c ? '#B9A6F7' : '#3A4150'),
+        pvCard: 'flex:1;height:22px;border-radius:' + (c ? '10px' : '4px') + ';background:' + th.card + ';border:1px solid ' + th.border,
+        pvCardWide: 'height:18px;border-radius:' + (c ? '10px' : '4px') + ';background:' + (c ? '#FDE7F3' : '#1E2330'),
+        nameStyle: 'font-size:14px;font-weight:800;font-family:' + t.head,
+        stateStyle: chip(active ? 'ok' : 'off'),
+        noteStyle: 'font-size:12px;color:' + t.muted,
+      };
+    });
+
+    const flowChip = (label, mod) => {
+      const live = !mod || on[mod];
+      return { label: live ? label : label + ' · tắt',
+        style: 'font-size:12px;font-weight:700;padding:5px 10px;border-radius:' + t.pill + ';white-space:nowrap;' +
+          (live ? 'color:' + t.text + ';background:' + t.sunk + ';border:1px solid ' + t.border : 'color:' + t.faint + ';background:transparent;border:1px dashed ' + t.border) };
+    };
+
+    let pop = {};
+    const pm = MODULES.find((m) => m.id === open);
+    if (pm) {
+      const isOn = on[pm.id];
+      pop = Object.assign({
+        name: pm.name, desc: pm.desc, icon: pm.icon, role: pm.role || '',
+        showChibi: chibi && Boolean(pm.role), showIcon: !(chibi && pm.role), mood: isOn ? 'idle' : 'sleep',
+        mascotStyle: 'width:60px;height:70px;flex-shrink:0;border-radius:20px;background:' + hexA(pm.color, 0.2) + ';display:flex;align-items:flex-end;justify-content:center;overflow:hidden',
+        avatarStyle: avatar(pm.color, 44),
+        on: isOn, switchLabel: (isOn ? 'Tắt module ' : 'Bật module ') + pm.name, switchText: isOn ? 'Module đang bật' : 'Module đang tắt',
+        toggle: () => toggleModule(pm.id),
+        moduleNote: isOn ? 'Tắt: ẩn khỏi menu và Tổng quan, dừng job nền. Dữ liệu giữ nguyên.' : 'Đang ẩn khỏi menu. Bật lại là thấy đủ dữ liệu cũ.',
+        moduleBoxStyle: 'display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 14px;border-radius:' + t.rs + ';background:' + t.sunk + ';border:1px solid ' + t.border,
+        hasAgent: Boolean(pm.agent), agents: pm.agent ? [agentVm(pm.agent)] : [],
+        criteria: Boolean(pm.criteria), levels: ['PE1+', 'PE2', 'PE2+', 'PE3', 'PE3+', 'PE4'], criteriaChip: chip('warn'),
+        teams: Boolean(pm.teams),
+        teamRows: TEAMS.map((tm) => ({ name: tm.name, plugin: tm.plugin, meta: tm.meta,
+          rescanLabel: 'Quét lại plugin của ' + tm.name, sessionLabel: 'Mở session Claude Code của ' + tm.name,
+          agents: tm.agents.map(([label, color]) => ({ label,
+            style: 'font-size:12px;font-weight:700;padding:3px 10px;border-radius:' + t.pill + ';' + (chibi ? 'color:' + t.text + ';background:' + hexA(color, 0.25) : 'color:' + color + ';background:' + hexA(color, 0.14)) })) })),
+        hasSources: Boolean(pm.sources), sources: (pm.sources || []).map(row),
+        hasLogs: Boolean(pm.logs), logs: (pm.logs || []).map(logVm),
+        hasNotify: Boolean(pm.notify), notify: (pm.notify || []).map(row),
+      }, sw(isOn));
+    }
+
+    return {
+      S, icons: ICON, nav, themes, modules, models: MODELS, keeps: KEEPS,
+      hasOff: offNames.length > 0,
+      offNote: offNames.length + ' module đang tắt: ' + offNames.join(', ') + '. Bật lại ở Module & cài đặt.',
+      modCount: (MODULES.length - offNames.length) + '/' + MODULES.length + ' module đang bật',
+      sharedAgents: [agentVm('assistant')],
+      storage: STORAGE.map((r) => ({ name: r.name, path: r.path, size: r.size, icon: r.icon, changeLabel: 'Đổi ' + r.name,
+        iconStyle: 'width:32px;height:32px;display:flex;align-items:center;justify-content:center;flex-shrink:0;border-radius:' + (chibi ? '50%' : '9px') + ';color:' + (chibi ? t.text : r.color) + ';background:' + hexA(r.color, chibi ? 0.25 : 0.13) })),
+      sharedSources: ['logs', 'mcp'].map(row),
+      channels: ['chPush', 'chSound'].map(row),
+      sharedLogs: [logVm('tool')],
+      flow: { arrow: chibi ? '#B9A6F7' : '#4A5160', sources: FLOW_SOURCES.map(([l, m]) => flowChip(l, m)), outputs: FLOW_OUTPUTS.map(([l, m]) => flowChip(l, m)) },
+      hasPop: Boolean(pm), pop, close: () => set({ open: null }),
+    };
+  }
+}
+</script>
+</body>
+</html>

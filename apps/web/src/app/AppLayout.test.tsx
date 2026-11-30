@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS, type ModuleId } from '@dev-cockpit/shared';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -36,7 +37,7 @@ describe('main navigation', () => {
       '/agents',
       '/tasks',
       '/grade',
-      '/#jira-title',
+      '/jira',
       '/meetings',
       '/settings',
     ]);
@@ -48,13 +49,10 @@ describe('main navigation', () => {
       .getAllByRole('link')
       .filter((link) => link.getAttribute('aria-current') === 'page');
     expect(current.map((link) => link.textContent)).toEqual(['Module & cài đặt']);
-    expect(current[0]).toHaveStyle({ background: '#1E2330' });
+    expect(current[0]?.getAttribute('style')).toContain('#1E2330');
   });
 
-  it('marks Overview on Overview, and Jira instead once the Jira section was chosen', async () => {
-    // jsdom has no layout, so no scrollIntoView.
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
+  it('marks Jira on its own screen, and Overview no longer', async () => {
     const user = userEvent.setup();
     renderApp('/');
     const jira = () => within(mainNav()).getByRole('link', { name: 'Jira' });
@@ -63,15 +61,10 @@ describe('main navigation', () => {
     expect(overview()).toHaveAttribute('aria-current', 'page');
 
     await user.click(jira());
-    expect(jira()).toHaveAttribute('aria-current', 'location');
-    expect(jira()).toHaveStyle({ background: '#1E2330' });
+    expect(jira()).toHaveAttribute('aria-current', 'page');
+    // Styles are theme variables with the design colour as fallback (jsdom does not resolve var()).
+    expect(jira().getAttribute('style')).toContain('#1E2330');
     expect(overview()).not.toHaveAttribute('aria-current');
-
-    await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
-
-    await user.click(overview());
-    expect(overview()).toHaveAttribute('aria-current', 'page');
-    expect(jira()).not.toHaveAttribute('aria-current');
   });
 
   it('navigates to each page', async () => {
@@ -110,6 +103,65 @@ describe('main navigation', () => {
     expect(within(mainNav()).getByRole('link', { name: /Agent & phase/ })).toHaveTextContent(
       'Agent & phase3',
     );
+  });
+});
+
+describe('switched-off modules', () => {
+  const withModulesOff = (...ids: ModuleId[]) =>
+    stubApi({
+      '/api/settings': {
+        ...DEFAULT_SETTINGS,
+        modules: { ...DEFAULT_SETTINGS.modules, ...Object.fromEntries(ids.map((id) => [id, false])) },
+      },
+    });
+
+  it('hides their menu entries and says which modules are off', async () => {
+    withModulesOff('grade', 'meetings');
+    renderApp('/settings');
+    expect(
+      await screen.findByText('2 module đang tắt: Grade roles, Lịch họp. Bật lại ở Module & cài đặt.'),
+    ).toBeInTheDocument();
+    const links = within(mainNav()).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Tổng quan',
+      'Agent & phase',
+      'Việc cá nhân',
+      'Jira',
+      'Module & cài đặt',
+    ]);
+  });
+
+  it('shows no note while every module is on', async () => {
+    renderApp('/settings');
+    await screen.findByRole('heading', { level: 1, name: 'Module & cài đặt' });
+    expect(screen.queryByText(/module đang tắt/)).not.toBeInTheDocument();
+  });
+
+  it('sends the address of a switched-off module to Overview', async () => {
+    withModulesOff('grade');
+    renderApp('/grade');
+    expect(await screen.findByRole('heading', { level: 1, name: /Tổng quan hôm nay/ })).toBeInTheDocument();
+  });
+});
+
+describe('theme', () => {
+  it('applies the chosen theme to the whole page', async () => {
+    stubApi({ '/api/settings': { ...DEFAULT_SETTINGS, appearance: { theme: 'chibi' } } });
+    renderApp('/settings');
+    await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBe('chibi'));
+    expect(within(mainNav()).getByRole('button', { name: 'Chibi' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('saves the choice made in the menu', async () => {
+    const user = userEvent.setup();
+    renderApp('/settings');
+    const group = within(mainNav()).getByRole('group', { name: 'Giao diện' });
+    expect(within(group).getByRole('button', { name: 'Mặc định' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(group).getByRole('button', { name: 'Chibi' }));
+    const patch = vi
+      .mocked(fetch)
+      .mock.calls.find(([url, init]) => url === '/api/settings' && init?.method === 'PATCH');
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ appearance: { theme: 'chibi' } });
   });
 });
 

@@ -1,18 +1,24 @@
 import {
   LOG_CATEGORY_IDS,
+  MODULE_IDS,
+  isToggleLive,
   type EffortLevel,
+  type GradeCriteriaFile,
   type IntegrationStatus,
   type LogCategoryId,
   type LogKeep,
   type ModelName,
+  type ModuleId,
   type OwnAgentId,
   type Settings,
   type StorageInfo,
   type StorageRow,
   type StorageTarget,
   type Team,
+  type ThemeId,
   type ToggleId,
 } from '@dev-cockpit/shared';
+import { MODULE_LABELS } from '../../app/modules';
 import { hexA } from '../../lib/design';
 import { ICONS as I } from '../../lib/icons';
 
@@ -25,6 +31,10 @@ export interface SettingsData {
   integrations: IntegrationStatus[];
   /** Address of the local server, e.g. `127.0.0.1:4000`. */
   address: string;
+  /** The Grade criteria file; null until loaded. */
+  criteria: GradeCriteriaFile | null;
+  /** True in the Chibi theme: modules and agents show their character. */
+  chibi?: boolean;
 }
 
 export interface SettingsActions {
@@ -36,6 +46,9 @@ export interface SettingsActions {
   addTeam(): void;
   rescanTeam(id: string): void;
   openTeamSession(id: string): void;
+  toggleModule(id: ModuleId): void;
+  openCriteriaFile(): void;
+  setTheme(theme: ThemeId): void;
 }
 
 const BLUE = '#7FB2FF';
@@ -67,7 +80,7 @@ export function formatScanTime(iso: string): string {
 const FLOW = { cx0: 350, cw: 220, top: 166, ch: 150 };
 
 function buildFlow(data: SettingsData, actions: SettingsActions) {
-  const { on } = data.settings;
+  const { on, modules } = data.settings;
   const agentCount = data.teams.reduce((sum, team) => sum + team.agents.length, 0);
   const notifyOn =
     (on.nDone || on.nConfirm || on.nFail || on.nMeet || on.nTranscript || on.nPR || on.nDue) &&
@@ -85,9 +98,9 @@ function buildFlow(data: SettingsData, actions: SettingsActions) {
   ];
   const outputs: [string, string, string, boolean, ToggleId | null][] = [
     ['Dashboard', 'React · realtime', I.grid, true, null],
-    ['Agent Supervisor', 'grade roles', I.award, on.supervisor, 'supervisor'],
-    ['Agent Scribe', 'log họp', I.pen, on.scribe, 'scribe'],
-    ['Agent Planner', 'cập nhật plan', I.list, on.planner, 'planner'],
+    ['Agent Supervisor', 'grade roles', I.award, on.supervisor && modules.grade, 'supervisor'],
+    ['Agent Scribe', 'log họp', I.pen, on.scribe && modules.meetings, 'scribe'],
+    ['Agent Planner', 'cập nhật plan', I.list, on.planner && modules.tasks, 'planner'],
     ['Agent Assistant', 'gợi ý trong ngày', I.spark, on.assistant, 'assistant'],
     ['MCP server', 'cho các session', I.plug, on.mcp, 'mcp'],
     ['Thông báo', 'desktop', I.bell, notifyOn, 'chPush'],
@@ -156,10 +169,12 @@ function buildFlow(data: SettingsData, actions: SettingsActions) {
     });
   }
 
+  // A source of a switched-off module is drawn as off, like a source that is switched off itself.
+  const live = (id: ToggleId): boolean => isToggleLive(data.settings, id);
   sources.forEach(([id, name, sub, icon], i) => {
     const y = 52 + i * 52;
-    node(32, y, name, sub, icon, on[id], () => actions.toggle(id));
-    edge(242, y + 24, FLOW.cx0, centerY + (i - 3.5) * 14, on[id]);
+    node(32, y, name, sub, icon, live(id), () => actions.toggle(id));
+    edge(242, y + 24, FLOW.cx0, centerY + (i - 3.5) * 14, live(id));
   });
   outputs.forEach(([name, sub, icon, isOn, toggleId], j) => {
     const y = 52 + j * 52;
@@ -170,7 +185,7 @@ function buildFlow(data: SettingsData, actions: SettingsActions) {
   return {
     edges,
     nodes,
-    srcOn: `${sources.filter(([id]) => on[id]).length}/${sources.length}`,
+    srcOn: `${sources.filter(([id]) => live(id)).length}/${sources.length}`,
     outOn: `${outputs.filter(([, , , isOn]) => isOn).length}/${outputs.length}`,
   };
 }
@@ -186,7 +201,7 @@ const STORAGE_ROWS: Record<StorageRow['id'], { name: string; note: string; icon:
   },
   logs: {
     name: 'Thư mục logs',
-    note: 'Mỗi mục có thư mục, quy tắc tên và thời gian giữ riêng · xem “Log theo mục” bên dưới',
+    note: 'Mỗi mục có thư mục, quy tắc tên và thời gian giữ riêng · xem log trong popup Cài đặt của từng module',
     icon: I.folder,
     color: '#F2B33D',
   },
@@ -385,9 +400,32 @@ function buildOwnAgents(data: SettingsData, actions: SettingsActions) {
       setEffort: (effort: EffortLevel) => actions.setEffort(id, effort),
       toggle: () => actions.toggle(id),
       avatarStyle: `width:40px;height:40px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:${color};background:${hexA(color, 0.14)};border:1px solid ${hexA(color, 0.38)}`,
+      /** Chibi theme: the agent's character, asleep while the agent is off. */
+      look: data.chibi ? { role: id, mood: isOn ? ('idle' as const) : ('sleep' as const) } : null,
       ...switchStyles(isOn),
     };
   });
+}
+
+/** The character of a module that has its own agent (Chibi theme). */
+const MODULE_MASCOT: Partial<Record<ModuleId, OwnAgentId | 'lead'>> = {
+  agents: 'lead',
+  tasks: 'planner',
+  grade: 'supervisor',
+  meetings: 'scribe',
+};
+
+/** The module's character in a tinted box, asleep while the module is off; null outside Chibi. */
+function mascotOf(data: SettingsData, id: ModuleId, color: string, isOn: boolean, size: number) {
+  const role = MODULE_MASCOT[id];
+  if (!data.chibi || !role) return null;
+  return {
+    role,
+    mood: isOn ? ('idle' as const) : ('sleep' as const),
+    size,
+    // Shown in the Chibi theme only, so the box keeps these colours (rendered with cssRaw).
+    boxStyle: `width:${size}px;height:${Math.round((size * 140) / 120) + 2}px;flex-shrink:0;border-radius:18px;background:${hexA(color, 0.2)};display:flex;align-items:flex-end;justify-content:center;overflow:hidden`,
+  };
 }
 
 // ---- Data sources and notifications -----------------------------------------------------------
@@ -405,7 +443,7 @@ interface ItemSpec {
   icon: string;
 }
 
-function buildGroups(data: SettingsData, actions: SettingsActions) {
+function buildItems(data: SettingsData, actions: SettingsActions) {
   const { on } = data.settings;
   const statusOf = new Map(data.integrations.map((status) => [status.id, status]));
 
@@ -585,22 +623,281 @@ function buildGroups(data: SettingsData, actions: SettingsActions) {
     },
   ];
 
-  return [
-    { title: 'Nguồn dữ liệu', anchor: 'sec-src', items: sources.map(item) },
-    { title: 'Thông báo', anchor: 'sec-notify', items: notifications.map(item) },
-  ];
+  return [...sources, ...notifications].map(item);
+}
+
+// ---- Modules ----------------------------------------------------------------------------------
+
+interface ModuleSpec {
+  id: ModuleId;
+  icon: string;
+  color: string;
+  desc: string;
+  summary: (data: SettingsData) => string;
+  /** What the settings popup of the module holds (spec/SPEC-modules.md). */
+  own?: OwnAgentId;
+  teams?: boolean;
+  criteria?: boolean;
+  sources?: ToggleId[];
+  notify?: ToggleId[];
+  logs?: LogCategoryId[];
+}
+
+export const MODULE_SPECS: ModuleSpec[] = [
+  {
+    id: 'agents',
+    icon: I.cpu,
+    color: '#7FB2FF',
+    desc: 'Theo dõi lần chạy AIDD theo ticket: phase, bàn giao giữa các agent, session Claude Code.',
+    summary: (data) => `${data.teams.length} team · hooks realtime · đọc transcript session`,
+    teams: true,
+    sources: ['hooks', 'sessions', 'aidd'],
+    notify: ['nDone', 'nConfirm', 'nFail'],
+    logs: ['agent'],
+  },
+  {
+    id: 'tasks',
+    icon: I.list,
+    color: '#F5A97F',
+    desc: 'Việc riêng và plan theo kỳ. Planner đọc nhật ký hằng ngày rồi đề xuất cập nhật để bạn duyệt.',
+    summary: (data) => `Planner · ${data.settings.models.planner} · log plan và ghi chú`,
+    own: 'planner',
+    logs: ['plan', 'note'],
+  },
+  {
+    id: 'grade',
+    icon: I.award,
+    color: '#E89BD8',
+    desc: 'Tự đánh giá theo tiêu chí từng bậc, gom evidence từ log. Supervisor đề xuất mức đạt để bạn duyệt.',
+    summary: (data) => `Supervisor · ${data.settings.models.supervisor} · 6 bậc PE1+ → PE4`,
+    own: 'supervisor',
+    criteria: true,
+    logs: ['grade'],
+  },
+  {
+    id: 'jira',
+    icon: I.jira,
+    color: '#9CC2FF',
+    desc: 'Task được giao cho bạn, trạng thái, hạn chót. Hiện thành bảng trên Tổng quan.',
+    summary: () => 'MCP Atlassian · polling 2 phút',
+    sources: ['jira'],
+    notify: ['nDue'],
+  },
+  {
+    id: 'git',
+    icon: I.branch,
+    color: '#5FD49C',
+    desc: 'PR chờ bạn review, PR do agent mở, trạng thái build và test. Hiện trên Tổng quan.',
+    summary: () => 'GitHub CLI (gh) · polling 5 phút',
+    sources: ['git'],
+    notify: ['nPR'],
+  },
+  {
+    id: 'meetings',
+    icon: I.cal,
+    color: '#B3A6FF',
+    desc: 'Lịch họp trong ngày và trong kỳ, transcript Teams, log họp do Scribe viết.',
+    summary: (data) => `Outlook · Transcript Teams · Scribe · ${data.settings.models.scribe}`,
+    own: 'scribe',
+    sources: ['cal', 'transcript'],
+    notify: ['nMeet', 'nTranscript'],
+    logs: ['meeting', 'sharing', 'oneonone'],
+  },
+];
+
+const SMALL_TRACK =
+  'position:relative;display:inline-block;width:40px;height:24px;border-radius:999px;flex-shrink:0;background:';
+const SMALL_KNOB =
+  'position:absolute;top:3px;width:18px;height:18px;border-radius:50%;background:#FFFFFF;box-shadow:0 1px 2px rgba(0,0,0,0.3);left:';
+
+/** The switch of a module: its card and the top of its popup. */
+export function moduleSwitch(id: ModuleId, isOn: boolean, actions: SettingsActions) {
+  const name = MODULE_LABELS[id];
+  return {
+    checked: isOn,
+    switchLabel: `${isOn ? 'Tắt' : 'Bật'} module ${name}`,
+    trackStyle: SMALL_TRACK + (isOn ? '#5B9BFF' : '#2A2F3A'),
+    knobStyle: SMALL_KNOB + (isOn ? '19px' : '3px'),
+    toggle: () => actions.toggleModule(id),
+  };
+}
+
+export function moduleAvatarStyle(color: string): string {
+  return `width:40px;height:40px;flex-shrink:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:12px;color:${color};background:${hexA(color, 0.14)};border:1px solid ${hexA(color, 0.38)}`;
+}
+
+const CARD =
+  'border:1px solid #262A33;border-radius:14px;padding:18px;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;min-width:0;';
+
+function buildModules(data: SettingsData, actions: SettingsActions) {
+  const { modules } = data.settings;
+  return MODULE_SPECS.map((spec) => {
+    const isOn = modules[spec.id];
+    const chipColor = isOn ? '#5FD49C' : '#A0A8B6';
+    return {
+      id: spec.id,
+      name: MODULE_LABELS[spec.id],
+      desc: spec.desc,
+      icon: spec.icon,
+      titleId: `mod-${spec.id}`,
+      avatarStyle: moduleAvatarStyle(spec.color),
+      chip: isOn ? 'Đang bật' : 'Đang tắt',
+      chipStyle: `font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;color:${chipColor};background:${hexA(chipColor, 0.14)}`,
+      summary: isOn ? spec.summary(data) : 'Ẩn khỏi menu · job nền dừng · dữ liệu giữ nguyên',
+      summaryStyle:
+        'margin:0;font-family:JetBrains Mono,monospace;font-size:11.5px;line-height:1.5;color:#8A93A2;padding:8px 10px;border-radius:8px;background:#0D0F13' +
+        (isOn ? '' : ';border:1px dashed #262A33'),
+      cardStyle: CARD + (isOn ? 'background:#12141A' : 'background:#101217;border-style:dashed'),
+      switchText: isOn ? 'Đang bật' : 'Đang tắt',
+      settingsLabel: `Cài đặt ${MODULE_LABELS[spec.id]}`,
+      mascot: mascotOf(data, spec.id, spec.color, isOn, 56),
+      ...moduleSwitch(spec.id, isOn, actions),
+    };
+  });
+}
+
+const byId = <T extends { id: string }>(rows: T[], ids: readonly string[]): T[] =>
+  ids.map((id) => rows.find((row) => row.id === id)).filter((row): row is T => row !== undefined);
+
+// ---- Appearance -------------------------------------------------------------------------------
+
+/** The two tiles of "Giao diện", each a small picture of its theme. */
+const THEMES: {
+  id: ThemeId;
+  label: string;
+  note: string;
+  colors: { bg: string; nav: string; card: string; border: string; bar: string; wide: string };
+  radius: string;
+  radiusOuter: string;
+}[] = [
+  {
+    id: 'default',
+    label: 'Mặc định',
+    note: 'Tối, gọn, như hiện tại',
+    colors: {
+      bg: '#0E1014',
+      nav: '#12141A',
+      card: '#12141A',
+      border: '#262A33',
+      bar: '#3A4150',
+      wide: '#1E2330',
+    },
+    radius: '4px',
+    radiusOuter: '6px',
+  },
+  {
+    id: 'chibi',
+    label: 'Chibi',
+    note: 'Pastel, bo tròn, có nhân vật',
+    colors: {
+      bg: '#F4F0FC',
+      nav: '#FFFFFF',
+      card: '#FFFFFF',
+      border: '#E3DAF6',
+      bar: '#B9A6F7',
+      wide: '#FDE7F3',
+    },
+    radius: '10px',
+    radiusOuter: '14px',
+  },
+];
+
+function buildThemes(data: SettingsData, actions: SettingsActions) {
+  return THEMES.map((theme) => {
+    const active = data.settings.appearance.theme === theme.id;
+    const chipColor = active ? '#5FD49C' : '#A0A8B6';
+    const c = theme.colors;
+    return {
+      id: theme.id,
+      label: theme.label,
+      note: theme.note,
+      pressed: active,
+      state: active ? 'Đang dùng' : 'Chọn',
+      pick: () => actions.setTheme(theme.id),
+      stateStyle: `font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;color:${chipColor};background:${hexA(chipColor, 0.14)}`,
+      tileStyle: `display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px;text-align:left;border-radius:8px;cursor:pointer;font:inherit;color:#E7E9EE;background:#0D0F13;border:2px solid ${active ? '#5B9BFF' : '#262A33'}`,
+      // The pictures keep their own colours in every theme: the content renders them with cssRaw().
+      previewStyle: `display:flex;width:100%;height:84px;overflow:hidden;border-radius:${theme.radiusOuter};background:${c.bg};border:1px solid ${c.border}`,
+      pvNav: `width:26%;background:${c.nav};border-right:1px solid ${c.border}`,
+      pvBar: `height:8px;width:55%;border-radius:4px;background:${c.bar}`,
+      pvCard: `flex:1;height:22px;border-radius:${theme.radius};background:${c.card};border:1px solid ${c.border}`,
+      pvWide: `height:18px;border-radius:${theme.radius};background:${c.wide}`,
+    };
+  });
+}
+
+/** The settings popup of each module: its switch, then only the settings that belong to it. */
+function buildPopups(
+  data: SettingsData,
+  actions: SettingsActions,
+  rows: {
+    own: ReturnType<typeof buildOwnAgents>;
+    items: ReturnType<typeof buildItems>;
+    logCfg: ReturnType<typeof buildLogConfig>;
+  },
+) {
+  const entries = MODULE_SPECS.map((spec) => {
+    const isOn = data.settings.modules[spec.id];
+    const groups = [
+      { title: 'Nguồn dữ liệu', items: byId(rows.items, spec.sources ?? []) },
+      { title: 'Thông báo', items: byId(rows.items, spec.notify ?? []) },
+    ].filter((group) => group.items.length > 0);
+    const criteria = spec.criteria && data.criteria ? data.criteria : null;
+    return [
+      spec.id,
+      {
+        id: spec.id,
+        name: MODULE_LABELS[spec.id],
+        desc: spec.desc,
+        icon: spec.icon,
+        avatarStyle: moduleAvatarStyle(spec.color),
+        mascot: mascotOf(data, spec.id, spec.color, isOn, 60),
+        ...moduleSwitch(spec.id, isOn, actions),
+        switchText: isOn ? 'Module đang bật' : 'Module đang tắt',
+        moduleNote: isOn
+          ? 'Tắt: ẩn khỏi menu và Tổng quan, dừng job nền. Dữ liệu giữ nguyên.'
+          : 'Đang ẩn khỏi menu. Bật lại là thấy đủ dữ liệu cũ.',
+        own: byId(rows.own, spec.own ? [spec.own] : []),
+        criteria: criteria && {
+          path: criteria.path,
+          levels: criteria.levels,
+          isSample: criteria.isSample,
+          open: actions.openCriteriaFile,
+        },
+        hasTeams: spec.teams === true,
+        groups,
+        logs: byId(rows.logCfg, spec.logs ?? []),
+      },
+    ] as const;
+  });
+  return Object.fromEntries(entries) as Record<ModuleId, (typeof entries)[number][1]>;
 }
 
 export function buildSettingsView(data: SettingsData, actions: SettingsActions) {
+  const own = buildOwnAgents(data, actions);
+  const items = buildItems(data, actions);
+  const logCfg = buildLogConfig(data, actions);
+  const on = data.settings.modules;
   return {
     address: data.address,
+    modCount: `${MODULE_IDS.filter((id) => on[id]).length}/${MODULE_IDS.length} module đang bật`,
+    modules: buildModules(data, actions),
+    themes: buildThemes(data, actions),
     flow: buildFlow(data, actions),
     storage: buildStorage(data, actions),
-    logCfg: buildLogConfig(data, actions),
     teams: buildTeams(data, actions),
     addTeam: actions.addTeam,
-    own: buildOwnAgents(data, actions),
-    groups: buildGroups(data, actions),
+    /** Every row, by id; the page and the module popups each show their own part. */
+    own,
+    items,
+    logCfg,
+    sharedOwn: byId(own, ['assistant']),
+    sharedGroups: [
+      { title: 'Thư mục logs & MCP', anchor: 'sec-shared-src', items: byId(items, ['logs', 'mcp']) },
+      { title: 'Kênh thông báo', anchor: 'sec-channels', items: byId(items, ['chPush', 'chSound']) },
+    ],
+    sharedLogs: byId(logCfg, ['tool']),
+    popups: buildPopups(data, actions, { own, items, logCfg }),
   };
 }
 

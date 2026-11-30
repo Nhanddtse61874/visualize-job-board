@@ -1,6 +1,21 @@
-import { DEFAULT_SETTINGS, type Settings, type StorageInfo, type Team } from '@dev-cockpit/shared';
+import {
+  DEFAULT_SETTINGS,
+  LOG_CATEGORY_IDS,
+  MODULE_TOGGLE_IDS,
+  NOTIFICATION_TOGGLE_IDS,
+  OWN_AGENT_IDS,
+  type Settings,
+  type StorageInfo,
+  type Team,
+} from '@dev-cockpit/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { buildSettingsView, formatScanTime, type SettingsActions, type SettingsData } from './settings.view';
+import {
+  MODULE_SPECS,
+  buildSettingsView,
+  formatScanTime,
+  type SettingsActions,
+  type SettingsData,
+} from './settings.view';
 
 const storage: StorageInfo = {
   rows: [
@@ -56,17 +71,30 @@ function actions(): SettingsActions {
     addTeam: vi.fn(),
     rescanTeam: vi.fn(),
     openTeamSession: vi.fn(),
+    toggleModule: vi.fn(),
+    openCriteriaFile: vi.fn(),
+    setTheme: vi.fn(),
   };
 }
 
-function view(change: Partial<SettingsData> = {}, on: Partial<Settings['on']> = {}, act = actions()) {
+function view(
+  change: Partial<SettingsData> = {},
+  on: Partial<Settings['on']> = {},
+  act = actions(),
+  modules: Partial<Settings['modules']> = {},
+) {
   return buildSettingsView(
     {
-      settings: { ...DEFAULT_SETTINGS, on: { ...DEFAULT_SETTINGS.on, ...on } },
+      settings: {
+        ...DEFAULT_SETTINGS,
+        on: { ...DEFAULT_SETTINGS.on, ...on },
+        modules: { ...DEFAULT_SETTINGS.modules, ...modules },
+      },
       storage,
       teams,
       integrations: [],
       address: '127.0.0.1:4000',
+      criteria: { path: '~/dev-cockpit/grade-criteria.json', levels: ['PE1+', 'PE2'], isSample: true },
       ...change,
     },
     act,
@@ -75,8 +103,7 @@ function view(change: Partial<SettingsData> = {}, on: Partial<Settings['on']> = 
 
 const nodeNamed = (v: ReturnType<typeof view>, name: string) =>
   v.flow.nodes.find((node) => node.name === name);
-const itemOf = (v: ReturnType<typeof view>, id: string) =>
-  v.groups.flatMap((group) => group.items).find((item) => item.id === id);
+const itemOf = (v: ReturnType<typeof view>, id: string) => v.items.find((item) => item.id === id);
 
 describe('data flow diagram', () => {
   it('has 8 sources and 8 outputs, all running with the design defaults', () => {
@@ -126,7 +153,7 @@ describe('data flow diagram', () => {
 describe('approved differences from the design', () => {
   it('has no Claude app channel', () => {
     const v = view();
-    const notifications = v.groups[1]?.items ?? [];
+    const notifications = v.items.filter((item) => item.id.startsWith('n') || item.id.startsWith('ch'));
     expect(notifications.map((item) => item.name)).toEqual([
       'Phase / session hoàn thành',
       'AIDD chờ bạn xác nhận',
@@ -244,6 +271,167 @@ describe('storage, logs, teams and agents', () => {
     const planner = v.own.find((own) => own.id === 'planner');
     expect(planner).toMatchObject({ pressed: false, toggleLabel: 'Bật agent Planner', model: 'Sonnet 5.5' });
     expect(planner?.avatarStyle).toContain('#6B7385');
+  });
+});
+
+describe('module cards', () => {
+  it('lists the six modules in the order of the design, all on by default', () => {
+    const v = view();
+    expect(v.modules.map((m) => m.name)).toEqual([
+      'Agent & phase',
+      'Việc cá nhân',
+      'Grade roles',
+      'Jira',
+      'PR & CI',
+      'Lịch họp',
+    ]);
+    expect(v.modCount).toBe('6/6 module đang bật');
+    expect(v.modules.every((m) => m.chip === 'Đang bật' && m.checked)).toBe(true);
+    expect(v.modules.find((m) => m.id === 'grade')?.summary).toBe('Supervisor · Opus 5.5 · 6 bậc PE1+ → PE4');
+  });
+
+  it('marks a switched-off module and switches it through the action', () => {
+    const act = actions();
+    const v = view({}, {}, act, { grade: false });
+    const grade = v.modules.find((m) => m.id === 'grade');
+    expect(grade).toMatchObject({
+      chip: 'Đang tắt',
+      checked: false,
+      switchLabel: 'Bật module Grade roles',
+      summary: 'Ẩn khỏi menu · job nền dừng · dữ liệu giữ nguyên',
+    });
+    expect(grade?.cardStyle).toContain('border-style:dashed');
+    expect(v.modCount).toBe('5/6 module đang bật');
+    grade?.toggle();
+    expect(act.toggleModule).toHaveBeenCalledWith('grade');
+  });
+
+  it('draws the sources and agents of a switched-off module as off in the data flow', () => {
+    const v = view({}, {}, actions(), { meetings: false, agents: false });
+    expect(nodeNamed(v, 'Lịch Teams')?.sub).toBe('Đang tắt');
+    expect(nodeNamed(v, 'Claude Code hooks')?.sub).toBe('Đang tắt');
+    expect(nodeNamed(v, 'Agent Scribe')?.sub).toBe('Đang tắt');
+    expect(nodeNamed(v, 'Jira')?.sub).toBe('MCP · polling 2 phút');
+    expect(v.flow.srcOn).toBe('3/8');
+  });
+});
+
+describe('appearance', () => {
+  it('offers the default and the Chibi theme, marking the one in use', () => {
+    const act = actions();
+    const v = view({}, {}, act);
+    expect(v.themes.map((t) => [t.label, t.state, t.pressed])).toEqual([
+      ['Mặc định', 'Đang dùng', true],
+      ['Chibi', 'Chọn', false],
+    ]);
+    v.themes[1]?.pick();
+    expect(act.setTheme).toHaveBeenCalledWith('chibi');
+  });
+});
+
+describe('Chibi theme', () => {
+  it('shows no character in the default theme', () => {
+    const v = view();
+    expect(v.modules.every((m) => m.mascot === null)).toBe(true);
+    expect(v.own.every((own) => own.look === null)).toBe(true);
+  });
+
+  it('gives modules with their own agent a character that sleeps while the module is off', () => {
+    const v = view({ chibi: true }, {}, actions(), { grade: false });
+    expect(v.modules.map((m) => [m.id, m.mascot?.role ?? null, m.mascot?.mood ?? null])).toEqual([
+      ['agents', 'lead', 'idle'],
+      ['tasks', 'planner', 'idle'],
+      ['grade', 'supervisor', 'sleep'],
+      ['jira', null, null],
+      ['git', null, null],
+      ['meetings', 'scribe', 'idle'],
+    ]);
+    expect(v.popups.grade.mascot?.size).toBe(60);
+  });
+
+  it('draws each dashboard agent, asleep while switched off', () => {
+    const v = view({ chibi: true }, { planner: false });
+    expect(v.own.map((own) => [own.id, own.look?.mood])).toEqual([
+      ['supervisor', 'idle'],
+      ['scribe', 'idle'],
+      ['planner', 'sleep'],
+      ['assistant', 'idle'],
+    ]);
+  });
+});
+
+describe('module popups', () => {
+  it('holds the agent, the criteria and the Grade log in the Grade roles popup', () => {
+    const act = actions();
+    const popup = view({}, {}, act).popups.grade;
+    expect(popup.name).toBe('Grade roles');
+    expect(popup.switchText).toBe('Module đang bật');
+    expect(popup.own.map((own) => own.name)).toEqual(['Supervisor']);
+    expect(popup.criteria).toMatchObject({ path: '~/dev-cockpit/grade-criteria.json', isSample: true });
+    expect(popup.logs.map((log) => log.name)).toEqual(['Đánh giá grade']);
+    expect(popup.groups).toEqual([]);
+    expect(popup.hasTeams).toBe(false);
+    popup.criteria?.open();
+    expect(act.openCriteriaFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the teams, three sources, three rules and the agent-run log in the Agent & phase popup', () => {
+    const popup = view().popups.agents;
+    expect(popup.hasTeams).toBe(true);
+    expect(popup.own).toEqual([]);
+    expect(popup.groups.map((g) => [g.title, g.items.map((item) => item.id)])).toEqual([
+      ['Nguồn dữ liệu', ['hooks', 'sessions', 'aidd']],
+      ['Thông báo', ['nDone', 'nConfirm', 'nFail']],
+    ]);
+    expect(popup.logs.map((log) => log.id)).toEqual(['agent']);
+  });
+
+  it('shows the criteria only once they have loaded', () => {
+    expect(view({ criteria: null }).popups.grade.criteria).toBeNull();
+  });
+
+  it('says what switching off does, and what switching back on brings', () => {
+    expect(view().popups.meetings.moduleNote).toBe(
+      'Tắt: ẩn khỏi menu và Tổng quan, dừng job nền. Dữ liệu giữ nguyên.',
+    );
+    expect(view({}, {}, actions(), { meetings: false }).popups.meetings).toMatchObject({
+      switchText: 'Module đang tắt',
+      moduleNote: 'Đang ẩn khỏi menu. Bật lại là thấy đủ dữ liệu cũ.',
+    });
+  });
+});
+
+describe('shared settings', () => {
+  it('keeps only what belongs to no module on the page', () => {
+    const v = view();
+    expect(v.sharedOwn.map((own) => own.id)).toEqual(['assistant']);
+    expect(v.sharedGroups.map((g) => [g.title, g.items.map((item) => item.id)])).toEqual([
+      ['Thư mục logs & MCP', ['logs', 'mcp']],
+      ['Kênh thông báo', ['chPush', 'chSound']],
+    ]);
+    expect(v.sharedLogs.map((log) => log.id)).toEqual(['tool']);
+  });
+
+  it('gives every setting of the former page exactly one place: the page or one module popup', () => {
+    const places = new Map<string, number>();
+    const count = (key: string) => places.set(key, (places.get(key) ?? 0) + 1);
+    const v = view();
+    v.sharedOwn.forEach((own) => count(`agent:${own.id}`));
+    v.sharedGroups.forEach((g) => g.items.forEach((item) => count(`on:${item.id}`)));
+    v.sharedLogs.forEach((log) => count(`log:${log.id}`));
+    for (const spec of MODULE_SPECS) {
+      if (spec.own) count(`agent:${spec.own}`);
+      spec.sources?.forEach((id) => count(`on:${id}`));
+      spec.notify?.forEach((id) => count(`on:${id}`));
+      spec.logs?.forEach((id) => count(`log:${id}`));
+    }
+    const expected = [
+      ...OWN_AGENT_IDS.map((id) => `agent:${id}`),
+      ...[...MODULE_TOGGLE_IDS, ...NOTIFICATION_TOGGLE_IDS].map((id) => `on:${id}`),
+      ...LOG_CATEGORY_IDS.map((id) => `log:${id}`),
+    ];
+    expect([...places.keys()].sort()).toEqual(expected.sort());
+    expect([...places.values()].every((n) => n === 1)).toBe(true);
   });
 });
 

@@ -13,6 +13,18 @@ body {
     scrollbar-width: thin;
     scrollbar-color: #343a47 transparent;
   }
+  /* The detail panel of the Jira screen (design/prototype/Jira.dc.html). */
+  .dc-aside {
+    position: sticky;
+    top: 0;
+    max-height: 100vh;
+    overflow-y: auto;
+    align-self: flex-start;
+  }
+}
+select option {
+  background: #161920;
+  color: #e7e9ee;
 }
 .dc-nav::-webkit-scrollbar {
   width: 6px;

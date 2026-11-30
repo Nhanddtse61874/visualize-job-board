@@ -50,7 +50,8 @@ test('navigates between the six pages from the main navigation', async ({ page }
 
   await page.goto(`${server.url}/settings`);
   await nav.getByRole('link', { name: 'Jira', exact: true }).click();
-  await expect(page).toHaveURL(`${server.url}/#jira-title`);
+  await expect(page).toHaveURL(`${server.url}/jira`);
+  await expect(nav.locator('[aria-current="page"]')).toHaveText('Jira');
 });
 
 test('opens a page directly by URL', async ({ page }) => {

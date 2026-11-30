@@ -11,11 +11,19 @@
     "Settings.dc.html": { "x": 3040, "y": 0, "w": 1440, "h": 3500, "title": "3 · Module & cài đặt", "expand": "fill", "is_interactive": true },
     "Tasks.dc.html": { "x": 4560, "y": 0, "w": 1440, "h": 2400, "title": "4 · Việc cá nhân & Plan", "expand": "fill", "is_interactive": true },
     "Grade.dc.html": { "x": 6080, "y": 0, "w": 1440, "h": 3200, "title": "5 · Grade roles", "expand": "fill", "is_interactive": true },
-    "Meetings.dc.html": { "x": 7600, "y": 0, "w": 1440, "h": 2200, "title": "6 · Lịch họp", "expand": "fill", "is_interactive": true }
+    "Meetings.dc.html": { "x": 7600, "y": 0, "w": 1440, "h": 2200, "title": "6 · Lịch họp", "expand": "fill", "is_interactive": true },
+    "Assign.dc.html": { "x": 9120, "y": 0, "w": 1440, "h": 1500, "title": "7 · Giao cho agent", "expand": "fill", "is_interactive": true },
+    "ModulesMock.dc.html": { "x": 0, "y": 3800, "w": 1440, "h": 1900, "title": "8 · Module hóa (mock của canvas, tham khảo cho theme Chibi: prop theme=\"chibi\")", "expand": "fill", "is_interactive": true },
+    "AgentsChibi.dc.html": { "x": 1520, "y": 3800, "w": 1440, "h": 1500, "title": "9 · Agent & phase ở theme Chibi", "expand": "fill" },
+    "Cast.dc.html": { "x": 3040, "y": 3800, "w": 1180, "h": 1560, "title": "10 · Bộ nhân vật chibi" },
+    "Effects.dc.html": { "x": 4300, "y": 3800, "w": 1240, "h": 1300, "title": "11 · Hiệu ứng theo việc đang làm" },
+    "Chibi.dc.html": { "x": 5620, "y": 3800, "w": 160, "h": 187, "title": "Component · Chibi" },
+    "ChibiScene.dc.html": { "x": 5620, "y": 4107, "w": 240, "h": 160, "title": "Component · Cảnh hoạt động" }
   },
-  "order": ["Main.dc.html", "Agents.dc.html", "Settings.dc.html", "Tasks.dc.html", "Grade.dc.html", "Meetings.dc.html"],
+  "order": ["Main.dc.html", "Agents.dc.html", "Settings.dc.html", "Tasks.dc.html", "Grade.dc.html", "Meetings.dc.html", "Assign.dc.html", "ModulesMock.dc.html", "AgentsChibi.dc.html", "Cast.dc.html", "Effects.dc.html", "Chibi.dc.html", "ChibiScene.dc.html"],
   "notes": {
-    "title": { "x": 0, "y": -300, "text": "Dev Cockpit — mockup v1", "kind": "title1", "maxW": 9040 }
+    "title": { "x": 0, "y": -300, "text": "Dev Cockpit — mockup v1", "kind": "title1", "maxW": 10560 },
+    "assign-entry": { "x": 9120, "y": 1620, "w": 640, "fill": "blue", "size": "m", "text": "Mở từ Tổng quan: thẻ Jira chưa chạy agent (\"Giao cho agent\"), thẻ chờ bạn review (\"Giao review cho agent\"), dòng PR (\"Review bằng agent\", \"Sửa CI bằng agent\" khi CI lỗi). Hộp thoại hiện trên trang đang mở. Đổi ví dụ Jira / PR ở tab Tweaks của artboard. \"Claude Code\" mở một session trong repo của Workspace AIDD; plugin và skill đã cài trong Claude Code tự làm theo hướng dẫn. Bốn agent còn lại chỉ đọc." }
   },
   "designSystems": []
 }

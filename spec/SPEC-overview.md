@@ -36,7 +36,7 @@ Mỗi ngày một lần, từ 8:00, agent Assistant xem lịch họp, ticket và
 
 ## An toàn
 
-- Kế hoạch do model viết nên không bao giờ đi qua shell: nó nằm trong biến môi trường và PowerShell truyền nguyên giá trị cho `claude` thành một tham số.
+- Kế hoạch do model viết nên không bao giờ đi qua shell: nó nằm trong biến môi trường, được escape để tới `claude` thành đúng một tham số, và đứng sau `--` để không phần nào của nó bị đọc thành tùy chọn.
 - Trợ lý chỉ có công cụ đọc trong thư mục logs. Dữ liệu ngữ cảnh và nội dung log được đánh dấu là dữ liệu, không phải chỉ dẫn.
 - Tên repo, tên nhánh, mã ticket và giờ trong đề xuất giao việc đều bị kiểm tra dạng trước khi dùng.
 
@@ -59,6 +59,7 @@ Mỗi ngày một lần, từ 8:00, agent Assistant xem lịch họp, ticket và
 - Bảng Jira: ticket có sub-task hiện "Team Lead ✓ · n chờ bạn · n lỗi · n đang chạy"; sub-task hiện phase hiện tại.
 - Dòng thời gian: lúc Team Lead rã một ticket thành sub-task trong hôm nay.
 - "Cần bạn xử lý": phase chờ xác nhận bàn giao và phase lỗi.
+- Icon X ở đầu mỗi mục của "Cần bạn xử lý" là nút "Gỡ khỏi danh sách"; mọi loại mục đều dùng icon X, giữ màu của loại (thêm vào canvas ngày 30/11/2026): `POST /api/overview/attention/dismiss { id }`. Danh sách id đã gỡ lưu trong SQLite (`overview.attention.dismissed`, 500 id mới nhất), giữ qua lần khởi động lại. Id gồm cả thời điểm xảy ra (`error:<run>:<phase>:<lúc dừng>`, `approve:…`, `meet:<id>:<giờ bắt đầu>`, `jira:<key>:<hạn>`), nên cùng phase dừng lại lần nữa sẽ hiện mục mới. Gỡ id không còn trong danh sách → 404.
 - "Hoàn thành hôm nay · bởi agent": số ticket có phase cuối xong trong hôm nay.
 
 ## Lịch họp (đã nối với `meetings`)

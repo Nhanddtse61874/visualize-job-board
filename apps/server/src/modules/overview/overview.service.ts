@@ -12,6 +12,7 @@ import {
   type TicketWork,
 } from '@dev-cockpit/shared';
 import type { Clock } from '../../clock.js';
+import type { KvRepo } from '../../db/kv.repo.js';
 import type { JiraService } from '../jira/jira.service.js';
 import { INBOX, type LogsService } from '../logs/logs.service.js';
 import type { NotificationsService } from '../notifications/notifications.service.js';
@@ -31,6 +32,11 @@ const two = (value: number): string => String(value).padStart(2, '0');
 const clockOf = (date: Date): string => `${two(date.getHours())}:${two(date.getMinutes())}`;
 const minutesUntil = (iso: string, now: Date): number =>
   Math.round((new Date(iso).getTime() - now.getTime()) / 60_000);
+
+/** My open tickets due today. */
+function dueTodayOf(issues: JiraIssue[], today: string): JiraIssue[] {
+  return issues.filter((issue) => issue.mine && issue.due === today && issue.statusCategory !== 'done');
+}
 
 /** Adds the assistant's talking points to a meeting that has none of its own. */
 function withPrep(meeting: OverviewMeeting, brief: DailyBrief | null): OverviewMeeting {
@@ -64,8 +70,18 @@ function focusItems(brief: DailyBrief | null, now: Date): OverviewTimelineItem[]
 }
 
 export class OverviewError extends Error {
-  readonly statusCode = 400;
+  constructor(
+    message: string,
+    readonly statusCode: 400 | 404 = 400,
+  ) {
+    super(message);
+  }
 }
+
+/** Ids of the "Cần bạn xử lý" items the user closed, newest last. */
+const KV_DISMISSED = 'overview.attention.dismissed';
+/** Old ids name occurrences long gone; the newest few hundred are plenty. */
+const MAX_DISMISSED = 500;
 
 /** Puts together everything the Overview screen shows from the modules that own the data. */
 export class OverviewService {
@@ -77,8 +93,38 @@ export class OverviewService {
     private readonly logs: LogsService,
     private readonly assistant: AssistantService,
     private readonly brief: DailyBriefService,
+    private readonly kv: KvRepo,
     private readonly clock: Clock,
+    private readonly changed: () => void,
   ) {}
+
+  /** The X of a "Cần bạn xử lý" item: it stays away until the same thing happens again. */
+  dismissAttention(id: string): void {
+    const now = this.clock.now();
+    const listed = this.attention(
+      this.sources.meetingsToday(),
+      dueTodayOf(this.jira.list(), toIsoDate(now)),
+      this.sources.ticketWork(),
+      now,
+    );
+    if (!listed.some((item) => item.id === id))
+      throw new OverviewError('Mục này không còn trong danh sách', 404);
+    this.kv.write(
+      KV_DISMISSED,
+      [...this.dismissed().filter((known) => known !== id), id].slice(-MAX_DISMISSED),
+    );
+    this.changed();
+  }
+
+  private withoutDismissed(items: OverviewAttention[]): OverviewAttention[] {
+    const dismissed = new Set(this.dismissed());
+    return items.filter((item) => !dismissed.has(item.id));
+  }
+
+  private dismissed(): string[] {
+    const stored = this.kv.read(KV_DISMISSED);
+    return Array.isArray(stored) ? stored.filter((id): id is string => typeof id === 'string') : [];
+  }
 
   get(): Overview {
     const now = this.clock.now();
@@ -95,9 +141,7 @@ export class OverviewService {
 
     const tickets = issues.filter((issue) => issue.type !== 'Sub-task' || !issue.parentKey);
     const subtasks = issues.filter((issue) => issue.type === 'Sub-task' && issue.parentKey);
-    const dueToday = issues.filter(
-      (issue) => issue.mine && issue.due === today && issue.statusCategory !== 'done',
-    );
+    const dueToday = dueTodayOf(issues, today);
     const upcoming = meetings.filter((meeting) => new Date(meeting.start).getTime() >= now.getTime());
     const next = upcoming[0];
 
@@ -125,7 +169,7 @@ export class OverviewService {
         sprint: issues.find((issue) => issue.sprint)?.sprint ?? null,
       },
       prs: this.prs.list(),
-      attention: this.attention(meetings, dueToday, work, now),
+      attention: this.withoutDismissed(this.attention(meetings, dueToday, work, now)),
       todos: [...this.sources.todos(), ...this.quickNotes()],
       assistant: { messages: this.assistant.messages(), chips: this.assistant.chips() },
       unread: this.notifications.state().unread,
@@ -244,6 +288,7 @@ export class OverviewService {
         return startsIn >= 0 && startsIn <= SOON_MS;
       })
       .map((meeting): OverviewAttention => ({
+        id: `meet:${meeting.id}:${meeting.start}`,
         kind: 'meet',
         when: `sau ${minutesUntil(meeting.start, now)} phút`,
         title: `${meeting.title} lúc ${clockOf(new Date(meeting.start))} trên Teams`,
@@ -252,6 +297,7 @@ export class OverviewService {
     const due = dueToday
       .filter((issue) => issue.priority === 'Cao' && !work.has(issue.key))
       .map((issue): OverviewAttention => ({
+        id: `jira:${issue.key}:${issue.due}`,
         kind: 'jira',
         when: 'hôm nay',
         title: `${issue.key} ưu tiên cao, chưa chạy agent`,

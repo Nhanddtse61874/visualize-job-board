@@ -62,6 +62,9 @@ export interface AgentJob<T> {
   schema: z.ZodType<T>;
   /** Folder the agent may read (with the read-only tools) while it works. */
   readFrom?: string;
+  /** Model and effort for this job only ("Giao cho agent"); the Settings choice when omitted. */
+  model?: ModelName;
+  effort?: EffortLevel;
   /**
    * Continue the Claude session of an earlier job with the same key instead of starting a new one,
    * until its context nears the limit (`contextLimit`), the model changes, or, with `newEachDay`,
@@ -111,8 +114,8 @@ export class AgentRunner {
     if (!this.claudeAvailable) throw new ClaudeOffError();
     if (!settings.on[job.agent]) throw new AgentDisabledError(job.agent);
 
-    const model = settings.models[job.agent];
-    const effort = settings.efforts[job.agent];
+    const model = job.model ?? settings.models[job.agent];
+    const effort = job.effort ?? settings.efforts[job.agent];
     const continued = this.continuable(job, model);
     const previous = continued && job.session?.sameRun ? this.runs.get(continued.runId) : null;
     try {

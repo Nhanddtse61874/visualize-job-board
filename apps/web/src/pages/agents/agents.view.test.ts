@@ -581,6 +581,26 @@ describe('phase graph', () => {
     expect(skipped?.style).toContain('background:#12141A;border:1px dashed #3A404D;opacity:0.6');
   });
 
+  it('shows no character in the default theme', () => {
+    const v = view();
+    expect(v.fl?.nodes.every((node) => node.look === null)).toBe(true);
+    expect(v.sel?.look).toBeNull();
+  });
+
+  it('gives each phase its character in the Chibi theme; the running one acts out its work', () => {
+    const v = buildAgentsView(
+      { overview: overviewOf(), chat: [], now: NOW, chibi: true },
+      INITIAL_AGENTS_STATE,
+      actions(),
+    );
+    expect(v.fl?.nodes.map((node) => [node.look?.role, node.look?.mood, node.look?.scene])).toEqual([
+      ['design', 'done', null],
+      ['dev', 'working', 'code'],
+      ['qa', 'idle', null],
+    ]);
+    expect(v.sel?.look).toMatchObject({ role: 'dev', mood: 'working', scene: 'code', tired: false });
+  });
+
   it('draws the handoff edges and cards between the nodes', () => {
     const { fl } = view();
     expect(fl?.edges.map((edge) => edge.d)).toEqual([

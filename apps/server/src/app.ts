@@ -2,9 +2,16 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
-import type { ApiErrorBody, HealthResponse, LogCategoryId } from '@dev-cockpit/shared';
+import {
+  isToggleLive,
+  type ApiErrorBody,
+  type HealthResponse,
+  type LogCategoryId,
+  type ModuleId,
+} from '@dev-cockpit/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
+import { onModuleSwitchedOn, whenModuleOn } from './background/module-gate.js';
 import { Poller } from './background/poller.js';
 import { DEMO_NOW, fixedClock, systemClock, type Clock } from './clock.js';
 import { DEFAULT_ATLASSIAN_MCP_URL, type AppConfig } from './config/env.js';
@@ -16,14 +23,17 @@ import { DemoLlmClient } from './llm/demo-llm.client.js';
 import type { LlmClient } from './llm/llm-client.js';
 import { registerAgentRunsRoutes } from './modules/agent-runs/agent-runs.routes.js';
 import { AgentRunsService } from './modules/agent-runs/agent-runs.service.js';
-import { loadCriteria } from './modules/grade/grade.criteria.js';
+import { CRITERIA_FILE_NAME, loadCriteria } from './modules/grade/grade.criteria.js';
 import { seedDemoGrade } from './modules/grade/grade.demo.js';
 import { GradeRepo, gradeMigrations } from './modules/grade/grade.repo.js';
-import { registerGradeRoutes } from './modules/grade/grade.routes.js';
+import { registerGradeRoutes, type CriteriaFileAccess } from './modules/grade/grade.routes.js';
 import { GradeService } from './modules/grade/grade.service.js';
 import { AtlassianMcpConnector, type UrlOpener } from './modules/jira/atlassian-mcp.js';
 import type { JiraSource } from './modules/jira/jira-source.js';
-import { DEMO_JIRA_ISSUES } from './modules/jira/jira.demo.js';
+import { DEMO_DESCRIPTIONS, DEMO_JIRA_ISSUES, DEMO_TEAM_ISSUES } from './modules/jira/jira.demo.js';
+import { DEMO_BOARD_RUNS, DEMO_BOARD_WORK } from './modules/jira-board/jira-board.demo.js';
+import { registerJiraBoardRoutes } from './modules/jira-board/jira-board.routes.js';
+import { boardRunsByTicket, JiraBoardService } from './modules/jira-board/jira-board.service.js';
 import { registerJiraRoutes } from './modules/jira/jira.routes.js';
 import { JiraService } from './modules/jira/jira.service.js';
 import { AtlassianMcpJiraSource } from './modules/jira/mcp-jira-source.js';
@@ -95,7 +105,12 @@ import { EventBus } from './realtime/event-bus.js';
 import { SyncStatusRegistry } from './realtime/sync-status.js';
 import { loggerOptions } from './config/logging.js';
 import { AgentSessionsRepo, agentSessionsMigrations } from './modules/own-agents/agent-sessions.js';
+import { WindowsAgentSessionOpener, type AgentSessionOpener } from './modules/assign/agent-session-opener.js';
+import { seedDemoAssign } from './modules/assign/assign.demo.js';
+import { registerAssignRoutes } from './modules/assign/assign.routes.js';
+import { AssignService, assignMigrations } from './modules/assign/assign.service.js';
 import { registerLocalOnlyGuard } from './security/local-only.js';
+import { toDisplayPath } from './storage/display.js';
 import { demoHome, ensureHome, type HomePaths } from './storage/home.js';
 import { WindowsSystemBridge, openInBrowser, type SystemBridge } from './system/system.js';
 import { APP_VERSION } from './version.js';
@@ -119,6 +134,8 @@ export interface AppOptions {
   desktop?: DesktopNotifier;
   /** Replaces opening terminals for dispatched sessions; tests pass a fake. */
   launcher?: SessionLauncher;
+  /** Replaces opening a Claude Code session for an agent of a team ("Giao cho agent"); tests pass a fake. */
+  agentSessions?: AgentSessionOpener;
   /**
    * Claude Code's folder (hooks settings, session transcripts). Nothing of Claude Code is read when
    * it is omitted or null; the real entry point passes `claudeHomeFromEnv()`, tests pass a temp folder.
@@ -151,6 +168,7 @@ export interface App {
   notifications: NotificationsService;
   notificationRules: NotificationRules;
   assistant: AssistantService;
+  assign: AssignService;
   dailyBrief: DailyBriefService;
   overview: OverviewService;
   tasks: TasksPlanService;
@@ -241,6 +259,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ...meetingsMigrations,
     ...gradeMigrations,
     ...agentSessionsMigrations,
+    ...assignMigrations,
   ]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
@@ -328,8 +347,13 @@ export async function createApp(options: AppOptions): Promise<App> {
     settings,
     integrations,
     sync,
+    clock,
+    config.jira?.projects ?? [],
   );
-  if (config.demo) jira.replace(DEMO_JIRA_ISSUES, new Date(clock.now().getTime() - 2 * MINUTE_MS));
+  if (config.demo) {
+    jira.replace(DEMO_JIRA_ISSUES, new Date(clock.now().getTime() - 2 * MINUTE_MS));
+    jira.seedDescriptions(DEMO_DESCRIPTIONS);
+  }
 
   const notifications = new NotificationsService(
     db,
@@ -342,11 +366,11 @@ export async function createApp(options: AppOptions): Promise<App> {
   if (config.demo) seedDemoNotifications(notifications);
   else notificationRules.listen(bus);
 
-  // Switching Jira on is the user's cue that they are ready to sign in.
-  let jiraWasOn = settings.getAll().on.jira;
+  // Switching Jira on (the source or its module) is the user's cue that they are ready to sign in.
+  let jiraWasOn = isToggleLive(settings.getAll(), 'jira');
   bus.subscribe((event) => {
     if (event.type !== 'settings.changed') return;
-    const isOn = event.payload.on.jira;
+    const isOn = isToggleLive(event.payload, 'jira');
     if (isOn && !jiraWasOn) void jira.refresh({ interactive: true });
     jiraWasOn = isOn;
   });
@@ -382,7 +406,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     settings,
   });
   const sessionsBackground = new SessionsBackground(sessions, settings, bus, claudeHome, () => {
-    agentRuns.refresh();
+    if (settings.getAll().modules.agents) agentRuns.refresh();
   });
 
   // Demo mode shows the Overview exactly as drawn in the design; otherwise each module provides its part.
@@ -394,6 +418,32 @@ export async function createApp(options: AppOptions): Promise<App> {
         ...agentRunsOverviewPart(agentRuns, clock),
         ...meetingsOverviewPart(meetings),
       };
+
+  // The Jira screen: the design's sample data in demo mode, otherwise Jira joined with agent runs.
+  const jiraSyncedAt = (): string | null =>
+    sync.list().find((source) => source.id === 'jira')?.lastSyncAt ?? null;
+  const ticketWorkOf = agentRunsOverviewPart(agentRuns, clock).ticketWork;
+  const jiraBoard = new JiraBoardService(
+    config.demo
+      ? {
+          mine: () => jira.listRecent(),
+          project: async () => [...jira.listRecent(), ...DEMO_TEAM_ISSUES],
+          projects: () => ['PROJ'],
+          work: () => DEMO_BOARD_WORK,
+          runs: () => DEMO_BOARD_RUNS,
+          syncedAt: jiraSyncedAt,
+        }
+      : {
+          mine: () => jira.listRecent(),
+          project: () => jira.projectIssues(),
+          projects: () => jira.projects,
+          work: ticketWorkOf,
+          runs: () => boardRunsByTicket(agentRuns.overview().runs),
+          syncedAt: jiraSyncedAt,
+        },
+    clock,
+  );
+
   const assistant = new AssistantService(
     db,
     agents,
@@ -435,10 +485,31 @@ export async function createApp(options: AppOptions): Promise<App> {
     logs,
     assistant,
     dailyBrief,
+    kv,
     clock,
+    () => bus.publish('overview.changed', { at: clock.now().toISOString() }),
   );
+
   if (config.demo) seedDemoAssistant(assistant, demoLlm);
   else assistant.failInterrupted();
+
+  const assign = new AssignService({
+    db,
+    clock,
+    settings,
+    agents,
+    jiraIssues: () => jira.list(),
+    prs: () => prs.list(),
+    repoDirs: () => storage.repos(),
+    logsDir: () => (config.demo ? undefined : storage.logsDir()),
+    meetingsToday: () => meetings.today(),
+    opener: config.demo
+      ? null
+      : (options.agentSessions ?? (external ? new WindowsAgentSessionOpener() : null)),
+    demo: config.demo,
+    report: (text) => assistant.say('assistant', text),
+  });
+  if (config.demo) seedDemoAssign(demoLlm);
 
   const gradeRepo = new GradeRepo(db);
   const grade = new GradeService(gradeRepo, agents, ownRuns, logs, bus, clock, {
@@ -452,6 +523,21 @@ export async function createApp(options: AppOptions): Promise<App> {
     grade.ensureDefaults();
     grade.failInterrupted();
   }
+  const criteriaPath = path.join(paths.home, CRITERIA_FILE_NAME);
+  const criteriaFile: CriteriaFileAccess = {
+    info: () => {
+      const loaded = loadCriteria(paths.home, config.demo);
+      return {
+        // Demo mode shows the path of the design, not the temporary demo folder.
+        path: config.demo ? `~/dev-cockpit/${CRITERIA_FILE_NAME}` : toDisplayPath(criteriaPath),
+        levels: loaded.criteria.levels,
+        isSample: loaded.isSample,
+      };
+    },
+    open: async () => {
+      if (!config.demo) await system.openPath?.(criteriaPath);
+    },
+  };
 
   // Whatever a module announces may be shown on the Overview, so the screen is told to reload.
   const NOT_ON_OVERVIEW = new Set([
@@ -472,12 +558,42 @@ export async function createApp(options: AppOptions): Promise<App> {
     if (!NOT_ON_OVERVIEW.has(event.type)) bus.publish('overview.changed', { at: event.at });
   });
 
+  // Background reads that belong to a module stop while it is off and run again as soon as it is back on.
+  const modulePollers: Partial<Record<ModuleId, Poller[]>> = {
+    git: [
+      new Poller(
+        whenModuleOn(settings, 'git', () => prs.refresh()),
+        5 * MINUTE_MS,
+      ),
+    ],
+    jira: [
+      // Only the very first refresh after installation may open the Atlassian sign-in page by itself.
+      new Poller(
+        whenModuleOn(settings, 'jira', () => jira.refresh({ interactive: jira.takeFirstSignInOffer() })),
+        2 * MINUTE_MS,
+      ),
+      new Poller(
+        whenModuleOn(settings, 'jira', async () => notificationRules.checkDueTickets(jira.list())),
+        MINUTE_MS,
+      ),
+    ],
+  };
+  let stopModuleWatch: (() => void) | null = null;
+  const moduleRestarts = {
+    start() {
+      stopModuleWatch = onModuleSwitchedOn(bus, settings.getAll(), (id) => {
+        for (const poller of modulePollers[id] ?? []) void poller.tick();
+      });
+    },
+    stop() {
+      stopModuleWatch?.();
+      stopModuleWatch = null;
+    },
+  };
   const pollers = [
-    new Poller(() => prs.refresh(), 5 * MINUTE_MS),
-    // Only the very first refresh after installation may open the Atlassian sign-in page by itself.
-    new Poller(() => jira.refresh({ interactive: jira.takeFirstSignInOffer() }), 2 * MINUTE_MS),
-    new Poller(async () => notificationRules.checkDueTickets(jira.list()), MINUTE_MS),
+    ...Object.values(modulePollers).flat(),
     new Poller(() => assistant.launchDue(), MINUTE_MS),
+    new Poller(() => assign.runDue(), MINUTE_MS),
     new Poller(() => dailyBrief.ensureToday(), 10 * MINUTE_MS),
   ];
   const background = createBackground({
@@ -489,6 +605,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     pollers,
     jobs: [
       createMeetingsJobs({ calendar: calendarSync, meetings, transcripts, integrations, settings, bus }),
+      moduleRestarts,
     ],
   });
 
@@ -543,9 +660,11 @@ export async function createApp(options: AppOptions): Promise<App> {
   server.get('/api/prs', async () => prs.list());
   server.post('/api/prs/refresh', async () => prs.refresh());
   registerJiraRoutes(server, jira, atlassian);
+  registerJiraBoardRoutes(server, jiraBoard);
+  registerAssignRoutes(server, assign);
   registerOverviewRoutes(server, overview, assistant);
   registerMcpServer(server, { sources: tasksMcpSources(tasks), jira, logs, settings });
-  registerGradeRoutes(server, grade);
+  registerGradeRoutes(server, grade, criteriaFile);
   server.get('/api/notifications', async () => notifications.state());
   server.post('/api/notifications/read-all', async () => notifications.markAllRead());
   registerTasksPlanRoutes(server, tasks);
@@ -585,6 +704,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     notifications,
     notificationRules,
     assistant,
+    assign,
     dailyBrief,
     overview,
     tasks,

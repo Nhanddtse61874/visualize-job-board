@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Bộ nhân vật chibi</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&amp;family=Nunito:wght@400;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1180px; height: 1560px; box-sizing: border-box; padding: 40px; background: #F4F0FC; color: #3B3355; font-family: Nunito, system-ui, sans-serif; display: flex; flex-direction: column; gap: 18px">
+
+<header style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 34px; font-weight: 800; font-family: 'Baloo 2', Nunito, sans-serif; line-height: 1.1">Bộ nhân vật chibi</h1>
+<p style="margin: 0; font-size: 15px; color: #625A82; max-width: 760px">Mỗi agent một nhân vật, mỗi trạng thái một biểu cảm. Liếc qua là biết agent nào đang bận, agent nào đang chờ bạn.</p>
+</header>
+
+<div style="display: flex; gap: 8px; padding-left: 188px">
+<sc-for list="{{moods}}" as="md" hint-placeholder-count="6">
+<div style="width: 150px; display: flex; flex-direction: column; align-items: center; gap: 2px">
+<span style="font-size: 14px; font-weight: 800">{{md.label}}</span>
+<span style="font-size: 11px; color: #6E6690; text-align: center">{{md.hint}}</span>
+</div>
+</sc-for>
+</div>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<span style="font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #6E6690">{{g.title}}</span>
+<sc-for list="{{g.rows}}" as="r" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; gap: 8px">
+<div style="width: 180px; display: flex; flex-direction: column; gap: 3px; padding-right: 8px; box-sizing: border-box">
+<span style="{{r.nameStyle}}">{{r.name}}</span>
+<span style="font-size: 12px; line-height: 1.4; color: #625A82">{{r.desc}}</span>
+</div>
+<sc-for list="{{r.cells}}" as="c" hint-placeholder-count="6">
+<div style="{{c.style}}"><dc-import name="Chibi" role="{{c.role}}" mood="{{c.mood}}" size="104" hint-size="104px,121px"></dc-import></div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</sc-for>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1180,"height":1560}}'>
+const MOODS = [
+  ['idle', 'Rảnh', 'Bật, chưa có việc'],
+  ['working', 'Đang làm', 'Phase đang chạy'],
+  ['waiting', 'Chờ bạn', 'Cần bạn duyệt / xác nhận'],
+  ['error', 'Lỗi', 'Dừng vì lỗi / test fail'],
+  ['done', 'Xong', 'Phase hoàn thành'],
+  ['sleep', 'Đang tắt', 'Agent hoặc module tắt'],
+];
+const GROUPS = [
+  ['Agent của dashboard', [
+    ['supervisor', 'Supervisor', 'Kính tròn, huy chương · chấm grade', '#E89BD8'],
+    ['scribe', 'Scribe', 'Bút lông sau tai · viết log họp', '#4FD1C5'],
+    ['planner', 'Planner', 'Kẹp hồ sơ · đề xuất plan', '#7FB2FF'],
+    ['assistant', 'Assistant', 'Mầm lá trên đầu · việc nhỏ', '#C9CED8'],
+  ]],
+  ['Vai trong team AIDD', [
+    ['lead', 'Team Lead', 'Băng đô ngôi sao · rã task', '#7FB2FF'],
+    ['design', 'Design', 'Mũ nồi, cọ vẽ · thiết kế', '#B3A6FF'],
+    ['dev', 'Develop', 'Tai nghe · implement', '#5FD49C'],
+    ['qa', 'QA', 'Kính lúp · chạy test', '#F2B33D'],
+  ]],
+];
+
+function hexA(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      moods: MOODS.map(([id, label, hint]) => ({ id, label, hint })),
+      groups: GROUPS.map(([title, rows]) => ({
+        title,
+        rows: rows.map(([role, name, desc, color]) => ({
+          name, desc,
+          nameStyle: "font-size:17px;font-weight:800;font-family:'Baloo 2',Nunito,sans-serif",
+          cells: MOODS.map(([mood]) => ({
+            role, mood,
+            style: 'width:150px;height:144px;box-sizing:border-box;border-radius:24px;display:flex;align-items:flex-end;justify-content:center;overflow:hidden;background:' +
+              (mood === 'sleep' ? '#ECE8F4' : hexA(color, 0.24)) + ';border:2px solid ' + (mood === 'sleep' ? '#E0DAEC' : hexA(color, 0.45)),
+          })),
+        })),
+      })),
+    };
+  }
+}
+</script>
+</body>
+</html>

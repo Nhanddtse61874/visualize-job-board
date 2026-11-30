@@ -1,18 +1,41 @@
-import type { Settings, SettingsPatch, StorageInfo, Team } from '@dev-cockpit/shared';
-import { useMemo } from 'react';
+import type {
+  GradeCriteriaFile,
+  ModuleId,
+  Settings,
+  SettingsPatch,
+  StorageInfo,
+  Team,
+} from '@dev-cockpit/shared';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useAppInfo } from '../../app/AppInfo';
+import { useModules } from '../../app/modules';
 import { api } from '../../lib/api';
 import { useResource } from '../../lib/use-resource';
+import { ModuleSettingsDialog } from './ModuleSettingsDialog';
 import { SettingsContent } from './SettingsContent';
 import { buildSettingsView, type SettingsActions } from './settings.view';
 
 /** "Module & cài đặt": loads the data, turns user actions into API calls, and renders the design. */
 export function SettingsPage() {
   const { address } = useAppInfo();
+  const { theme } = useModules();
   const settings = useResource('/api/settings', 'settings.changed');
   const storage = useResource('/api/storage', 'storage.changed');
   const teams = useResource('/api/teams', 'teams.changed');
   const integrations = useResource('/api/integrations', 'integrations.changed');
+  const criteria = useResource<GradeCriteriaFile>('/api/grade/criteria-file');
+
+  // The open module popup, and the button that opened it so focus can go back there.
+  const [open, setOpen] = useState<ModuleId | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const openModule = useCallback((id: ModuleId) => {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setOpen(id);
+  }, []);
+  const closeModule = useCallback(() => {
+    setOpen(null);
+    opener.current?.focus();
+  }, []);
 
   const setSettings = settings.setData;
   const setStorage = storage.setData;
@@ -36,6 +59,10 @@ export function SettingsPage() {
         const current = settings.data?.on[id];
         if (current !== undefined) patch({ on: { [id]: !current } });
       },
+      toggleModule: (id) => {
+        const current = settings.data?.modules[id];
+        if (current !== undefined) patch({ modules: { [id]: !current } });
+      },
       setModel: (id, model) => patch({ models: { [id]: model } }),
       setEffort: (id, effort) => patch({ efforts: { [id]: effort } }),
       setLog: (id, change) => patch({ logs: { [id]: change } }),
@@ -50,6 +77,10 @@ export function SettingsPage() {
       openTeamSession: (id) => {
         api.post(`/api/teams/${encodeURIComponent(id)}/open-session`).catch(() => undefined);
       },
+      setTheme: (next) => patch({ appearance: { theme: next } }),
+      openCriteriaFile: () => {
+        api.post('/api/grade/criteria-file/open').catch(() => undefined);
+      },
     };
   }, [settings.data, setSettings, setStorage, setTeams]);
 
@@ -61,8 +92,22 @@ export function SettingsPage() {
       teams: teams.data,
       integrations: integrations.data,
       address,
+      criteria: criteria.data,
+      chibi: theme === 'chibi',
     },
     actions,
   );
-  return <SettingsContent v={view} />;
+  return (
+    <>
+      <SettingsContent v={view} onOpenModule={openModule} />
+      {open && (
+        <ModuleSettingsDialog
+          popup={view.popups[open]}
+          teams={view.teams}
+          addTeam={view.addTeam}
+          onClose={closeModule}
+        />
+      )}
+    </>
+  );
 }

@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Dev Cockpit · Giao cho agent</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#0E1014}
+a{color:#7FB2FF}a:hover{color:#A9CBFF}
+textarea::placeholder,input::placeholder{color:#8A93A2}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: rgba(5,6,9,0.72); color: #E7E9EE; font-family: Inter, system-ui, sans-serif; padding: 40px 16px; box-sizing: border-box; display: flex; justify-content: center; align-items: flex-start">
+
+<section role="dialog" aria-modal="true" aria-labelledby="assign-title" style="width: 100%; max-width: 600px; background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 16px; box-shadow: 0 24px 60px -20px rgba(0,0,0,0.9); display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #232731">
+<h2 id="assign-title" style="margin: 0; font-size: 16px; font-weight: 600">Giao cho agent</h2>
+<button type="button" aria-label="Đóng" style="width: 36px; height: 36px; border-radius: 9px; background: #1B1F28; border: 1px solid #2A2F3A; color: #C9CED8; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18 M6 6l12 12"></path></svg></button>
+</div>
+
+<sc-if value="{{started}}" hint-placeholder-val="{{false}}">
+<div style="padding: 24px 20px; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 12px; background: rgba(95,212,156,0.08); border: 1px solid rgba(95,212,156,0.35)">
+<span style="width: 32px; height: 32px; border-radius: 10px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #5FD49C; background: rgba(95,212,156,0.14); border: 1px solid rgba(95,212,156,0.38)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 14px; font-weight: 600">{{doneTitle}}</div>
+<div style="font-size: 12px; color: #A0A8B6">{{doneMeta}}</div>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<a href="Agents.dc.html" style="height: 40px; padding: 0 14px; border-radius: 9px; background: #5B9BFF; color: #0B0D11; font-size: 13px; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center">Xem ở Agent &amp; phase</a>
+<button type="button" onClick="{{reset}}" style="height: 40px; padding: 0 14px; border-radius: 9px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Đóng</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{editing}}" hint-placeholder-val="{{true}}">
+<div style="padding: 18px 20px; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: #1B1F28; border: 1px solid #2A2F3A">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="{{task.chipStyle}}">{{task.chip}}</span>
+<span style="font-size: 13px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{task.key}}</span>
+</div>
+<div style="font-size: 14px; font-weight: 600; line-height: 1.4">{{task.title}}</div>
+<div style="font-size: 12px; color: #8A93A2">{{task.meta}}</div>
+</div>
+
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #C9CED8">Việc cần làm
+<select value="{{task.kind}}" style="height: 40px; padding: 0 10px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 400">
+<option value="Làm ticket">Làm ticket</option>
+<option value="Review PR">Review PR</option>
+<option value="Sửa CI lỗi">Sửa CI lỗi</option>
+<option value="Đọc và tóm tắt">Đọc và tóm tắt</option>
+</select>
+</label>
+
+<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: #C9CED8">Agent</legend>
+<sc-for list="{{agents}}" as="a" hint-placeholder-count="5">
+<button type="button" aria-pressed="{{a.pressed}}" onClick="{{a.pick}}" style="{{a.style}}">
+<span style="{{a.avatarStyle}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{a.icon}}"></path></svg></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left">
+<span style="font-size: 13px; font-weight: 600; color: #E7E9EE">{{a.name}} <span style="font-weight: 400; color: #8A93A2">· {{a.model}}</span></span>
+<span style="font-size: 12px; color: #A0A8B6">{{a.does}}</span>
+</span>
+<span style="{{a.capStyle}}">{{a.cap}}</span>
+</button>
+</sc-for>
+</fieldset>
+
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<label style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #C9CED8">Model
+<select value="{{model}}" onChange="{{onModel}}" style="height: 40px; padding: 0 10px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 400">
+<option value="Fable 5.2">Fable 5.2</option>
+<option value="Opus 5.5">Opus 5.5</option>
+<option value="Sonnet 5.5">Sonnet 5.5</option>
+<option value="Haiku 5.5">Haiku 5.5</option>
+</select>
+</label>
+<label style="flex: 1 1 140px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #C9CED8">Effort
+<select value="{{effort}}" onChange="{{onEffort}}" style="height: 40px; padding: 0 10px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 400">
+<option value="low">low</option>
+<option value="medium">medium</option>
+<option value="high">high</option>
+<option value="xhigh">xhigh</option>
+</select>
+</label>
+</div>
+<div style="margin-top: -10px; font-size: 12px; color: #8A93A2">{{modelNote}}</div>
+
+<sc-if value="{{writes}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<label style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #C9CED8">Repo
+<select value="{{repo}}" style="height: 40px; padding: 0 10px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 400">
+<option value="gameboard-api">gameboard-api</option>
+<option value="gameboard-web">gameboard-web</option>
+<option value="platform-infra">platform-infra</option>
+</select>
+</label>
+<label style="flex: 2 1 240px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #C9CED8">Branch
+<input type="text" value="{{task.branch}}" style="height: 40px; padding: 0 10px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font-family: 'JetBrains Mono', monospace; font-size: 12px; box-sizing: border-box">
+</label>
+</div>
+</sc-if>
+<sc-if value="{{readsOnly}}" hint-placeholder-val="{{false}}">
+<div style="padding: 10px 12px; border-radius: 10px; background: #12141A; border: 1px solid #262A33; font-size: 12px; color: #A0A8B6">Agent chỉ đọc thư mục <span style="font-family: 'JetBrains Mono', monospace; color: #C9CED8">logs/</span> và nội dung của việc này; không ghi file, không chạy lệnh.</div>
+</sc-if>
+
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; color: #C9CED8">Hướng dẫn cho agent
+<textarea rows="5" style="padding: 10px 12px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 400; line-height: 1.55; resize: vertical; white-space: pre-line">{{task.steps}}</textarea>
+</label>
+
+<fieldset style="border: 0; margin: 0; padding: 0">
+<legend style="padding: 0; margin-bottom: 8px; font-size: 12px; font-weight: 600; color: #C9CED8">Bắt đầu</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{whens}}" as="w" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{w.pressed}}" onClick="{{w.pick}}" style="{{w.style}}">{{w.label}}</button>
+</sc-for>
+</div>
+</fieldset>
+
+</div>
+<div style="padding: 16px 20px; border-top: 1px solid #232731; display: flex; flex-direction: column; gap: 10px">
+<div style="font-size: 12px; line-height: 1.5; color: #8A93A2">{{runNote}}</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end">
+<button type="button" style="height: 40px; padding: 0 14px; border-radius: 9px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Huỷ</button>
+<button type="button" onClick="{{start}}" style="height: 40px; padding: 0 16px; border-radius: 9px; background: #5B9BFF; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">{{startLabel}}</button>
+</div>
+</div>
+</sc-if>
+
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"source":{"editor":"enum","options":["jira","pr"],"default":"jira"},"$preview":{"width":1440,"height":1300}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { agent: 'session', model: null, effort: null, when: 'now', started: false };
+  }
+  renderVals() {
+    var self = this;
+    var st = this.state;
+    function hexA(h, al) { var v = parseInt(h.slice(1), 16); return 'rgba(' + ((v >> 16) & 255) + ',' + ((v >> 8) & 255) + ',' + (v & 255) + ',' + al + ')'; }
+    var I = {
+      terminal: 'M4 17l6-6-6-6 M12 19h8',
+      award: 'M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M8.21 13.89L7 23l5-3 5 3-1.21-9.12',
+      list: 'M8 6h13 M8 12h13 M8 18h13 M3 6h.01 M3 12h.01 M3 18h.01',
+      spark: 'M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z',
+      pen: 'M12 20h9 M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z'
+    };
+    var AGENTS = [
+      { id: 'session', name: 'Claude Code', model: 'Opus 5.5', effort: 'high', does: 'Mở session trong repo · plugin và skill đã cài tự làm theo hướng dẫn', writes: true, icon: I.terminal, c: '#5FD49C' },
+      { id: 'supervisor', name: 'Supervisor', model: 'Opus 5.5', effort: 'high', does: 'Đánh giá theo tiêu chí, evidence và note', writes: false, icon: I.award, c: '#E89BD8' },
+      { id: 'scribe', name: 'Scribe', model: 'Haiku 5.5', effort: 'low', does: 'Sửa chính tả, tóm tắt log họp', writes: false, icon: I.pen, c: '#4FD1C5' },
+      { id: 'planner', name: 'Planner', model: 'Sonnet 5.5', effort: 'medium', does: 'Đề xuất cập nhật plan để bạn duyệt', writes: false, icon: I.list, c: '#7FB2FF' },
+      { id: 'assistant', name: 'Assistant', model: 'Haiku 5.5', effort: 'low', does: 'Việc nhỏ: đọc, tóm tắt, trích xuất', writes: false, icon: I.spark, c: '#C9CED8' }
+    ];
+    var SOURCES = {
+      jira: { chip: 'Jira · Task', c: '#7FB2FF', key: 'PROJ-150', session: 'PROJ-150', title: 'Thêm rate limit cho API đăng nhập', meta: 'Ưu tiên Cao · TO DO · chưa chạy agent', kind: 'Làm ticket',
+        repo: 'gameboard-api', branch: 'feature/PROJ-150-them-rate-limit-cho-api-dang-nhap',
+        steps: '1. Đọc ticket PROJ-150: Thêm rate limit cho API đăng nhập\n2. Làm ticket theo quy trình của plugin và skill đang cài cho repo này\n3. Mở PR và gắn link vào ticket' },
+      pr: { chip: 'PR · chờ bạn review', c: '#F2B33D', key: '#218', session: 'PROJ-145', title: 'Thông báo realtime cho người chơi', meta: 'PROJ-145 · của Quang Huy · hạn review 15:00', kind: 'Review PR',
+        repo: 'gameboard-api', branch: 'feature/PROJ-145-notify',
+        steps: '1. Đọc diff của PR #218 và ticket PROJ-145\n2. Kiểm tra logic, bảo mật và test còn thiếu\n3. Viết nhận xét nháp; không tự gửi lên GitHub\n4. Tóm tắt cho bạn: điểm cần sửa và mức độ' }
+    };
+    var src = SOURCES[this.props.source] || SOURCES.jira;
+    var current = AGENTS.filter(function (a) { return a.id === st.agent; })[0];
+    var model = st.model || current.model, effort = st.effort || current.effort;
+    var agents = AGENTS.map(function (a) {
+      var on = a.id === st.agent;
+      return { name: a.name, model: a.model, does: a.does, icon: a.icon, cap: a.writes ? 'Đọc và ghi repo' : 'Chỉ đọc', pressed: on ? 'true' : 'false',
+        pick: function () { self.setState({ agent: a.id, model: null, effort: null }); },
+        avatarStyle: 'width:34px;height:34px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:' + a.c + ';background:' + hexA(a.c, 0.14) + ';border:1px solid ' + hexA(a.c, 0.38),
+        capStyle: 'font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap;' + (a.writes ? 'color:#5FD49C;background:rgba(95,212,156,0.14)' : 'color:#A0A8B6;background:rgba(160,168,182,0.12)'),
+        style: 'width:100%;display:flex;gap:12px;align-items:center;min-height:56px;padding:10px 12px;border-radius:12px;cursor:pointer;font:inherit;color:inherit;' + (on ? 'background:#1E2330;border:1px solid #5B9BFF' : 'background:#12141A;border:1px solid #262A33') };
+    });
+    var WHEN = [['now', 'Ngay'], ['after', 'Sau Sprint Review · 11:30'], ['pick', 'Chọn giờ']];
+    var whens = WHEN.map(function (w) {
+      var on = st.when === w[0];
+      return { label: w[1], pressed: on ? 'true' : 'false', pick: function () { self.setState({ when: w[0] }); },
+        style: 'height:36px;padding:0 12px;border-radius:999px;cursor:pointer;font:inherit;font-size:13px;' + (on ? 'background:rgba(91,155,255,0.16);border:1px solid #5B9BFF;color:#E7E9EE;font-weight:600' : 'background:#12141A;border:1px solid #2A2F3A;color:#C9CED8') };
+    });
+    var changed = model !== current.model || effort !== current.effort;
+    var modelNote = (current.writes ? 'Mặc định: ' : 'Mặc định ở Module & cài đặt: ') + current.model + ' · ' + current.effort + (changed ? ' · lần này dùng ' + model + ' · ' + effort : '');
+    var whenText = st.when === 'now' ? 'ngay' : (st.when === 'after' ? 'lúc 11:30' : 'vào giờ bạn chọn');
+    var modelId = 'claude-' + model.toLowerCase().replace(' ', '-').replace('.', '-');
+    var runNote = current.writes
+      ? 'Mở terminal mới trong ' + src.repo + ' (' + whenText + '): claude --model ' + modelId + ' --effort ' + effort + ', session tên "' + src.session + '". Plugin và skill đã cài trong Claude Code tự làm theo hướng dẫn; Claude Code hỏi bạn trước mỗi thao tác ghi.'
+      : 'Chạy nền bằng đăng nhập Claude Code (' + whenText + '), chỉ đọc. Kết quả hiện ở Trợ lý AI và Agent & phase.';
+    return {
+      agents: agents, whens: whens, repo: src.repo,
+      task: { chip: src.chip, key: src.key, title: src.title, meta: src.meta, kind: src.kind, branch: src.branch, steps: src.steps,
+        chipStyle: 'font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;padding:2px 8px;border-radius:999px;color:' + src.c + ';background:' + hexA(src.c, 0.14) },
+      model: model, effort: effort, modelNote: modelNote, runNote: runNote,
+      writes: current.writes, readsOnly: !current.writes,
+      startLabel: current.writes ? (st.when === 'now' ? 'Mở session Claude Code' : 'Lên lịch session') : (st.when === 'now' ? 'Chạy agent' : 'Lên lịch'),
+      started: st.started, editing: !st.started,
+      doneTitle: (st.when === 'now' ? (current.writes ? 'Đã mở session ' + src.key : 'Đang chạy ' + src.key + ' · ' + current.name) : 'Đã lên lịch ' + src.key + (current.writes ? '' : ' · ' + current.name)),
+      doneMeta: model + ' · ' + effort + (current.writes ? ' · ' + src.repo + ' · ' + src.branch : ' · chỉ đọc') + (st.when === 'now' ? '' : ' · ' + whenText),
+      onModel: function (e) { self.setState({ model: e.target.value }); },
+      onEffort: function (e) { self.setState({ effort: e.target.value }); },
+      start: function () { self.setState({ started: true }); },
+      reset: function () { self.setState({ started: false }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -442,6 +442,30 @@ describe('opening a session and sending a message', () => {
     ]);
   });
 
+  it('refuses to send to, or open, a session whose conversation Claude Code did not keep', async () => {
+    const fake = fakeMessenger();
+    const { app, claudeHome, openTerminal } = await start({ messenger: fake.messenger });
+    const cwd = temp.create();
+    // Claude Code reports where the transcript would be, but never wrote it.
+    const missing = path.join(claudeHome, 'projects', 'E--repo', `${ID}.jsonl`);
+    await hook(app, { session_id: ID, hook_event_name: 'Stop', transcript_path: missing, cwd });
+
+    const message = 'Claude Code không lưu cuộc hội thoại của session này nên không tiếp tục được';
+    const sent = await app.server.inject({
+      method: 'POST',
+      url: `/api/sessions/${ID}/messages`,
+      payload: { text: 'xin chào' },
+    });
+    expect(sent.statusCode).toBe(400);
+    expect(sent.json().error.message).toBe(message);
+    expect(fake.sent).toEqual([]);
+
+    const opened = await app.server.inject({ method: 'POST', url: `/api/sessions/${ID}/open` });
+    expect(opened.statusCode).toBe(400);
+    expect(opened.json().error.message).toBe(message);
+    expect(openTerminal).not.toHaveBeenCalled();
+  });
+
   it('refuses to send when no messenger is available', async () => {
     const { app } = await withSession();
     const response = await app.server.inject({

@@ -1,4 +1,4 @@
-import { periodOf } from '@dev-cockpit/shared';
+import { isToggleLive, periodOf } from '@dev-cockpit/shared';
 import type { Clock } from '../../clock.js';
 import type { IntegrationRegistry } from '../../integrations/registry.js';
 import type { EventBus } from '../../realtime/event-bus.js';
@@ -29,10 +29,10 @@ export class CalendarSync {
 
   constructor(private readonly deps: CalendarSyncDeps) {}
 
-  /** One poll. Skipped while the "Lịch Teams / Outlook" switch is off. Never throws. */
+  /** One poll. Skipped while "Lịch Teams / Outlook" or the Lịch họp module is off. Never throws. */
   async poll(): Promise<void> {
     const { source, meetings, settings, sync, integrations, clock } = this.deps;
-    if (this.polling || !settings.getAll().on.cal) return;
+    if (this.polling || !isToggleLive(settings.getAll(), 'cal')) return;
     this.polling = true;
     try {
       const period = periodOf(clock.now());
@@ -81,18 +81,20 @@ export function createMeetingsJobs(deps: {
           detail: 'Máy này chưa lấy transcript tự động được. Tải file transcript tay ở màn hình Lịch họp.',
         });
       }
-      let calendarOn = deps.settings.getAll().on.cal;
+      let calendarOn = isToggleLive(deps.settings.getAll(), 'cal');
       unsubscribe = deps.bus.subscribe((event) => {
         if (event.type !== 'settings.changed') return;
-        const turnedOn = event.payload.on.cal && !calendarOn;
-        calendarOn = event.payload.on.cal;
+        const isOn = isToggleLive(event.payload, 'cal');
+        const turnedOn = isOn && !calendarOn;
+        calendarOn = isOn;
         if (turnedOn) void deps.calendar.poll();
       });
       void deps.calendar.poll();
       pollTimer = setInterval(() => void deps.calendar.poll(), POLL_MS);
       tickTimer = setInterval(() => {
         try {
-          deps.meetings.tick();
+          // Reminders ("họp sắp bắt đầu", "cần tải transcript") stop with the module.
+          if (deps.settings.getAll().modules.meetings) deps.meetings.tick();
         } catch {
           // the database is being moved or closed; the next tick tries again
         }

@@ -1,3 +1,4 @@
+import { isToggleLive } from '@dev-cockpit/shared';
 import type { EventBus } from '../../realtime/event-bus.js';
 import type { SettingsService } from '../settings/settings.service.js';
 import { projectsDirOf } from './claude-home.js';
@@ -38,7 +39,7 @@ export class SessionsBackground {
     this.timer = setInterval(() => {
       this.sessions.checkHooks();
       // The projects folder appears with the first Claude Code session; start watching once it does.
-      if (this.settings.getAll().on.sessions) this.watcher?.start();
+      if (isToggleLive(this.settings.getAll(), 'sessions')) this.watcher?.start();
       this.onTick();
     }, TICK_MS);
     this.timer.unref();
@@ -56,7 +57,8 @@ export class SessionsBackground {
   private apply(): void {
     this.sessions.checkHooks();
     if (!this.watcher) return;
-    if (!this.settings.getAll().on.sessions) {
+    // Off with "Đọc transcript session" and with the Agent & phase module.
+    if (!isToggleLive(this.settings.getAll(), 'sessions')) {
       this.watcher.stop();
       return;
     }

@@ -1,4 +1,4 @@
-import type { Overview, OverviewAction, PullRequest } from '@dev-cockpit/shared';
+import { DEFAULT_SETTINGS, type Overview, type OverviewAction, type PullRequest } from '@dev-cockpit/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { buildOverviewView, formatDateLine, type OverviewActions } from './overview.view';
 
@@ -63,11 +63,70 @@ function actions(): OverviewActions {
     focusAssistant: vi.fn(),
     confirmDispatch: vi.fn(),
     editDispatch: vi.fn(),
+    assign: vi.fn(),
+    dismissAttention: vi.fn(),
   };
 }
 
 const UI = { search: '', todoDraft: '', assistantDraft: '' };
 const view = (data: Overview, act = actions(), now = NOW) => buildOverviewView(data, UI, now, act);
+
+describe('switched-off modules', () => {
+  it('shows every section while every module is on', () => {
+    const v = view(overview());
+    expect(v.show).toEqual({ agents: true, jira: true, git: true, tasks: true });
+    expect(
+      ['agents-strip-title', 'timeline-title', 'jira-title', 'pr-title', 'todo-title'].every(v.shows),
+    ).toBe(true);
+  });
+
+  it('hides the sections of a switched-off module, and their entries in "Đi tới mục"', () => {
+    const v = buildOverviewView(overview(), UI, NOW, actions(), null, {
+      ...DEFAULT_SETTINGS.modules,
+      agents: false,
+      jira: false,
+    });
+    expect(v.show).toEqual({ agents: false, jira: false, git: true, tasks: true });
+    expect(v.shows('agents-strip-title')).toBe(false);
+    expect(v.shows('timeline-title')).toBe(false);
+    expect(v.shows('jira-title')).toBe(false);
+    expect(v.shows('pr-title')).toBe(true);
+    expect(v.shows('attention-title')).toBe(true);
+    expect(v.shows('assistant-title')).toBe(true);
+  });
+});
+
+describe('Chibi theme', () => {
+  it('shows a small character on each running phase, only in the Chibi theme', () => {
+    const phase = (name: string, status: Overview['phases'][number]['status']) => ({
+      name,
+      model: 'Sonnet 5.5',
+      task: 'PROJ-142',
+      title: 'Refactor lobby socket handlers',
+      status,
+      progress: 50,
+      step: 'Phase 2/3',
+      time: '18m',
+      cost: '$3.84',
+      ctx: '38%',
+    });
+    const data = overview({
+      phases: [
+        phase('PROJ-142 · Develop', 'running'),
+        phase('PROJ-147 · Design', 'waiting'),
+        phase('PROJ-149 · QA', 'failed'),
+      ],
+    });
+    const plain = buildOverviewView(data, UI, NOW, actions());
+    expect(plain.agents.every((a) => a.look === null)).toBe(true);
+    const chibi = buildOverviewView(data, UI, NOW, actions(), null, DEFAULT_SETTINGS.modules, true);
+    expect(chibi.agents.map((a) => a.look)).toEqual([
+      { role: 'dev', mood: 'working' },
+      { role: 'design', mood: 'waiting' },
+      { role: 'qa', mood: 'error' },
+    ]);
+  });
+});
 
 describe('header', () => {
   it('writes the date line of the design', () => {
@@ -231,6 +290,67 @@ describe('Jira board', () => {
     expect(idle?.cardStyle).toContain('border-top:3px solid #6B7280');
     expect(idle?.prioStyle).toContain('#A0A8B6');
   });
+
+  it('offers "Giao cho agent" only on tickets no agent works on, and opens the dialog for that ticket', () => {
+    const act = actions();
+    const [waiting, idle] = view(data, act).jiraCols[0]?.cards ?? [];
+    expect(waiting?.assign).toBe('');
+    expect(idle?.assign).toBe('Giao cho agent');
+    idle?.openAssign();
+    expect(act.assign).toHaveBeenCalledWith({ source: 'jira', ref: 'PROJ-150' });
+
+    const review = overview({
+      jira: {
+        sprint: null,
+        columns: [
+          {
+            name: 'IN REVIEW',
+            tickets: [
+              {
+                key: 'PROJ-145',
+                title: 'Review PR thông báo',
+                type: 'Task',
+                priority: 'Cao',
+                status: 'you',
+                text: 'Bạn review PR #218',
+                subtasks: [],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    expect(view(review).jiraCols[0]?.cards[0]?.assign).toBe('Giao review cho agent');
+  });
+
+  it('offers "Giao lại cho agent" on a ticket whose agent stopped with an error', () => {
+    const act = actions();
+    const failed = overview({
+      jira: {
+        sprint: null,
+        columns: [
+          {
+            name: 'TO DO',
+            tickets: [
+              {
+                key: 'KAN-4',
+                title: 'Set up for new machine',
+                type: 'Task',
+                priority: 'TB',
+                status: 'failed',
+                text: 'Claude Code · lỗi',
+                subtasks: [],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const card = view(failed, act).jiraCols[0]?.cards[0];
+    expect(card?.assign).toBe('Giao lại cho agent');
+    card?.openAssign();
+    expect(act.assign).toHaveBeenCalledWith({ source: 'jira', ref: 'KAN-4' });
+  });
 });
 
 describe('PR & CI', () => {
@@ -256,6 +376,24 @@ describe('PR & CI', () => {
     expect(rows[0]?.rowStyle).toContain('rgba(242,179,61,0.05)');
     expect(rows[1]?.ciDot).toContain('dcpulse');
   });
+
+  it('offers a review or a CI fix by an agent on the PRs that need one', () => {
+    const act = actions();
+    const rows = view(
+      overview({
+        prs: [
+          pr(218, { review: 'mine' }),
+          pr(221, { ci: 'run', review: 'draft' }),
+          pr(219, { ci: 'fail' }),
+          pr(212, { review: 'merged' }),
+        ],
+      }),
+      act,
+    ).prs;
+    expect(rows.map((row) => row.assign)).toEqual(['Review bằng agent', '', 'Sửa CI bằng agent', '']);
+    rows[0]?.openAssign();
+    expect(act.assign).toHaveBeenCalledWith({ source: 'pr', ref: expect.stringMatching(/#218$/) });
+  });
 });
 
 describe('attention, to-dos and assistant', () => {
@@ -265,10 +403,10 @@ describe('attention, to-dos and assistant', () => {
     const items = view(
       overview({
         attention: [
-          { kind: 'approve', when: '3 phút trước', title: 'PROJ-147', action: open },
-          { kind: 'error', when: '', title: '', action: open },
-          { kind: 'meet', when: '', title: '', action: open },
-          { kind: 'jira', when: '', title: '', action: open },
+          { id: 'a', kind: 'approve', when: '3 phút trước', title: 'PROJ-147', action: open },
+          { id: 'b', kind: 'error', when: '', title: '', action: open },
+          { id: 'c', kind: 'meet', when: '', title: '', action: open },
+          { id: 'd', kind: 'jira', when: '', title: '', action: open },
         ],
       }),
       act,
@@ -282,6 +420,19 @@ describe('attention, to-dos and assistant', () => {
     expect(items.attentionCount).toBe(4);
     items.attention[0]?.run();
     expect(act.run).toHaveBeenCalledWith(open);
+  });
+
+  it('removes an attention item with its X', () => {
+    const act = actions();
+    const open: OverviewAction = { label: 'Xem session', link: '/agents' };
+    const items = view(
+      overview({
+        attention: [{ id: 'error:run-1:0:t', kind: 'error', when: '', title: 'KAN-4', action: open }],
+      }),
+      act,
+    );
+    items.attention[0]?.dismiss();
+    expect(act.dismissAttention).toHaveBeenCalledWith('error:run-1:0:t');
   });
 
   it('strikes through finished to-dos and reddens the ones due soon', () => {

@@ -58,6 +58,21 @@ const OWN_ROLES: Record<OwnAgentId, RoleLook & { name: string }> = {
   },
 };
 
+/**
+ * A plain Claude Code session given a ticket through "Giao cho agent": no agent of a team, the
+ * session works as the plugins and skills installed in Claude Code tell it to.
+ */
+export function sessionRole(model: string): AgentRole {
+  return {
+    id: 'claude-code',
+    name: 'Claude Code',
+    model,
+    color: '#5FD49C',
+    icon: 'M4 17l6-6-6-6 M12 19h8',
+    task: 'làm việc được giao trong repo',
+  };
+}
+
 /** An agent the design has no look for: neutral colour, the chip icon of the navigation. */
 const OTHER_ROLE: Pick<AgentRole, 'color' | 'icon'> = {
   color: '#C9CED8',
