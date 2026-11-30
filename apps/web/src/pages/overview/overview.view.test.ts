@@ -64,6 +64,7 @@ function actions(): OverviewActions {
     confirmDispatch: vi.fn(),
     editDispatch: vi.fn(),
     assign: vi.fn(),
+    dismissAttention: vi.fn(),
   };
 }
 
@@ -264,6 +265,35 @@ describe('Jira board', () => {
     });
     expect(view(review).jiraCols[0]?.cards[0]?.assign).toBe('Giao review cho agent');
   });
+
+  it('offers "Giao lại cho agent" on a ticket whose agent stopped with an error', () => {
+    const act = actions();
+    const failed = overview({
+      jira: {
+        sprint: null,
+        columns: [
+          {
+            name: 'TO DO',
+            tickets: [
+              {
+                key: 'KAN-4',
+                title: 'Set up for new machine',
+                type: 'Task',
+                priority: 'TB',
+                status: 'failed',
+                text: 'Claude Code · lỗi',
+                subtasks: [],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    const card = view(failed, act).jiraCols[0]?.cards[0];
+    expect(card?.assign).toBe('Giao lại cho agent');
+    card?.openAssign();
+    expect(act.assign).toHaveBeenCalledWith({ source: 'jira', ref: 'KAN-4' });
+  });
 });
 
 describe('PR & CI', () => {
@@ -316,10 +346,10 @@ describe('attention, to-dos and assistant', () => {
     const items = view(
       overview({
         attention: [
-          { kind: 'approve', when: '3 phút trước', title: 'PROJ-147', action: open },
-          { kind: 'error', when: '', title: '', action: open },
-          { kind: 'meet', when: '', title: '', action: open },
-          { kind: 'jira', when: '', title: '', action: open },
+          { id: 'a', kind: 'approve', when: '3 phút trước', title: 'PROJ-147', action: open },
+          { id: 'b', kind: 'error', when: '', title: '', action: open },
+          { id: 'c', kind: 'meet', when: '', title: '', action: open },
+          { id: 'd', kind: 'jira', when: '', title: '', action: open },
         ],
       }),
       act,
@@ -333,6 +363,19 @@ describe('attention, to-dos and assistant', () => {
     expect(items.attentionCount).toBe(4);
     items.attention[0]?.run();
     expect(act.run).toHaveBeenCalledWith(open);
+  });
+
+  it('removes an attention item with its X', () => {
+    const act = actions();
+    const open: OverviewAction = { label: 'Xem session', link: '/agents' };
+    const items = view(
+      overview({
+        attention: [{ id: 'error:run-1:0:t', kind: 'error', when: '', title: 'KAN-4', action: open }],
+      }),
+      act,
+    );
+    items.attention[0]?.dismiss();
+    expect(act.dismissAttention).toHaveBeenCalledWith('error:run-1:0:t');
   });
 
   it('strikes through finished to-dos and reddens the ones due soon', () => {

@@ -929,6 +929,8 @@ describe('real data', () => {
     ]);
     expect(overview.attention).toEqual([
       {
+        // The end of the phase is part of the id: if it stops again later, that is a new item.
+        id: expect.stringMatching(/^approve:.+:0:2026-11-20T[\d:.]+Z$/),
         kind: 'approve',
         when: '3 phút trước',
         title: 'PROJ-142 · Design xong, chờ bạn xác nhận bàn giao → Develop',

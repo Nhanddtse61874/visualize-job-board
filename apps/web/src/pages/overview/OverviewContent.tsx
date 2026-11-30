@@ -767,7 +767,13 @@ export function OverviewContent({ v }: { v: OverviewView }) {
               {v.attention.map((n, i7) => (
                 <Fragment key={i7}>
                   <li style={css(n.cardStyle)}>
-                    <span style={css(n.avatarStyle)}>
+                    <button
+                      type="button"
+                      onClick={n.dismiss}
+                      aria-label="Gỡ khỏi danh sách"
+                      title="Gỡ khỏi danh sách"
+                      style={css(n.avatarStyle)}
+                    >
                       <svg
                         width="15"
                         height="15"
@@ -781,7 +787,7 @@ export function OverviewContent({ v }: { v: OverviewView }) {
                       >
                         <path d={n.icon}></path>
                       </svg>
-                    </span>
+                    </button>
                     <div
                       style={css('flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px')}
                     >

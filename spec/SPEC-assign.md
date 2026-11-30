@@ -6,6 +6,7 @@
 
 - **Mở từ đâu:**
   - Thẻ Jira chưa có agent nào chạy: nút "Giao cho agent". Thẻ bạn đang review ("Review PR …"): nút "Giao review cho agent".
+  - Thẻ Jira có agent dừng vì lỗi: nút "Giao lại cho agent", mở cùng hộp thoại; session mới cùng mã ticket nên gộp vào dòng cũ ở Agent & phase. Thêm vào canvas ngày 30/11/2026.
   - Dòng PR chờ review hoặc chưa review: "Review bằng agent". Dòng PR có CI lỗi: "Sửa CI bằng agent".
 - **Hộp thoại điền sẵn** (`GET /api/assign/draft?source=jira|pr&ref=…`): việc, loại việc, repo, branch, hướng dẫn, và mốc "Sau <cuộc họp> · HH:mm" lấy từ cuộc họp đang diễn ra hoặc sắp tới trong hôm nay.
 - **Ai nhận việc:** một danh sách, không chia nhóm.

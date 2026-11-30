@@ -95,6 +95,7 @@ describe('demo mode', () => {
       ['PROJ-152', 'idle', 'Chưa chạy'],
     ]);
     expect(columns[0]?.tickets[0]).toMatchObject({ status: 'idle', text: 'Chưa chạy agent' });
+    expect(columns[0]?.tickets[1]).toMatchObject({ status: 'failed', text: 'Claude Code · lỗi' });
   });
 
   it('builds the timeline and the attention list of the design', async () => {
@@ -232,6 +233,53 @@ describe('real data', () => {
       { text: 'Gửi báo cáo tuần', tag: 'Việc cá nhân · việc đơn', done: false, hot: false },
     ]);
     expect(app.tasks.listTasks().map((task) => task.title)).toEqual(['Gửi báo cáo tuần']);
+  });
+
+  it('removes an attention item for good when the user closes it', async () => {
+    const home = temp.create();
+    const { app } = await start({ home });
+    const today = new Date();
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    app.jira.replace(
+      [issue('PROJ-1', { priority: 'Cao', due: iso }), issue('PROJ-2', { priority: 'Cao', due: iso })],
+      today,
+    );
+
+    const before = (await getOverview(app)).attention;
+    expect(before.map((item) => item.id)).toEqual([`jira:PROJ-1:${iso}`, `jira:PROJ-2:${iso}`]);
+
+    const events: string[] = [];
+    app.bus.subscribe((event) => events.push(event.type));
+    const dismissed = await app.server.inject({
+      method: 'POST',
+      url: '/api/overview/attention/dismiss',
+      payload: { id: `jira:PROJ-1:${iso}` },
+    });
+    expect(dismissed.statusCode).toBe(200);
+    expect((dismissed.json() as Overview).attention.map((item) => item.title)).toEqual([
+      'PROJ-2 ưu tiên cao, chưa chạy agent',
+    ]);
+    expect(events).toContain('overview.changed');
+
+    // Still gone after a restart.
+    await app.server.close();
+    const again = await start({ home });
+    again.app.jira.replace(
+      [issue('PROJ-1', { priority: 'Cao', due: iso }), issue('PROJ-2', { priority: 'Cao', due: iso })],
+      today,
+    );
+    expect((await getOverview(again.app)).attention.map((item) => item.id)).toEqual([`jira:PROJ-2:${iso}`]);
+  });
+
+  it('refuses to remove an attention item that is not on the list', async () => {
+    const { app } = await start();
+    const post = (payload: Record<string, string>) =>
+      app.server.inject({ method: 'POST', url: '/api/overview/attention/dismiss', payload });
+    const unknown = await post({ id: 'jira:PROJ-9:2026-11-30' });
+    expect(unknown.statusCode).toBe(404);
+    expect(unknown.json().error.message).toBe('Mục này không còn trong danh sách');
+    expect((await post({ id: '' })).statusCode).toBe(400);
+    expect((await post({})).statusCode).toBe(400);
   });
 
   it('tells the screen to reload when a module announces a change', async () => {

@@ -71,6 +71,7 @@ describe('meetings on the Overview and in notifications', () => {
     });
     expect(overview.attention).toEqual([
       {
+        id: expect.stringMatching(/^meet:/),
         kind: 'meet',
         when: 'sau 9 phút',
         title: 'Sprint Review lúc 10:30 trên Teams',

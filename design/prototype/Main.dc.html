@@ -245,11 +245,14 @@ Giao việc cho agent</button>
 <div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 22px">
 
 <section aria-labelledby="attention-title" style="background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; padding: 18px; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
-<h2 id="attention-title" style="margin: 0 0 14px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px">Cần bạn xử lý <span style="font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(242,179,61,0.15); color: #F2B33D">4</span></h2>
+<h2 id="attention-title" style="margin: 0 0 14px; font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px">Cần bạn xử lý <span style="font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(242,179,61,0.15); color: #F2B33D">{{attentionCount}}</span></h2>
 <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px">
+<sc-if value="{{attentionEmpty}}" hint-placeholder-val="{{false}}">
+<li style="font-size: 13px; color: #8A93A2; padding: 6px 2px">Không có gì cần bạn xử lý.</li>
+</sc-if>
 <sc-for list="{{attention}}" as="n" hint-placeholder-count="4">
 <li style="{{n.cardStyle}}">
-<span style="{{n.avatarStyle}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg></span>
+<button type="button" onClick="{{n.dismiss}}" aria-label="Gỡ khỏi danh sách" title="Gỡ khỏi danh sách" style="{{n.avatarStyle}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.icon}}"></path></svg></button>
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px">
 <div style="display: flex; align-items: center; gap: 8px"><span style="{{n.tagStyle}}">{{n.tag}}</span><span style="font-size: 12px; color: #8A93A2">{{n.when}}</span></div>
 <div style="font-size: 13px; font-weight: 500; line-height: 1.4">{{n.title}}</div>
@@ -344,7 +347,7 @@ Giao việc cho agent</button>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { navOpen: false };
+    this.state = { navOpen: false, dismissed: {} };
   }
   renderVals() {
     var self = this;
@@ -428,7 +431,7 @@ class Component extends DCLogic {
     function card(key, title, prio, s, agent, icon, type, subs) {
       subs = subs || [];
       var nDone = subs.filter(function (x) { return x[2] === 'done'; }).length;
-      var assign = s === 'idle' ? 'Giao cho agent' : (s === 'you' && /^Review PR/.test(title) ? 'Giao review cho agent' : '');
+      var assign = s === 'idle' ? 'Giao cho agent' : (s === 'failed' ? 'Giao lại cho agent' : (s === 'you' && /^Review PR/.test(title) ? 'Giao review cho agent' : ''));
       return {
         key: key, title: title, prio: prio, agent: agent, icon: icon, type: type || 'Task', hasSubs: subs.length > 0, assign: assign, hasAssign: assign !== '',
         subInfo: subs.length ? nDone + '/' + subs.length + ' xong' : '',
@@ -444,7 +447,7 @@ class Component extends DCLogic {
     var jiraCols = [
       { name: 'TO DO', count: '3', cards: [
         card('PROJ-150', 'Thêm rate limit cho API đăng nhập', 'Cao', 'idle', 'Chưa chạy agent', I.dash, 'Task'),
-        card('PROJ-153', 'Nâng cấp thư viện socket', 'TB', 'idle', 'Chưa chạy agent', I.dash, 'Task'),
+        card('PROJ-153', 'Nâng cấp thư viện socket', 'TB', 'failed', 'Claude Code · lỗi', I.layers, 'Task'),
         card('PROJ-151', 'Cập nhật tài liệu deploy', 'Thấp', 'idle', 'Chưa chạy agent', I.dash, 'Task')
       ] },
       { name: 'IN PROGRESS', count: '2 · 7 sub', cards: [
@@ -484,16 +487,17 @@ class Component extends DCLogic {
         rowStyle: 'display:grid;grid-template-columns:52px minmax(0,1fr) 110px 120px 150px;gap:12px;align-items:center;padding:11px 18px;border-bottom:1px solid #1E222B' + (p[4] === 'mine' ? ';background:rgba(242,179,61,0.05)' : '') };
     });
 
-    var T = { approve: ['#F2B33D', I.alert], error: ['#FF8F8F', I.xcircle], meet: ['#B3A6FF', I.cal], jira: ['#7FB2FF', I.jira] };
+    var T = { approve: ['#F2B33D'], error: ['#FF8F8F'], meet: ['#B3A6FF'], jira: ['#7FB2FF'] };
     var attention = [
       { tag: 'Chờ bạn xác nhận', t: 'approve', when: '3 phút trước', title: 'PROJ-147 · Design xong, chờ bạn xác nhận bàn giao → Develop', action: 'Mở session' },
       { tag: 'Phase lỗi', t: 'error', when: '12 phút trước', title: 'PROJ-149 · QA: 3/24 test E2E fail (timeout socket)', action: 'Xem session' },
       { tag: 'Họp sắp bắt đầu', t: 'meet', when: 'sau 15 phút', title: 'Sprint Review lúc 10:30 trên Teams', action: 'Tham gia Teams' },
       { tag: 'Jira đến hạn', t: 'jira', when: 'hôm nay', title: 'PROJ-150 ưu tiên cao, chưa chạy agent', action: 'Mở trong Jira' }
-    ].map(function (n) {
+    ].filter(function (n) { return !self.state.dismissed[n.title]; }).map(function (n) {
       var c = T[n.t][0];
       return Object.assign({}, n, {
-        icon: T[n.t][1], avatarStyle: avatar(c, 32, '10px'),
+        dismiss: function () { var d = Object.assign({}, self.state.dismissed); d[n.title] = true; self.setState({ dismissed: d }); },
+        icon: I.xcircle, avatarStyle: avatar(c, 32, '10px') + ';padding:0;font:inherit;cursor:pointer',
         tagStyle: 'font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:' + c,
         cardStyle: 'display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;background:linear-gradient(180deg,' + hexA(c, 0.07) + ' 0%,rgba(0,0,0,0) 100%),#1B1F28;border:1px solid #2A2F3A;border-left:3px solid ' + c
       });
@@ -517,7 +521,7 @@ class Component extends DCLogic {
 
     var chips = ['Tuần trước team chốt dùng Redis vì sao?', 'Tóm tắt buổi 1:1 lần trước', 'Session nào đã sửa auth.ts?'];
 
-    return { prs: prs, kpis: kpis, agents: agents, timeline: timeline, jiraCols: jiraCols, attention: attention, todos: todos, chips: chips, navOpen: !!self.state.navOpen, navExpanded: self.state.navOpen ? 'true' : 'false', toggleNav: function () { self.setState({ navOpen: !self.state.navOpen }); }, closeNav: function () { self.setState({ navOpen: false }); } };
+    return { prs: prs, kpis: kpis, agents: agents, timeline: timeline, jiraCols: jiraCols, attention: attention, attentionCount: String(attention.length), attentionEmpty: attention.length === 0, todos: todos, chips: chips, navOpen: !!self.state.navOpen, navExpanded: self.state.navOpen ? 'true' : 'false', toggleNav: function () { self.setState({ navOpen: !self.state.navOpen }); }, closeNav: function () { self.setState({ navOpen: false }); } };
   }
 }
 </script>

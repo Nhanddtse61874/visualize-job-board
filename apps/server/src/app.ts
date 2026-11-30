@@ -443,7 +443,9 @@ export async function createApp(options: AppOptions): Promise<App> {
     logs,
     assistant,
     dailyBrief,
+    kv,
     clock,
+    () => bus.publish('overview.changed', { at: clock.now().toISOString() }),
   );
 
   if (config.demo) seedDemoAssistant(assistant, demoLlm);
