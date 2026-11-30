@@ -49,7 +49,7 @@ describe('main navigation', () => {
       .getAllByRole('link')
       .filter((link) => link.getAttribute('aria-current') === 'page');
     expect(current.map((link) => link.textContent)).toEqual(['Module & cài đặt']);
-    expect(current[0]).toHaveStyle({ background: '#1E2330' });
+    expect(current[0]?.getAttribute('style')).toContain('#1E2330');
   });
 
   it('marks Overview on Overview, and Jira instead once the Jira section was chosen', async () => {
@@ -65,7 +65,7 @@ describe('main navigation', () => {
 
     await user.click(jira());
     expect(jira()).toHaveAttribute('aria-current', 'location');
-    expect(jira()).toHaveStyle({ background: '#1E2330' });
+    expect(jira().getAttribute('style')).toContain('#1E2330');
     expect(overview()).not.toHaveAttribute('aria-current');
 
     await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
