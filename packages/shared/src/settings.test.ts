@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, applySettingsPatch, settingsPatchSchema, settingsSchema } from './settings.js';
+import {
+  DEFAULT_SETTINGS,
+  MODULE_IDS,
+  applySettingsPatch,
+  settingsPatchSchema,
+  settingsSchema,
+} from './settings.js';
 
 describe('settings schema', () => {
   it('accepts the design defaults', () => {
@@ -9,6 +15,16 @@ describe('settings schema', () => {
   it('has no Claude app channel', () => {
     expect(Object.keys(DEFAULT_SETTINGS.on)).not.toContain('chApp');
     expect(settingsPatchSchema.safeParse({ on: { chApp: true } }).success).toBe(false);
+  });
+
+  it('switches every module on by default', () => {
+    expect(Object.keys(DEFAULT_SETTINGS.modules)).toEqual([...MODULE_IDS]);
+    expect(Object.values(DEFAULT_SETTINGS.modules).every(Boolean)).toBe(true);
+  });
+
+  it('accepts a module patch and rejects unknown modules', () => {
+    expect(settingsPatchSchema.safeParse({ modules: { grade: false } }).success).toBe(true);
+    expect(settingsPatchSchema.safeParse({ modules: { overview: false } }).success).toBe(false);
   });
 
   it('rejects unknown groups and invalid values', () => {
@@ -29,6 +45,12 @@ describe('applySettingsPatch', () => {
     expect(next.logs.note).toEqual({ auto: true, summary: false, keep: '1 năm' });
     expect(next.logs.meeting).toEqual(DEFAULT_SETTINGS.logs.meeting);
     expect(next.models).toEqual(DEFAULT_SETTINGS.models);
+  });
+
+  it('switches a single module', () => {
+    const next = applySettingsPatch(DEFAULT_SETTINGS, { modules: { grade: false } });
+    expect(next.modules.grade).toBe(false);
+    expect(next.modules.meetings).toBe(true);
   });
 
   it('does not mutate the input', () => {

@@ -70,6 +70,31 @@ describe('settings API', () => {
     expect(settings.logs.note).toEqual({ auto: true, summary: false, keep: '1 năm' });
   });
 
+  it('persists switching a module off', async () => {
+    const home = temp.create();
+    const first = await start(home);
+    await first.server.inject({
+      method: 'PATCH',
+      url: '/api/settings',
+      payload: { modules: { grade: false } },
+    });
+    await first.server.close();
+    apps.length = 0;
+
+    const second = await start(home);
+    const settings = (await second.server.inject({ method: 'GET', url: '/api/settings' })).json();
+    expect(settings.modules.grade).toBe(false);
+    expect(settings.modules.meetings).toBe(true);
+  });
+
+  it('treats settings saved before modules existed as every module on', async () => {
+    const app = await start();
+    app.kv.writeMany({ on: { ...DEFAULT_SETTINGS.on, jira: false } });
+    const settings = (await app.server.inject({ method: 'GET', url: '/api/settings' })).json();
+    expect(settings.on.jira).toBe(false);
+    expect(settings.modules).toEqual(DEFAULT_SETTINGS.modules);
+  });
+
   it('rejects an invalid body with the common error shape', async () => {
     const app = await start();
     const response = await app.server.inject({

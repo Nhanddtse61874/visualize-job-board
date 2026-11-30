@@ -13,6 +13,12 @@ export const MODULE_TOGGLE_IDS = [
   'mcp',
 ] as const;
 
+/**
+ * The big screens that can be switched off on Module & cài đặt (spec/SPEC-modules.md). A module
+ * that is off disappears from the menu and the Overview and its background work stops; its data stays.
+ */
+export const MODULE_IDS = ['agents', 'tasks', 'grade', 'jira', 'git', 'meetings'] as const;
+
 /** Agents owned by the dashboard (not part of AIDD). */
 export const OWN_AGENT_IDS = ['supervisor', 'scribe', 'planner', 'assistant'] as const;
 
@@ -46,6 +52,7 @@ export const LOG_CATEGORY_IDS = [
 ] as const;
 export const LOG_KEEP_OPTIONS = ['Vĩnh viễn', '2 kỳ', '1 năm', '6 tháng'] as const;
 
+export type ModuleId = (typeof MODULE_IDS)[number];
 export type ToggleId = (typeof TOGGLE_IDS)[number];
 export type OwnAgentId = (typeof OWN_AGENT_IDS)[number];
 export type ModelName = (typeof MODEL_NAMES)[number];
@@ -68,10 +75,12 @@ export const settingsSchema = z.strictObject({
   models: z.strictObject(shapeOf(OWN_AGENT_IDS, z.enum(MODEL_NAMES))),
   efforts: z.strictObject(shapeOf(OWN_AGENT_IDS, z.enum(EFFORT_LEVELS))),
   logs: z.strictObject(shapeOf(LOG_CATEGORY_IDS, logCategorySchema)),
+  modules: z.strictObject(shapeOf(MODULE_IDS, z.boolean())),
 });
 
 export const settingsPatchSchema = z.strictObject({
   on: settingsSchema.shape.on.partial().optional(),
+  modules: settingsSchema.shape.modules.partial().optional(),
   models: settingsSchema.shape.models.partial().optional(),
   efforts: settingsSchema.shape.efforts.partial().optional(),
   logs: z.strictObject(shapeOf(LOG_CATEGORY_IDS, logCategorySchema.partial())).partial().optional(),
@@ -119,6 +128,7 @@ export const DEFAULT_SETTINGS: Settings = {
     tool: { auto: true, summary: false, keep: '2 kỳ' },
     grade: { auto: true, summary: false, keep: 'Vĩnh viễn' },
   },
+  modules: { agents: true, tasks: true, grade: true, jira: true, git: true, meetings: true },
 };
 
 /** Applies a patch on top of settings: one level deep for flat groups, two levels for `logs`. */
@@ -133,5 +143,6 @@ export function applySettingsPatch(current: Settings, patch: SettingsPatch): Set
     models: { ...current.models, ...patch.models },
     efforts: { ...current.efforts, ...patch.efforts },
     logs,
+    modules: { ...current.modules, ...patch.modules },
   };
 }
