@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { Icon } from '../components/Icon';
 import { css } from '../lib/css';
+import { offModuleNames, useModules } from './modules';
 import { NAV_ITEMS, type NavItem } from './nav-items';
 import { SyncFooter } from './SyncFooter';
 
@@ -42,6 +43,9 @@ interface AppLayoutProps {
 export function AppLayout({ runningCount = null }: AppLayoutProps) {
   const { pathname, hash } = useLocation();
   useScrollToHash();
+  const modules = useModules();
+  const items = NAV_ITEMS.filter((item) => !item.module || modules.on[item.module]);
+  const offNames = offModuleNames(modules.on);
 
   // An item with a hash (Jira) points to a section of Overview: it is the current entry while the
   // URL names that section, and Overview is then not.
@@ -74,7 +78,7 @@ export function AppLayout({ runningCount = null }: AppLayoutProps) {
           </div>
           <div style={css('font-weight:700;font-size:16px;letter-spacing:-0.01em')}>Dev Cockpit</div>
         </div>
-        {NAV_ITEMS.map((item) => {
+        {items.map((item) => {
           const ariaCurrent = currentOf(item);
           const current = ariaCurrent !== undefined;
           const count = item.showsRunningCount ? runningCount : null;
@@ -103,7 +107,16 @@ export function AppLayout({ runningCount = null }: AppLayoutProps) {
             </Link>
           );
         })}
-        {pathname === '/' && <SyncFooter />}
+        {pathname === '/' ? <SyncFooter /> : <div style={css('flex:1;min-height:28px')} />}
+        {offNames.length > 0 && (
+          <p
+            style={css(
+              'margin:0 0 8px;padding:10px 12px;font-size:12px;line-height:1.45;border-radius:8px;color:#A0A8B6;background:#0D0F13;border:1px dashed #262A33',
+            )}
+          >
+            {`${offNames.length} module đang tắt: ${offNames.join(', ')}. Bật lại ở Module & cài đặt.`}
+          </p>
+        )}
       </nav>
       <Outlet />
     </div>

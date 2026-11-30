@@ -9,6 +9,7 @@ import { MeetingsPage } from '../pages/meetings/MeetingsPage';
 import { SettingsPage } from '../pages/settings/SettingsPage';
 import { TasksPage } from '../pages/tasks/TasksPage';
 import { AppLayout } from './AppLayout';
+import { ModuleRoute, ModulesProvider } from './modules';
 
 /** Screen that only has its heading so far; replaced as each module lands. */
 function TitleOnlyPage({ title }: { title: string }) {
@@ -28,16 +29,46 @@ function Layout() {
 
 export function App() {
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        <Route index element={<OverviewPage />} />
-        <Route path="agents" element={<AgentsPage />} />
-        <Route path="tasks" element={<TasksPage />} />
-        <Route path="grade" element={<GradePage />} />
-        <Route path="meetings" element={<MeetingsPage />} />
-        <Route path="settings" element={<SettingsPage />} />
-        <Route path="*" element={<TitleOnlyPage title="Không tìm thấy trang" />} />
-      </Route>
-    </Routes>
+    <ModulesProvider>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<OverviewPage />} />
+          <Route
+            path="agents"
+            element={
+              <ModuleRoute module="agents">
+                <AgentsPage />
+              </ModuleRoute>
+            }
+          />
+          <Route
+            path="tasks"
+            element={
+              <ModuleRoute module="tasks">
+                <TasksPage />
+              </ModuleRoute>
+            }
+          />
+          <Route
+            path="grade"
+            element={
+              <ModuleRoute module="grade">
+                <GradePage />
+              </ModuleRoute>
+            }
+          />
+          <Route
+            path="meetings"
+            element={
+              <ModuleRoute module="meetings">
+                <MeetingsPage />
+              </ModuleRoute>
+            }
+          />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<TitleOnlyPage title="Không tìm thấy trang" />} />
+        </Route>
+      </Routes>
+    </ModulesProvider>
   );
 }

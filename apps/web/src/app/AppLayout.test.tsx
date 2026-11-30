@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS, type ModuleId } from '@dev-cockpit/shared';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -110,6 +111,44 @@ describe('main navigation', () => {
     expect(within(mainNav()).getByRole('link', { name: /Agent & phase/ })).toHaveTextContent(
       'Agent & phase3',
     );
+  });
+});
+
+describe('switched-off modules', () => {
+  const withModulesOff = (...ids: ModuleId[]) =>
+    stubApi({
+      '/api/settings': {
+        ...DEFAULT_SETTINGS,
+        modules: { ...DEFAULT_SETTINGS.modules, ...Object.fromEntries(ids.map((id) => [id, false])) },
+      },
+    });
+
+  it('hides their menu entries and says which modules are off', async () => {
+    withModulesOff('grade', 'meetings');
+    renderApp('/settings');
+    expect(
+      await screen.findByText('2 module đang tắt: Grade roles, Lịch họp. Bật lại ở Module & cài đặt.'),
+    ).toBeInTheDocument();
+    const links = within(mainNav()).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Tổng quan',
+      'Agent & phase',
+      'Việc cá nhân',
+      'Jira',
+      'Module & cài đặt',
+    ]);
+  });
+
+  it('shows no note while every module is on', async () => {
+    renderApp('/settings');
+    await screen.findByRole('heading', { level: 1, name: 'Module & cài đặt' });
+    expect(screen.queryByText(/module đang tắt/)).not.toBeInTheDocument();
+  });
+
+  it('sends the address of a switched-off module to Overview', async () => {
+    withModulesOff('grade');
+    renderApp('/grade');
+    expect(await screen.findByRole('heading', { level: 1, name: /Tổng quan hôm nay/ })).toBeInTheDocument();
   });
 });
 
