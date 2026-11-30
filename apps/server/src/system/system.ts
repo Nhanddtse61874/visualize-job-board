@@ -9,6 +9,8 @@ export interface SystemBridge {
   pickFolder(title: string): Promise<string | null>;
   /** Opens a new terminal window in `cwd` running `command`. */
   openTerminal(cwd: string, command: readonly string[]): Promise<void>;
+  /** Opens a file with the program Windows associates with it. Optional: without it nothing opens. */
+  openPath?(file: string): Promise<void>;
 }
 
 const PICK_FOLDER_SCRIPT = `
@@ -49,6 +51,16 @@ export class WindowsSystemBridge implements SystemBridge {
       stdio: 'ignore',
       windowsVerbatimArguments: true,
     });
+    child.unref();
+    await new Promise<void>((resolve, reject) => {
+      child.once('spawn', () => resolve());
+      child.once('error', reject);
+    });
+  }
+
+  async openPath(file: string): Promise<void> {
+    // explorer.exe hands the file to its associated program; the path is an argument, never shell text.
+    const child = spawn('explorer.exe', [file], { detached: true, stdio: 'ignore' });
     child.unref();
     await new Promise<void>((resolve, reject) => {
       child.once('spawn', () => resolve());

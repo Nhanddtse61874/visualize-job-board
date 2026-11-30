@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { GradeSources, GradeState, ServerEvent } from '@dev-cockpit/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { GradeCriteriaFile, GradeSources, GradeState, ServerEvent } from '@dev-cockpit/shared';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type App } from '../../app.js';
 import { DemoLlmClient } from '../../llm/demo-llm.client.js';
 import { makeTempHome } from '../../test/temp-home.js';
@@ -12,11 +12,17 @@ import { parsePlan } from './grade.sources.js';
 const temp = makeTempHome();
 const apps: App[] = [];
 
-async function start(options: { demo?: boolean; home?: string } = {}) {
+async function start(
+  options: { demo?: boolean; home?: string; openPath?: (file: string) => Promise<void> } = {},
+) {
   const llm = new DemoLlmClient();
   const app = await createApp({
     config: { port: 4000, home: options.home ?? temp.create(), demo: options.demo ?? false },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: {
+      pickFolder: async () => null,
+      openTerminal: async () => undefined,
+      openPath: options.openPath,
+    },
     openUrl: async () => undefined,
     prSource: { list: async () => [] },
     jiraSource: { listMyIssues: async () => [] },
@@ -486,6 +492,30 @@ describe('criteria file', () => {
       expect(state.criteria).toEqual(SAMPLE_CRITERIA);
       expect(state.criteriaIsSample).toBe(true);
     }
+  });
+
+  it('describes the file for the Grade roles settings popup', async () => {
+    const home = temp.create();
+    const { app } = await start({ home });
+    const info = (await call<GradeCriteriaFile>(app, 'GET', '/api/grade/criteria-file')).body;
+    expect(info.path.endsWith('/grade-criteria.json')).toBe(true);
+    expect(info.levels).toEqual(SAMPLE_CRITERIA.levels);
+    expect(info.isSample).toBe(true);
+  });
+
+  it('opens the file with the system, only outside demo mode', async () => {
+    const openPath = vi.fn(async () => undefined);
+    const home = temp.create();
+    const { app } = await start({ home, openPath });
+    await call(app, 'POST', '/api/grade/criteria-file/open');
+    expect(openPath).toHaveBeenCalledWith(path.join(home, CRITERIA_FILE_NAME));
+
+    const demoOpen = vi.fn(async () => undefined);
+    const demo = await start({ demo: true, openPath: demoOpen });
+    const info = (await call<GradeCriteriaFile>(demo.app, 'GET', '/api/grade/criteria-file')).body;
+    expect(info.path).toBe('~/dev-cockpit/grade-criteria.json');
+    await call(demo.app, 'POST', '/api/grade/criteria-file/open');
+    expect(demoOpen).not.toHaveBeenCalled();
   });
 });
 

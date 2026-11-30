@@ -1,4 +1,4 @@
-import { GRADE_SOURCE_TYPES } from '@dev-cockpit/shared';
+import { GRADE_SOURCE_TYPES, type GradeCriteriaFile } from '@dev-cockpit/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { GradeService } from './grade.service.js';
@@ -35,7 +35,11 @@ const addActionSchema = z.strictObject({
 const stepTopicSchema = z.strictObject({ topic: id.nullable() });
 
 /** Every write answers with the new state of the screen; agent jobs finish later (`grade.changed`). */
-export function registerGradeRoutes(app: FastifyInstance, grade: GradeService): void {
+export function registerGradeRoutes(
+  app: FastifyInstance,
+  grade: GradeService,
+  criteriaFile: CriteriaFileAccess,
+): void {
   app.get('/api/grade', async () => grade.state());
 
   app.post('/api/grade/members', async (request) => grade.addMember(addMemberSchema.parse(request.body)));
@@ -103,4 +107,17 @@ export function registerGradeRoutes(app: FastifyInstance, grade: GradeService): 
   app.put('/api/grade/steps/:id/topic', async (request) =>
     grade.setStepTopic(memberParams.parse(request.params).id, stepTopicSchema.parse(request.body).topic),
   );
+
+  app.get('/api/grade/criteria-file', async () => criteriaFile.info());
+  app.post('/api/grade/criteria-file/open', async () => {
+    await criteriaFile.open();
+    return { ok: true };
+  });
+}
+
+/** The criteria file behind "Bộ tiêu chí" in the Grade roles settings popup. */
+export interface CriteriaFileAccess {
+  info(): GradeCriteriaFile;
+  /** Opens the file for editing; does nothing where no program may be started (demo, tests). */
+  open(): Promise<void>;
 }

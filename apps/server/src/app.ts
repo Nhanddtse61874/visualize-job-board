@@ -23,10 +23,10 @@ import { DemoLlmClient } from './llm/demo-llm.client.js';
 import type { LlmClient } from './llm/llm-client.js';
 import { registerAgentRunsRoutes } from './modules/agent-runs/agent-runs.routes.js';
 import { AgentRunsService } from './modules/agent-runs/agent-runs.service.js';
-import { loadCriteria } from './modules/grade/grade.criteria.js';
+import { CRITERIA_FILE_NAME, loadCriteria } from './modules/grade/grade.criteria.js';
 import { seedDemoGrade } from './modules/grade/grade.demo.js';
 import { GradeRepo, gradeMigrations } from './modules/grade/grade.repo.js';
-import { registerGradeRoutes } from './modules/grade/grade.routes.js';
+import { registerGradeRoutes, type CriteriaFileAccess } from './modules/grade/grade.routes.js';
 import { GradeService } from './modules/grade/grade.service.js';
 import { AtlassianMcpConnector, type UrlOpener } from './modules/jira/atlassian-mcp.js';
 import type { JiraSource } from './modules/jira/jira-source.js';
@@ -107,6 +107,7 @@ import { seedDemoAssign } from './modules/assign/assign.demo.js';
 import { registerAssignRoutes } from './modules/assign/assign.routes.js';
 import { AssignService, assignMigrations } from './modules/assign/assign.service.js';
 import { registerLocalOnlyGuard } from './security/local-only.js';
+import { toDisplayPath } from './storage/display.js';
 import { demoHome, ensureHome, type HomePaths } from './storage/home.js';
 import { WindowsSystemBridge, openInBrowser, type SystemBridge } from './system/system.js';
 import { APP_VERSION } from './version.js';
@@ -486,6 +487,21 @@ export async function createApp(options: AppOptions): Promise<App> {
     grade.ensureDefaults();
     grade.failInterrupted();
   }
+  const criteriaPath = path.join(paths.home, CRITERIA_FILE_NAME);
+  const criteriaFile: CriteriaFileAccess = {
+    info: () => {
+      const loaded = loadCriteria(paths.home, config.demo);
+      return {
+        // Demo mode shows the path of the design, not the temporary demo folder.
+        path: config.demo ? `~/dev-cockpit/${CRITERIA_FILE_NAME}` : toDisplayPath(criteriaPath),
+        levels: loaded.criteria.levels,
+        isSample: loaded.isSample,
+      };
+    },
+    open: async () => {
+      if (!config.demo) await system.openPath?.(criteriaPath);
+    },
+  };
 
   // Whatever a module announces may be shown on the Overview, so the screen is told to reload.
   const NOT_ON_OVERVIEW = new Set([
@@ -611,7 +627,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   registerAssignRoutes(server, assign);
   registerOverviewRoutes(server, overview, assistant);
   registerMcpServer(server, { sources: tasksMcpSources(tasks), jira, logs, settings });
-  registerGradeRoutes(server, grade);
+  registerGradeRoutes(server, grade, criteriaFile);
   server.get('/api/notifications', async () => notifications.state());
   server.post('/api/notifications/read-all', async () => notifications.markAllRead());
   registerTasksPlanRoutes(server, tasks);
