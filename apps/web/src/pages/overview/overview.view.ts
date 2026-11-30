@@ -13,6 +13,8 @@ import {
 } from '@dev-cockpit/shared';
 import { STATUS as S, dotStyle as dot, hexA, pillStyle as pill, tileStyle as avatar } from '../../lib/design';
 import { ICONS as I } from '../../lib/icons';
+import { chibiRoleOfName } from '../../components/chibi/agent-look';
+import type { ChibiMood } from '../../components/chibi/chibi-parts';
 import { formatRelative } from '../../lib/relative-time';
 import type { JiraSync } from '../../lib/use-jira-sync';
 
@@ -108,9 +110,21 @@ function buildKpis(data: Overview) {
   }));
 }
 
-function buildPhases(data: Overview) {
+/** Mood of a character for the status of a running phase card. */
+const PHASE_MOOD: Record<WorkStatus, ChibiMood> = {
+  running: 'working',
+  waiting: 'waiting',
+  failed: 'error',
+  done: 'done',
+  idle: 'idle',
+  you: 'idle',
+};
+
+function buildPhases(data: Overview, chibi: boolean) {
   return data.phases.map((phase) => ({
     ...phase,
+    /** Chibi theme: a small character instead of the icon. */
+    look: chibi ? { role: chibiRoleOfName(phase.name), mood: PHASE_MOOD[phase.status] } : null,
     icon: I.layers,
     statusLabel: S[phase.status].label,
     pillStyle: pill(phase.status),
@@ -353,6 +367,8 @@ export function buildOverviewView(
   actions: OverviewActions,
   jiraSync: JiraSync | null = null,
   modules: Record<ModuleId, boolean> = DEFAULT_SETTINGS.modules,
+  /** True in the Chibi theme. */
+  chibi = false,
 ) {
   return {
     /** Which sections show: those of switched-off modules are hidden. */
@@ -373,7 +389,7 @@ export function buildOverviewView(
     setSearch: actions.setSearch,
     submitSearch: actions.submitSearch,
     kpis: buildKpis(data),
-    agents: buildPhases(data),
+    agents: buildPhases(data, chibi),
     timeline: buildTimeline(data, now, actions),
     jiraCols: buildJira(data, actions),
     sprint: data.jira.sprint,

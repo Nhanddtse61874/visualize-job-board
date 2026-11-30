@@ -96,6 +96,38 @@ describe('switched-off modules', () => {
   });
 });
 
+describe('Chibi theme', () => {
+  it('shows a small character on each running phase, only in the Chibi theme', () => {
+    const phase = (name: string, status: Overview['phases'][number]['status']) => ({
+      name,
+      model: 'Sonnet 5.5',
+      task: 'PROJ-142',
+      title: 'Refactor lobby socket handlers',
+      status,
+      progress: 50,
+      step: 'Phase 2/3',
+      time: '18m',
+      cost: '$3.84',
+      ctx: '38%',
+    });
+    const data = overview({
+      phases: [
+        phase('PROJ-142 · Develop', 'running'),
+        phase('PROJ-147 · Design', 'waiting'),
+        phase('PROJ-149 · QA', 'failed'),
+      ],
+    });
+    const plain = buildOverviewView(data, UI, NOW, actions());
+    expect(plain.agents.every((a) => a.look === null)).toBe(true);
+    const chibi = buildOverviewView(data, UI, NOW, actions(), null, DEFAULT_SETTINGS.modules, true);
+    expect(chibi.agents.map((a) => a.look)).toEqual([
+      { role: 'dev', mood: 'working' },
+      { role: 'design', mood: 'waiting' },
+      { role: 'qa', mood: 'error' },
+    ]);
+  });
+});
+
 describe('header', () => {
   it('writes the date line of the design', () => {
     expect(formatDateLine(NOW)).toBe('Thứ Sáu, 20/11/2026 · Bây giờ 10:15');

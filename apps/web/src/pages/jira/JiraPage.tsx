@@ -2,6 +2,7 @@ import type { BoardScope, JiraBoard, JiraDescription } from '@dev-cockpit/shared
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useAppInfo } from '../../app/AppInfo';
+import { useModules } from '../../app/modules';
 import { AssignDialog, type AssignTarget } from '../../components/assign/AssignDialog';
 import { api } from '../../lib/api';
 import { useEvent } from '../../lib/realtime';
@@ -21,6 +22,7 @@ const FILTER_NAMES = Object.keys(EMPTY_FILTERS) as (keyof JiraFilters)[];
 /** "Jira": the board of the chosen scope; filters and the open ticket live in the URL. */
 export function JiraPage() {
   const { now } = useAppInfo();
+  const { theme } = useModules();
   const [params, setParams] = useSearchParams();
   const scope: BoardScope = params.get('scope') === 'project' ? 'project' : 'mine';
   const { data, reload } = useResource<JiraBoard>(`/api/jira-board?scope=${scope}`);
@@ -129,7 +131,10 @@ export function JiraPage() {
   if (!data) return null;
   return (
     <>
-      <JiraContent v={buildJiraView(data, ui, now(), actions, description)} closeRef={closeRef} />
+      <JiraContent
+        v={buildJiraView(data, ui, now(), actions, description, theme === 'chibi')}
+        closeRef={closeRef}
+      />
       {assigning && <AssignDialog target={assigning} onClose={closeAssign} />}
     </>
   );

@@ -3,6 +3,7 @@ import {
   formatTokenCount,
   formatUsd,
   toIsoDate,
+  type BoardPhase,
   type BoardPhaseState,
   type BoardScope,
   type BoardTicket,
@@ -12,6 +13,8 @@ import {
   type WorkStatus,
 } from '@dev-cockpit/shared';
 import type { ChangeEvent } from 'react';
+import { TIRED_AFTER_MS, chibiRoleOfName } from '../../components/chibi/agent-look';
+import type { ChibiMood } from '../../components/chibi/chibi-parts';
 import { STATUS, hexA, tileStyle as avatar } from '../../lib/design';
 import { ICONS as I } from '../../lib/icons';
 import { formatRelative } from '../../lib/relative-time';
@@ -129,14 +132,33 @@ const options = (list: readonly (readonly [string, string])[]) =>
   list.map(([value, label]) => ({ value, label }));
 
 /** Everything the Jira screen shows, ported from renderVals() of design/prototype/Jira.dc.html. */
+/** Mood of a character for the state of a phase on the board. */
+const BOARD_MOOD: Record<BoardPhaseState, ChibiMood> = {
+  done: 'done',
+  running: 'working',
+  waiting: 'waiting',
+  failed: 'error',
+  pending: 'idle',
+};
+
 export function buildJiraView(
   data: JiraBoard,
   ui: JiraUiState,
   now: Date,
   actions: JiraActions,
   description: DescriptionState | null,
+  /** True in the Chibi theme: each phase shows its character. */
+  chibi = false,
 ) {
   const today = data.today;
+  const lookOf = (phase: BoardPhase) =>
+    chibi
+      ? {
+          role: chibiRoleOfName(phase.name),
+          mood: BOARD_MOOD[phase.state],
+          tired: phase.state === 'running' && (phase.durationMs ?? 0) > TIRED_AFTER_MS,
+        }
+      : null;
   const scopeProject = data.scope === 'project';
   const whoOf = (ticket: BoardTicket): string => (ticket.mine ? 'Bạn' : (ticket.assignee ?? 'Chưa giao'));
   const inScope = data.tickets.filter((ticket) => !scopeProject || !ui.who || whoOf(ticket) === ui.who);
@@ -332,6 +354,7 @@ export function buildJiraView(
       const time = phase.durationMs === null ? '' : formatPhaseDuration(phase.durationMs);
       return {
         notFirst: index > 0,
+        look: lookOf(phase),
         name: phase.name,
         meta: time ? ` ${time}` : '',
         open: pick(ticket.key),
@@ -512,6 +535,7 @@ export function buildJiraView(
             const palette = PHASE[phase.state];
             const sessionId = phase.sessionId;
             return {
+              look: lookOf(phase),
               name: phase.name,
               model: phase.model,
               label: palette.label,

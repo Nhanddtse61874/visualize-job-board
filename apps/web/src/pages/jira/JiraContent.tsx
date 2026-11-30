@@ -1,4 +1,5 @@
 import { Fragment, type RefObject } from 'react';
+import { Chibi } from '../../components/chibi/Chibi';
 import { JumpNav, type JumpTarget } from '../../components/JumpNav';
 import { PageMain } from '../../components/PageMain';
 import { css } from '../../lib/css';
@@ -465,7 +466,17 @@ export function JiraContent({ v, closeRef }: { v: JiraView; closeRef: RefObject<
                       <Fragment key={index}>
                         {p.notFirst && <Svg d="M5 12h14 M13 6l6 6-6 6" size={14} stroke="#4A5160" />}
                         <button type="button" onClick={p.open} title={p.tip} style={css(p.style)}>
-                          <span style={css(p.dotStyle)}></span>
+                          {p.look ? (
+                            <Chibi
+                              role={p.look.role}
+                              mood={p.look.mood}
+                              tired={p.look.tired}
+                              size={22}
+                              decorative
+                            />
+                          ) : (
+                            <span style={css(p.dotStyle)}></span>
+                          )}
                           {p.name}
                           <span
                             style={css(
@@ -876,7 +887,17 @@ export function JiraContent({ v, closeRef }: { v: JiraView; closeRef: RefObject<
                       )}
                     >
                       <div style={css('display: flex; align-items: center; gap: 8px')}>
-                        <span style={css(p.dotStyle)}></span>
+                        {p.look ? (
+                          <Chibi
+                            role={p.look.role}
+                            mood={p.look.mood}
+                            tired={p.look.tired}
+                            size={30}
+                            decorative
+                          />
+                        ) : (
+                          <span style={css(p.dotStyle)}></span>
+                        )}
                         <span style={css('font-size: 13px; font-weight: 600')}>{p.name}</span>
                         <span style={css('font-size: 12px; color: #A0A8B6')}>{p.model}</span>
                         <span style={css(p.pillStyle)}>{p.label}</span>

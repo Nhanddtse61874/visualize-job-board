@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chibiOfPhase, chibiRoleOf, formatElapsed } from './agent-look';
+import { chibiOfPhase, chibiRoleOf, chibiRoleOfName, formatElapsed } from './agent-look';
 
 const NOW = new Date('2026-11-20T10:15:00');
 const minutesAgo = (minutes: number): string => new Date(NOW.getTime() - minutes * 60_000).toISOString();
@@ -10,6 +10,15 @@ describe('chibiRoleOf', () => {
     expect(chibiRoleOf('qa')).toBe('qa');
     expect(chibiRoleOf('supervisor')).toBe('supervisor');
     expect(chibiRoleOf('claude-code')).toBe('dev');
+  });
+});
+
+describe('chibiRoleOfName', () => {
+  it('reads the agent from the name shown on screen', () => {
+    expect(chibiRoleOfName('PROJ-142 · Develop')).toBe('dev');
+    expect(chibiRoleOfName('PROJ-140 · Team Lead')).toBe('lead');
+    expect(chibiRoleOfName('GRADE · Supervisor')).toBe('supervisor');
+    expect(chibiRoleOfName('Claude Code')).toBe('dev');
   });
 });
 

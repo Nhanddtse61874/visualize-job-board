@@ -109,7 +109,17 @@ export function OverviewPage() {
   if (!data) return null;
   return (
     <>
-      <OverviewContent v={buildOverviewView(data, ui, now(), actions, demo ? null : jiraSync, modules.on)} />
+      <OverviewContent
+        v={buildOverviewView(
+          data,
+          ui,
+          now(),
+          actions,
+          demo ? null : jiraSync,
+          modules.on,
+          modules.theme === 'chibi',
+        )}
+      />
       {assigning && <AssignDialog target={assigning} onClose={closeAssign} />}
     </>
   );

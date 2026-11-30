@@ -240,6 +240,21 @@ describe('tree and pipelines', () => {
     );
   });
 
+  it('draws each phase as its character in the Chibi theme only', () => {
+    expect(
+      view()
+        .tree.find((entry) => entry.key === 'PROJ-149')
+        ?.phases.every((p) => p.look === null),
+    ).toBe(true);
+    const chibi = buildJiraView(board(), UI, NOW, actions(), null, true);
+    const row = chibi.tree.find((entry) => entry.key === 'PROJ-149');
+    expect(row?.phases.map((phase) => phase.look)).toEqual([
+      { role: 'design', mood: 'done', tired: false },
+      { role: 'dev', mood: 'done', tired: false },
+      { role: 'qa', mood: 'error', tired: false },
+    ]);
+  });
+
   it('shows the phases of the latest run with their state and duration', () => {
     const row = view().tree.find((entry) => entry.key === 'PROJ-149');
     expect(row?.phases.map((phase) => [phase.name, phase.meta, phase.notFirst])).toEqual([

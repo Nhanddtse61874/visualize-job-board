@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { JiraSyncButton } from '../../components/JiraSyncButton';
+import { Chibi } from '../../components/chibi/Chibi';
 import { JumpNav, type JumpTarget } from '../../components/JumpNav';
 import { PageMain } from '../../components/PageMain';
 import { css } from '../../lib/css';
@@ -235,21 +236,25 @@ export function OverviewContent({ v }: { v: OverviewView }) {
               <Fragment key={i1}>
                 <Link to="/agents" style={css(a.cardStyle)}>
                   <span style={css('display: flex; align-items: center; gap: 10px')}>
-                    <span style={css(a.avatarStyle)}>
-                      <svg
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d={a.icon}></path>
-                      </svg>
-                    </span>
+                    {a.look ? (
+                      <Chibi role={a.look.role} mood={a.look.mood} size={34} decorative />
+                    ) : (
+                      <span style={css(a.avatarStyle)}>
+                        <svg
+                          width="16"
+                          height="16"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="2"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path d={a.icon}></path>
+                        </svg>
+                      </span>
+                    )}
                     <span style={css('flex: 1; min-width: 0')}>
                       <span style={css('display: block; font-size: 14px; font-weight: 700')}>{a.name}</span>
                       <span style={css('display: block; font-size: 11px; color: #A0A8B6; margin-top: 2px')}>

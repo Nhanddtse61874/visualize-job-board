@@ -46,6 +46,25 @@ export function chibiRoleOf(roleId: string): ChibiRole {
   return (KNOWN as readonly string[]).includes(roleId) ? (roleId as ChibiRole) : 'dev';
 }
 
+const BY_NAME: Record<string, ChibiRole> = {
+  'team lead': 'lead',
+  lead: 'lead',
+  design: 'design',
+  develop: 'dev',
+  dev: 'dev',
+  qa: 'qa',
+  supervisor: 'supervisor',
+  scribe: 'scribe',
+  planner: 'planner',
+  assistant: 'assistant',
+};
+
+/** The character of an agent named on screen, e.g. "PROJ-142 · Develop" or "Team Lead". */
+export function chibiRoleOfName(name: string): ChibiRole {
+  const agent = name.split('·').at(-1)?.trim().toLowerCase() ?? '';
+  return BY_NAME[agent] ?? 'dev';
+}
+
 /** "1 giờ 42 phút", "45 phút", "2 giờ". */
 export function formatElapsed(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
