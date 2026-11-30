@@ -6,6 +6,7 @@
 
 - **Mở từ đâu:**
   - Thẻ Jira chưa có agent nào chạy: nút "Giao cho agent". Thẻ bạn đang review ("Review PR …"): nút "Giao review cho agent".
+  - Thẻ Jira có agent dừng vì lỗi: nút "Giao lại cho agent", mở cùng hộp thoại; session mới cùng mã ticket nên gộp vào dòng cũ ở Agent & phase. Thêm vào canvas ngày 30/11/2026.
   - Dòng PR chờ review hoặc chưa review: "Review bằng agent". Dòng PR có CI lỗi: "Sửa CI bằng agent".
 - **Hộp thoại điền sẵn** (`GET /api/assign/draft?source=jira|pr&ref=…`): việc, loại việc, repo, branch, hướng dẫn, và mốc "Sau <cuộc họp> · HH:mm" lấy từ cuộc họp đang diễn ra hoặc sắp tới trong hôm nay.
 - **Ai nhận việc:** một danh sách, không chia nhóm.
@@ -23,7 +24,7 @@
 ## Quyết định
 
 - Repo phải là một repo trong Workspace AIDD; tên repo không bao giờ tự thành đường dẫn, và yêu cầu nêu repo khác bị từ chối. Branch chỉ nhận chữ, số và `. _ / -`.
-- Mọi giá trị đưa vào dòng lệnh (model, effort, tên session, hướng dẫn) đi qua biến môi trường, không bao giờ được shell diễn giải.
+- Mọi giá trị đưa vào dòng lệnh (model, effort, tên session, hướng dẫn) đi qua biến môi trường, không bao giờ được shell diễn giải. Tên session và tin nhắn đầu chứa tiêu đề từ Jira và GitHub, nên được escape để tới `claude` thành đúng một tham số (PowerShell 5.1 không tự escape dấu `"`), và tin nhắn đầu đứng sau `--` để không phần nào của nó bị đọc thành tùy chọn của `claude`.
 - Review PR: hướng dẫn mặc định yêu cầu viết nhận xét nháp và không tự gửi lên GitHub.
 - Chế độ demo: hộp thoại dùng dữ liệu và repo mẫu; "Mở session" báo đã mở mà không mở terminal; agent của dashboard trả lời bằng câu mẫu.
 - Offline và test: không mở terminal; test truyền bản giả (`agentSessions`).

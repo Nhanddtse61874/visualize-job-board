@@ -89,7 +89,7 @@ Test unit nằm cạnh file nguồn: `foo.ts` ↔ `foo.test.ts`.
 
 - Đọc `.env` ở thư mục gốc repo. Thiếu file `.env` thì server vẫn chạy.
 - Biến của module nào thiếu thì chỉ module đó báo "chưa cấu hình"; server không dừng.
-- Giá trị trong `.env` không bao giờ được trả ra API, ghi vào log hay gửi qua WebSocket.
+- Giá trị trong `.env` không bao giờ được trả ra API, ghi vào log hay gửi qua WebSocket. Chúng cũng không được nạp vào `process.env`, nên terminal, session Claude và công cụ do server mở ra không thừa hưởng `ATLASSIAN_API_TOKEN`.
 - `DEMO=1` bật chế độ demo. `foundation` chỉ cung cấp cờ này và chỗ để mỗi module đăng ký dữ liệu mẫu của mình.
 
 ### 4. Trạng thái bật/tắt và cài đặt

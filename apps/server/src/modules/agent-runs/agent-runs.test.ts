@@ -929,6 +929,8 @@ describe('real data', () => {
     ]);
     expect(overview.attention).toEqual([
       {
+        // The end of the phase is part of the id: if it stops again later, that is a new item.
+        id: expect.stringMatching(/^approve:.+:0:2026-11-20T[\d:.]+Z$/),
         kind: 'approve',
         when: '3 phút trước',
         title: 'PROJ-142 · Design xong, chờ bạn xác nhận bàn giao → Develop',
@@ -948,8 +950,16 @@ describe('real data', () => {
   });
 
   it('opens the session of a phase and sends it a message', async () => {
-    const { app, hook, openTerminal, repo } = await withTeam();
-    await hook(DEVELOP, 'SessionStart', { source: 'startup', session_title: 'PROJ-142 · Develop' });
+    const { app, hook, openTerminal, repo, claudeHome } = await withTeam();
+    // Claude Code resumes a session from its transcript, so the session must have one.
+    const transcript = path.join(claudeHome, 'projects', 'gameboard-api', `${DEVELOP}.jsonl`);
+    mkdirSync(path.dirname(transcript), { recursive: true });
+    writeFileSync(transcript, '');
+    await hook(DEVELOP, 'SessionStart', {
+      source: 'startup',
+      session_title: 'PROJ-142 · Develop',
+      transcript_path: transcript,
+    });
     const run = runOf((await overviewOf(app)).runs, 'PROJ-142');
     const base = `/api/agent-runs/${encodeURIComponent(run.id)}/phases`;
 

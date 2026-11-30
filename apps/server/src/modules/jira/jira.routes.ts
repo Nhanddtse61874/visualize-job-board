@@ -1,8 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { AtlassianMcpConnector } from './atlassian-mcp.js';
+import { ISSUE_KEY } from './jira-source.js';
 import type { JiraService } from './jira.service.js';
 
+const keySchema = z.object({ key: z.string().regex(ISSUE_KEY) });
 const callbackSchema = z.object({ code: z.string().min(1).max(4096), state: z.string().min(1).max(512) });
 
 const page = (message: string): string =>
@@ -16,6 +18,12 @@ export function registerJiraRoutes(
   atlassian: AtlassianMcpConnector,
 ): void {
   app.get('/api/jira', async () => jira.list());
+
+  /** Description of one ticket for the detail panel of the Jira screen. */
+  app.get('/api/jira/issues/:key/description', async (request) => {
+    const { key } = keySchema.parse(request.params);
+    return { key, description: await jira.description(key) };
+  });
 
   /** "Đồng bộ ngay": reads the tickets now; opens the Atlassian sign-in page when none is stored. */
   app.post('/api/jira/refresh', async () => jira.refresh({ interactive: true }));

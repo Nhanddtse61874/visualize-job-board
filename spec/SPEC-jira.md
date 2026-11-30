@@ -5,8 +5,11 @@ Ticket Jira của bạn cho mục "Task Jira của tôi" ở Tổng quan và cho
 ## Phạm vi chức năng
 
 - **Nguồn:** MCP server của Atlassian (`https://mcp.atlassian.com/v2/mcp`), công cụ `searchJiraIssuesUsingJql`. Backend là MCP client, nên polling không tốn token Claude.
-- **Ticket được lấy:** ticket giao cho bạn chưa xong, ticket bạn xong trong hôm nay, và sub-task của các ticket đó (kể cả sub-task giao cho người khác).
-- **Mỗi ticket:** key, tiêu đề, loại, ưu tiên (Cao / TB / Thấp), trạng thái, hạn, ticket cha, sprint đang chạy (nếu team dùng sprint), link mở trong Jira.
+- **Ticket được lấy:** ticket giao cho bạn chưa xong, ticket bạn xong trong 14 ngày gần nhất, và sub-task của các ticket đó (kể cả sub-task giao cho người khác).
+- **Hai danh sách (30/11/2026):** `list()` giữ đúng ý nghĩa cũ (ticket mở, ticket xong hôm nay và sub-task của chúng), nên Tổng quan, thông báo, MCP server, Trợ lý và "Giao cho agent" không đổi. `listRecent()` có thêm ticket xong trong 14 ngày, cho màn Jira (`SPEC-jira-board.md`).
+- **Mỗi ticket:** key, tiêu đề, loại, ưu tiên (Cao / TB / Thấp), trạng thái, hạn, ticket cha, sprint đang chạy (nếu team dùng sprint), người được giao (chỉ tên hiển thị; không giữ email hay account id), ngày tạo, link mở trong Jira.
+- **Cả project:** `JIRA_PROJECT_URLS` trong `.env` (link board, list hoặc ticket, cách nhau bằng dấu phẩy) → mã project. Đọc khi màn Jira cần, tối đa 200 ticket, nhớ 2 phút. Link không đọc được mã project thì server không khởi động và báo tên biến.
+- **Mô tả ticket:** `GET /api/jira/issues/:key/description` dùng công cụ `getJiraIssue`, đổi tài liệu Atlassian (ADF) hoặc markdown thành chữ thuần, cắt ở 4.000 ký tự, nhớ 10 phút. Key sai dạng → 400.
 - **Đồng bộ:** 2 phút một lần khi Jira đang bật. Thời điểm đồng bộ hiện ở chân thanh điều hướng.
 - **"Đồng bộ ngay"** (không có trong design, bạn yêu cầu 22/11/2026): nút cạnh tiêu đề khung Jira ở Tổng quan, kèm "Đồng bộ N phút trước" và lý do nếu lần đọc gần nhất lỗi; dòng "Jira" ở chân trang cũng bấm được. Cả hai gọi `POST /api/jira/refresh`, đọc lại ngay và mở trang đăng nhập Atlassian nếu chưa đăng nhập. Bấm trong lúc một lần đọc đang chạy thì chờ lần đó, không đọc thêm. Ẩn ở chế độ demo.
 - **Lưu tạm:** danh sách gần nhất được lưu, nên màn hình có dữ liệu sau khi khởi động lại.

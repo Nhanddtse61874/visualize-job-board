@@ -19,7 +19,7 @@ import type { OverviewSources } from '../overview/overview-sources.js';
 import type { AgentRunsService } from './agent-runs.service.js';
 
 /** Run types of the dashboard's own agents; they are not work on a ticket. */
-const OWN_TYPES = new Set(['Grade', 'Log', 'Plan', 'Assist']);
+export const OWN_TYPES = new Set(['Grade', 'Log', 'Plan', 'Assist']);
 const WORK_STATUS: Record<RunState, WorkStatus> = {
   waiting: 'waiting',
   failed: 'failed',
@@ -151,10 +151,13 @@ export function agentRunsOverviewPart(
       const runById = new Map(overview.runs.map((run) => [run.id, run]));
       return overview.active.flatMap((phase): OverviewAttention[] => {
         if (phase.status === 'running') return [];
-        const when = ago(endOf(runById.get(phase.runId), phase.phaseIndex), now);
+        const end = endOf(runById.get(phase.runId), phase.phaseIndex);
+        const when = ago(end, now);
+        const occurrence = `${phase.runId}:${phase.phaseIndex}:${end ?? ''}`;
         return phase.status === 'waiting'
           ? [
               {
+                id: `approve:${occurrence}`,
                 kind: 'approve',
                 when,
                 title: `${phase.key} · ${phase.agent} xong, chờ bạn xác nhận bàn giao${phase.next ? ` → ${phase.next}` : ''}`,
@@ -163,6 +166,7 @@ export function agentRunsOverviewPart(
             ]
           : [
               {
+                id: `error:${occurrence}`,
                 kind: 'error',
                 when,
                 title: `${phase.key} · ${phase.agent}: ${phase.error ?? 'phase dừng vì lỗi'}`,

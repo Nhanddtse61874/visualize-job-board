@@ -1,5 +1,5 @@
 import type { JiraIssue } from '@dev-cockpit/shared';
-import { JiraSourceError, parseIssues, type JiraSource } from './jira-source.js';
+import { ISSUE_KEY, JiraSourceError, descriptionText, parseIssues, type JiraSource } from './jira-source.js';
 
 /** The part of an MCP connection this module needs. */
 export interface McpSession {
@@ -12,6 +12,7 @@ export interface McpSession {
 export type McpConnect = (options: { interactive: boolean }) => Promise<McpSession>;
 
 const SEARCH_TOOL = 'searchJiraIssuesUsingJql';
+const ISSUE_TOOL = 'getJiraIssue';
 const RESOURCES_TOOL = 'getAccessibleAtlassianResources';
 const FIELDS = [
   'summary',
@@ -22,12 +23,17 @@ const FIELDS = [
   'duedate',
   'resolutiondate',
   'customfield_10020',
+  'assignee',
+  'created',
 ];
 const MAX_RESULTS = 100;
+const MAX_PROJECT_RESULTS = 200;
 const MAX_PARENTS = 50;
+const PROJECT_KEY = /^[A-Z][A-Z0-9_]*$/;
 
+/** Open tickets and the ones finished in the last 14 days; `JiraService.list()` keeps only today's. */
 const MY_ISSUES =
-  'assignee = currentUser() AND (statusCategory != Done OR resolved >= startOfDay()) ORDER BY priority DESC, updated DESC';
+  'assignee = currentUser() AND (statusCategory != Done OR resolved >= -14d) ORDER BY priority DESC, updated DESC';
 
 function parseJson(text: string): unknown {
   try {
@@ -37,10 +43,28 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** The `fields` object of the first issue in a `getJiraIssue` result, whatever envelope surrounds it. */
+function findFields(value: unknown, depth = 0): Record<string, unknown> | null {
+  if (depth > 4 || typeof value !== 'object' || value === null) return null;
+  const record = value as Record<string, unknown>;
+  if (typeof record.fields === 'object' && record.fields !== null)
+    return record.fields as Record<string, unknown>;
+  for (const child of Object.values(record)) {
+    const found = findFields(child, depth + 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+interface Connected {
+  session: McpSession;
+  tools: Awaited<ReturnType<McpSession['listTools']>>;
+  site: { cloudId: string; url: string };
+}
+
 /**
- * Reads the user's Jira tickets through Atlassian's MCP server (tool `searchJiraIssuesUsingJql`).
- * Tool arguments are built from the schema the server advertises, so optional parameters that a
- * server version does not know are simply not sent.
+ * Reads Jira through Atlassian's MCP server. Tool arguments are built from the schema the server
+ * advertises, so optional parameters that a server version does not know are simply not sent.
  */
 export class AtlassianMcpJiraSource implements JiraSource {
   constructor(
@@ -50,45 +74,87 @@ export class AtlassianMcpJiraSource implements JiraSource {
   ) {}
 
   async listMyIssues(options: { interactive: boolean }): Promise<JiraIssue[]> {
-    const session = await this.connect(options);
-    try {
-      const tools = await session.listTools();
-      const search = tools.find((tool) => tool.name === SEARCH_TOOL);
-      if (!search) {
-        throw new JiraSourceError(
-          'error',
-          `Atlassian MCP không có công cụ ${SEARCH_TOOL} (cần quyền search_jira)`,
-        );
-      }
-      const accepts = new Set(Object.keys(search.inputSchema.properties ?? {}));
-      const site = await this.site(
-        session,
-        tools.some((tool) => tool.name === RESOURCES_TOOL),
-      );
-
-      const run = async (jql: string, mine: boolean): Promise<JiraIssue[]> => {
-        const args: Record<string, unknown> = { jql };
-        if (accepts.has('cloudId') && site.cloudId) args.cloudId = site.cloudId;
-        if (accepts.has('fields')) args.fields = FIELDS;
-        if (accepts.has('maxResults')) args.maxResults = MAX_RESULTS;
-        else if (accepts.has('limit')) args.limit = MAX_RESULTS;
-        return parseIssues(parseJson(await session.callTool(SEARCH_TOOL, args)), site.url, mine);
-      };
-
-      const mine = await run(MY_ISSUES, true);
+    return this.with(options, async (connected) => {
+      const mine = await this.search(connected, MY_ISSUES, true, MAX_RESULTS);
       const parents = mine.filter((issue) => issue.type !== 'Sub-task').map((issue) => issue.key);
       if (parents.length === 0) return mine;
 
       // Keys were validated by parseIssues, so they are safe to place into JQL.
-      const children = await run(
+      const children = await this.search(
+        connected,
         `parent in (${parents.slice(0, MAX_PARENTS).join(', ')}) ORDER BY key ASC`,
         false,
+        MAX_RESULTS,
       );
       const known = new Set(mine.map((issue) => issue.key));
       return [...mine, ...children.filter((issue) => !known.has(issue.key))];
+    });
+  }
+
+  async listProjectIssues(projects: string[], options: { interactive: boolean }): Promise<JiraIssue[]> {
+    const keys = projects.filter((key) => PROJECT_KEY.test(key));
+    if (keys.length === 0) return [];
+    return this.with(options, (connected) =>
+      this.search(
+        connected,
+        `project in (${keys.join(', ')}) AND (statusCategory != Done OR resolved >= -14d) ORDER BY updated DESC`,
+        false,
+        MAX_PROJECT_RESULTS,
+      ),
+    );
+  }
+
+  async getIssueDescription(key: string, options: { interactive: boolean }): Promise<string | null> {
+    if (!ISSUE_KEY.test(key)) throw new JiraSourceError('error', 'Mã ticket không hợp lệ');
+    return this.with(options, async ({ session, tools, site }) => {
+      const tool = tools.find((entry) => entry.name === ISSUE_TOOL);
+      if (!tool) throw new JiraSourceError('error', `Atlassian MCP không có công cụ ${ISSUE_TOOL}`);
+      const accepts = new Set(Object.keys(tool.inputSchema.properties ?? {}));
+      const args: Record<string, unknown> = { issueIdOrKey: key };
+      if (accepts.has('cloudId') && site.cloudId) args.cloudId = site.cloudId;
+      if (accepts.has('fields')) args.fields = ['description'];
+      const fields = findFields(parseJson(await session.callTool(ISSUE_TOOL, args)));
+      return descriptionText(fields?.description);
+    });
+  }
+
+  private async with<T>(
+    options: { interactive: boolean },
+    work: (connected: Connected) => Promise<T>,
+  ): Promise<T> {
+    const session = await this.connect(options);
+    try {
+      const tools = await session.listTools();
+      const site = await this.site(
+        session,
+        tools.some((tool) => tool.name === RESOURCES_TOOL),
+      );
+      return await work({ session, tools, site });
     } finally {
       await session.close().catch(() => undefined);
     }
+  }
+
+  private async search(
+    { session, tools, site }: Connected,
+    jql: string,
+    mine: boolean,
+    limit: number,
+  ): Promise<JiraIssue[]> {
+    const search = tools.find((tool) => tool.name === SEARCH_TOOL);
+    if (!search) {
+      throw new JiraSourceError(
+        'error',
+        `Atlassian MCP không có công cụ ${SEARCH_TOOL} (cần quyền search_jira)`,
+      );
+    }
+    const accepts = new Set(Object.keys(search.inputSchema.properties ?? {}));
+    const args: Record<string, unknown> = { jql };
+    if (accepts.has('cloudId') && site.cloudId) args.cloudId = site.cloudId;
+    if (accepts.has('fields')) args.fields = FIELDS;
+    if (accepts.has('maxResults')) args.maxResults = limit;
+    else if (accepts.has('limit')) args.limit = limit;
+    return parseIssues(parseJson(await session.callTool(SEARCH_TOOL, args)), site.url, mine);
   }
 
   private async site(

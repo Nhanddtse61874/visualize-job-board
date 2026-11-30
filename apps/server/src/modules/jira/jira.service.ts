@@ -1,11 +1,14 @@
-import type { JiraIssue } from '@dev-cockpit/shared';
+import { toIsoDate, type JiraIssue } from '@dev-cockpit/shared';
+import type { Clock } from '../../clock.js';
 import type { KvRepo } from '../../db/kv.repo.js';
 import type { IntegrationRegistry } from '../../integrations/registry.js';
 import type { EventBus } from '../../realtime/event-bus.js';
 import type { SyncStatusRegistry } from '../../realtime/sync-status.js';
 import type { SettingsService } from '../settings/settings.service.js';
-import { JiraSourceError, type JiraSource } from './jira-source.js';
+import { ISSUE_KEY, JiraSourceError, type JiraSource } from './jira-source.js';
 
+const PROJECT_TTL_MS = 2 * 60_000;
+const DESCRIPTION_TTL_MS = 10 * 60_000;
 const KV_ISSUES = 'jira';
 const KV_PROMPTED = 'jira.sign-in-offered';
 const SYNC_ID = 'jira';
@@ -19,13 +22,93 @@ export class JiraService {
     private readonly settings: SettingsService,
     private readonly integrations: IntegrationRegistry,
     private readonly sync: SyncStatusRegistry,
+    private readonly clock: Clock,
+    private readonly projectKeys: string[] = [],
   ) {
     this.sync.register(SYNC_ID, 'Jira');
   }
 
+  /**
+   * The user's open tickets, the ones finished today, and their sub-tasks: what the Overview,
+   * notifications and agents work from. Tickets finished earlier are left out.
+   */
   list(): JiraIssue[] {
+    const all = this.listRecent();
+    const today = toIsoDate(this.clock.now());
+    const finishedBefore = (issue: JiraIssue): boolean =>
+      issue.statusCategory === 'done' &&
+      issue.resolvedAt !== null &&
+      toIsoDate(new Date(issue.resolvedAt)) < today;
+    const keys = new Set(all.map((issue) => issue.key));
+    const isChild = (issue: JiraIssue): boolean => issue.parentKey !== null && keys.has(issue.parentKey);
+    const kept = new Set(
+      all.filter((issue) => !isChild(issue) && !finishedBefore(issue)).map((issue) => issue.key),
+    );
+    return all.filter((issue) =>
+      isChild(issue)
+        ? kept.has(issue.parentKey ?? '') || (issue.mine && !finishedBefore(issue))
+        : !finishedBefore(issue),
+    );
+  }
+
+  /** Everything read, including tickets finished in the last 14 days: the Jira screen. */
+  listRecent(): JiraIssue[] {
     return (this.kv.read(KV_ISSUES) as JiraIssue[] | undefined) ?? [];
   }
+
+  /** Project keys of "Cả project"; empty when `JIRA_PROJECT_URLS` is not set. */
+  get projects(): string[] {
+    return this.projectKeys;
+  }
+
+  /**
+   * Every open or recently finished ticket of the configured projects, read on demand and kept for
+   * two minutes. Null when no project is configured; the last list when Jira cannot be read.
+   */
+  async projectIssues(): Promise<JiraIssue[] | null> {
+    if (this.projectKeys.length === 0) return null;
+    const { source } = this;
+    const now = this.clock.now().getTime();
+    if (this.projectCache && now - this.projectCache.at < PROJECT_TTL_MS) return this.projectCache.issues;
+    if (!source?.listProjectIssues || !this.settings.getAll().on.jira) return this.projectCache?.issues ?? [];
+    try {
+      const issues = await source.listProjectIssues(this.projectKeys, { interactive: false });
+      this.projectCache = { at: now, issues };
+      return issues;
+    } catch {
+      return this.projectCache?.issues ?? [];
+    }
+  }
+
+  /** The description of a ticket as plain text, kept for ten minutes. */
+  async description(key: string): Promise<string | null> {
+    if (!ISSUE_KEY.test(key)) throw Object.assign(new Error('Mã ticket không hợp lệ'), { statusCode: 400 });
+    const now = this.clock.now().getTime();
+    const cached = this.descriptions.get(key);
+    if (cached && now - cached.at < DESCRIPTION_TTL_MS) return cached.text;
+    const { source } = this;
+    if (!source?.getIssueDescription || !this.settings.getAll().on.jira) return null;
+    try {
+      const text = await source.getIssueDescription(key, { interactive: false });
+      this.descriptions.set(key, { at: now, text });
+      return text;
+    } catch (error) {
+      const known = error instanceof JiraSourceError;
+      throw Object.assign(new Error(known ? error.message : 'Không đọc được mô tả từ Jira'), {
+        statusCode: 502,
+      });
+    }
+  }
+
+  /** Demo mode: the descriptions of the design, kept for good. */
+  seedDescriptions(entries: Record<string, string>): void {
+    for (const [key, text] of Object.entries(entries)) {
+      this.descriptions.set(key, { at: Number.POSITIVE_INFINITY, text });
+    }
+  }
+
+  private projectCache: { at: number; issues: JiraIssue[] } | null = null;
+  private readonly descriptions = new Map<string, { at: number; text: string | null }>();
 
   /** Replaces the cached list; used for the sample data of demo mode. */
   replace(issues: JiraIssue[], syncedAt: Date): void {

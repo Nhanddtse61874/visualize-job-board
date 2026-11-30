@@ -53,7 +53,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Jira',
-    to: '/#jira-title',
+    to: '/jira',
     module: 'jira',
     icon: (
       <>

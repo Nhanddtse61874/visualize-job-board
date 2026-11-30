@@ -37,6 +37,8 @@ export interface OverviewActions {
   editDispatch(messageId: string): void;
   /** Opens "Giao cho agent" for a ticket or a PR. */
   assign(target: { source: AssignSource; ref: string }): void;
+  /** The X of a "Cần bạn xử lý" item. */
+  dismissAttention(id: string): void;
 }
 
 const WEEKDAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
@@ -184,8 +186,9 @@ const STATUS_ICONS: Record<WorkStatus, string> = {
 };
 
 /** The label of "Giao cho agent" on a Jira card; empty when an agent already works on the ticket. */
-function assignLabelOf(status: WorkStatus, title: string): string {
+export function assignLabelOf(status: WorkStatus, title: string): string {
   if (status === 'idle') return 'Giao cho agent';
+  if (status === 'failed') return 'Giao lại cho agent';
   if (status === 'you' && /^Review PR/i.test(title)) return 'Giao review cho agent';
   return '';
 }
@@ -269,24 +272,26 @@ function buildPrs(data: Overview, actions: OverviewActions) {
   });
 }
 
-const ATTENTION: Record<AttentionKind, { tag: string; color: string; icon: string }> = {
-  approve: { tag: 'Chờ bạn xác nhận', color: '#F2B33D', icon: I.alert },
-  error: { tag: 'Phase lỗi', color: '#FF8F8F', icon: I.xcircle },
-  meet: { tag: 'Họp sắp bắt đầu', color: '#B3A6FF', icon: I.cal },
-  jira: { tag: 'Jira đến hạn', color: '#7FB2FF', icon: I.jira },
+const ATTENTION: Record<AttentionKind, { tag: string; color: string }> = {
+  approve: { tag: 'Chờ bạn xác nhận', color: '#F2B33D' },
+  error: { tag: 'Phase lỗi', color: '#FF8F8F' },
+  meet: { tag: 'Họp sắp bắt đầu', color: '#B3A6FF' },
+  jira: { tag: 'Jira đến hạn', color: '#7FB2FF' },
 };
 
 function buildAttention(data: Overview, actions: OverviewActions) {
   return data.attention.map((item) => {
-    const { tag, color, icon } = ATTENTION[item.kind];
+    const { tag, color } = ATTENTION[item.kind];
     return {
       tag,
       when: item.when,
       title: item.title,
       action: item.action.label,
       run: () => actions.run(item.action),
-      icon,
-      avatarStyle: avatar(color, 32, '10px'),
+      // The X at the start of the item is the button that removes it.
+      dismiss: () => actions.dismissAttention(item.id),
+      icon: I.xcircle,
+      avatarStyle: `${avatar(color, 32, '10px')};padding:0;font:inherit;cursor:pointer`,
       tagStyle: `font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:${color}`,
       cardStyle: `display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:12px;background:linear-gradient(180deg,${hexA(color, 0.07)} 0%,rgba(0,0,0,0) 100%),#1B1F28;border:1px solid #2A2F3A;border-left:3px solid ${color}`,
     };

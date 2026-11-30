@@ -78,6 +78,11 @@ export interface OverviewJiraColumn {
 export type AttentionKind = 'approve' | 'error' | 'meet' | 'jira';
 
 export interface OverviewAttention {
+  /**
+   * Names the occurrence, not just its subject (e.g. `error:<run>:<phase>:<end>`, `jira:PROJ-1:<date>`),
+   * so an item the user closed comes back only when the same thing happens again.
+   */
+  id: string;
   kind: AttentionKind;
   /** e.g. `3 phút trước`, `sau 15 phút`, `hôm nay` */
   when: string;

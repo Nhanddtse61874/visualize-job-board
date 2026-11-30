@@ -42,6 +42,7 @@ const WORK: [string, WorkStatus, string][] = [
   ['PROJ-144', 'you', 'Bạn làm · 11:30'],
   ['PROJ-145', 'you', 'Bạn review PR #218 · CI pass'],
   ['PROJ-138', 'done', 'QA pass · PR #212 đã merge'],
+  ['PROJ-153', 'failed', 'Claude Code · lỗi'],
 ];
 
 const ONE_ON_ONE_NOTES = [
@@ -138,12 +139,14 @@ export const DEMO_OVERVIEW_SOURCES: OverviewSources = {
   ],
   agentAttention: () => [
     {
+      id: 'approve:demo-proj-147:0',
       kind: 'approve',
       when: '3 phút trước',
       title: 'PROJ-147 · Design xong, chờ bạn xác nhận bàn giao → Develop',
       action: { label: 'Mở session', link: '/agents' },
     },
     {
+      id: 'error:demo-proj-149:0',
       kind: 'error',
       when: '12 phút trước',
       title: 'PROJ-149 · QA: 3/24 test E2E fail (timeout socket)',

@@ -57,4 +57,6 @@ Definition of done for every change: `npm test`, `npm run typecheck`, `npm run l
 - Run `npm test` from PowerShell. From Git Bash after `cd /e/...`, Vitest loads itself twice and every file fails with "failed to find the current suite" / "Invalid Chai property".
 - Tests must never read or write the real `~/dev-cockpit`; use `makeTempHome()` / `startTestServer()`.
 - Tests must never reach outside the process (Claude, `gh`, Atlassian, Outlook, toasts, terminals, dialogs). Unit tests pass fakes to `createApp`; `startTestServer()` sets `DEV_COCKPIT_OFFLINE=1` (`config.offline`), which swaps every external source for nothing and skips `.env`. A new external source must be the default only when `external` is true in `app.ts` (false in demo mode, offline, and under Vitest).
+- `.npmrc` sets `ignore-scripts=true`: from `package-lock.json` npm ignores better-sqlite3's `gypfile: false` and a fresh `npm install` fails in `node-gyp`. A new dependency that needs its install script: `npm rebuild <package> --ignore-scripts=false`.
+- A change to install or setup steps is checked on a fresh clone (`git clone` into a temp folder, then `npm install`, `npm run build`), not in this working copy: an existing `node_modules` hides install failures.
 - The prototype files cannot be opened in a browser (`support.js` is missing). Fidelity is checked against their source.

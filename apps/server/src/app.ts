@@ -30,7 +30,10 @@ import { registerGradeRoutes, type CriteriaFileAccess } from './modules/grade/gr
 import { GradeService } from './modules/grade/grade.service.js';
 import { AtlassianMcpConnector, type UrlOpener } from './modules/jira/atlassian-mcp.js';
 import type { JiraSource } from './modules/jira/jira-source.js';
-import { DEMO_JIRA_ISSUES } from './modules/jira/jira.demo.js';
+import { DEMO_DESCRIPTIONS, DEMO_JIRA_ISSUES, DEMO_TEAM_ISSUES } from './modules/jira/jira.demo.js';
+import { DEMO_BOARD_RUNS, DEMO_BOARD_WORK } from './modules/jira-board/jira-board.demo.js';
+import { registerJiraBoardRoutes } from './modules/jira-board/jira-board.routes.js';
+import { boardRunsByTicket, JiraBoardService } from './modules/jira-board/jira-board.service.js';
 import { registerJiraRoutes } from './modules/jira/jira.routes.js';
 import { JiraService } from './modules/jira/jira.service.js';
 import { AtlassianMcpJiraSource } from './modules/jira/mcp-jira-source.js';
@@ -344,8 +347,13 @@ export async function createApp(options: AppOptions): Promise<App> {
     settings,
     integrations,
     sync,
+    clock,
+    config.jira?.projects ?? [],
   );
-  if (config.demo) jira.replace(DEMO_JIRA_ISSUES, new Date(clock.now().getTime() - 2 * MINUTE_MS));
+  if (config.demo) {
+    jira.replace(DEMO_JIRA_ISSUES, new Date(clock.now().getTime() - 2 * MINUTE_MS));
+    jira.seedDescriptions(DEMO_DESCRIPTIONS);
+  }
 
   const notifications = new NotificationsService(
     db,
@@ -410,6 +418,32 @@ export async function createApp(options: AppOptions): Promise<App> {
         ...agentRunsOverviewPart(agentRuns, clock),
         ...meetingsOverviewPart(meetings),
       };
+
+  // The Jira screen: the design's sample data in demo mode, otherwise Jira joined with agent runs.
+  const jiraSyncedAt = (): string | null =>
+    sync.list().find((source) => source.id === 'jira')?.lastSyncAt ?? null;
+  const ticketWorkOf = agentRunsOverviewPart(agentRuns, clock).ticketWork;
+  const jiraBoard = new JiraBoardService(
+    config.demo
+      ? {
+          mine: () => jira.listRecent(),
+          project: async () => [...jira.listRecent(), ...DEMO_TEAM_ISSUES],
+          projects: () => ['PROJ'],
+          work: () => DEMO_BOARD_WORK,
+          runs: () => DEMO_BOARD_RUNS,
+          syncedAt: jiraSyncedAt,
+        }
+      : {
+          mine: () => jira.listRecent(),
+          project: () => jira.projectIssues(),
+          projects: () => jira.projects,
+          work: ticketWorkOf,
+          runs: () => boardRunsByTicket(agentRuns.overview().runs),
+          syncedAt: jiraSyncedAt,
+        },
+    clock,
+  );
+
   const assistant = new AssistantService(
     db,
     agents,
@@ -451,7 +485,9 @@ export async function createApp(options: AppOptions): Promise<App> {
     logs,
     assistant,
     dailyBrief,
+    kv,
     clock,
+    () => bus.publish('overview.changed', { at: clock.now().toISOString() }),
   );
 
   if (config.demo) seedDemoAssistant(assistant, demoLlm);
@@ -624,6 +660,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   server.get('/api/prs', async () => prs.list());
   server.post('/api/prs/refresh', async () => prs.refresh());
   registerJiraRoutes(server, jira, atlassian);
+  registerJiraBoardRoutes(server, jiraBoard);
   registerAssignRoutes(server, assign);
   registerOverviewRoutes(server, overview, assistant);
   registerMcpServer(server, { sources: tasksMcpSources(tasks), jira, logs, settings });

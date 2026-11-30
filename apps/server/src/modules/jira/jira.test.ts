@@ -4,6 +4,7 @@ import { createApp, type App } from '../../app.js';
 import { makeTempHome } from '../../test/temp-home.js';
 import {
   JiraSourceError,
+  descriptionText,
   parseIssues,
   toPriority,
   toStatusCategory,
@@ -49,6 +50,8 @@ describe('parseIssues', () => {
             { name: 'Sprint 22', state: 'closed' },
             { name: 'Sprint 23', state: 'active' },
           ],
+          assignee: { displayName: 'Minh Anh', emailAddress: 'never@shown.example' },
+          created: '2026-11-12T09:30:00.000+0700',
         }),
       ],
     };
@@ -66,8 +69,53 @@ describe('parseIssues', () => {
         sprint: 'Sprint 23',
         url: 'https://acme.atlassian.net/browse/PROJ-142',
         mine: true,
+        assignee: 'Minh Anh',
+        created: '2026-11-12T09:30:00.000+0700',
       },
     ]);
+  });
+
+  it('turns a description into plain text, whether Jira sends text or a document', () => {
+    expect(descriptionText('  Chỉ là chữ  ')).toBe('Chỉ là chữ');
+    const doc = {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Viết test E2E ' },
+            { type: 'text', text: 'cho lobby.' },
+          ],
+        },
+        {
+          type: 'bulletList',
+          content: [
+            {
+              type: 'listItem',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'tạo phòng' }] }],
+            },
+            {
+              type: 'listItem',
+              content: [{ type: 'paragraph', content: [{ type: 'text', text: 'vào phòng đầy' }] }],
+            },
+          ],
+        },
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: 'Dòng một' },
+            { type: 'hardBreak' },
+            { type: 'text', text: 'dòng hai' },
+          ],
+        },
+      ],
+    };
+    expect(descriptionText(doc)).toBe(
+      'Viết test E2E cho lobby.\n- tạo phòng\n- vào phòng đầy\nDòng một\ndòng hai',
+    );
+    expect(descriptionText('x'.repeat(5000))).toHaveLength(4000);
+    expect(descriptionText(null)).toBeNull();
+    expect(descriptionText({ type: 'doc', content: [] })).toBeNull();
   });
 
   it('finds issues inside other envelopes and fills gaps with defaults', () => {
@@ -219,6 +267,9 @@ describe('AtlassianMcpJiraSource', () => {
     const searches = calls.filter(([name]) => name === 'searchJiraIssuesUsingJql').map(([, args]) => args);
     expect(searches[0]).toMatchObject({ cloudId: 'cloud-acme', maxResults: 100 });
     expect(String(searches[0]?.jql)).toContain('assignee = currentUser()');
+    // Tickets finished in the last 14 days are read too, for the Jira screen.
+    expect(String(searches[0]?.jql)).toContain('resolved >= -14d');
+    expect(searches[0]?.fields).toEqual(expect.arrayContaining(['assignee', 'created']));
     expect(searches[1]?.jql).toBe('parent in (PROJ-140) ORDER BY key ASC');
     expect(session.close).toHaveBeenCalled();
   });
@@ -251,6 +302,62 @@ describe('AtlassianMcpJiraSource', () => {
     await new AtlassianMcpJiraSource(async () => session).listMyIssues({ interactive: false });
     const search = calls.find(([name]) => name === 'searchJiraIssuesUsingJql')?.[1];
     expect(Object.keys(search ?? {}).sort()).toEqual(['jql', 'limit']);
+  });
+
+  it('lists every ticket of the configured projects, as not mine unless assigned to me', async () => {
+    const calls: [string, Record<string, unknown>][] = [];
+    const session = fakeSession({ cloudId: {}, jql: {}, fields: {}, maxResults: {} }, calls);
+    const issues = await new AtlassianMcpJiraSource(async () => session, 'acme').listProjectIssues(
+      ['PROJ', 'GAME'],
+      { interactive: false },
+    );
+    const search = calls.find(([name]) => name === 'searchJiraIssuesUsingJql')?.[1];
+    expect(search?.jql).toBe(
+      'project in (PROJ, GAME) AND (statusCategory != Done OR resolved >= -14d) ORDER BY updated DESC',
+    );
+    expect(search).toMatchObject({ cloudId: 'cloud-acme', maxResults: 200 });
+    expect(issues.map((issue) => [issue.key, issue.mine])).toEqual([
+      ['PROJ-140', false],
+      ['PROJ-144', false],
+    ]);
+    expect(session.close).toHaveBeenCalled();
+  });
+
+  it('reads the description of one ticket as plain text', async () => {
+    const calls: [string, Record<string, unknown>][] = [];
+    const base = fakeSession({}, calls);
+    const session: McpSession = {
+      ...base,
+      listTools: async () => [
+        ...(await base.listTools()),
+        { name: 'getJiraIssue', inputSchema: { properties: { cloudId: {}, issueIdOrKey: {}, fields: {} } } },
+      ],
+      callTool: async (name, args) =>
+        name === 'getJiraIssue'
+          ? (calls.push([name, args]),
+            JSON.stringify({
+              key: 'PROJ-149',
+              fields: {
+                description: {
+                  type: 'doc',
+                  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Viết test' }] }],
+                },
+              },
+            }))
+          : base.callTool(name, args),
+    };
+    const text = await new AtlassianMcpJiraSource(async () => session, 'acme').getIssueDescription(
+      'PROJ-149',
+      {
+        interactive: false,
+      },
+    );
+    expect(text).toBe('Viết test');
+    expect(calls.find(([name]) => name === 'getJiraIssue')?.[1]).toEqual({
+      cloudId: 'cloud-acme',
+      issueIdOrKey: 'PROJ-149',
+      fields: ['description'],
+    });
   });
 
   it('explains when the search tool is missing, and still closes the connection', async () => {
@@ -345,6 +452,70 @@ describe('JiraService', () => {
     release([issue]);
     for (const response of await Promise.all(clicks)) expect(response.json()).toEqual([issue]);
     expect(listMyIssues).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps tickets finished in the last 14 days for the Jira screen only', async () => {
+    const daysAgo = (days: number): string => new Date(Date.now() - days * 86_400_000).toISOString();
+    const done = (key: string, resolvedAt: string, change: Partial<JiraIssue> = {}): JiraIssue => ({
+      ...issue,
+      key,
+      status: 'Done',
+      statusCategory: 'done',
+      resolvedAt,
+      ...change,
+    });
+    const fetched: JiraIssue[] = [
+      issue,
+      done('PROJ-160', daysAgo(0)),
+      done('PROJ-131', daysAgo(3)),
+      // Sub-tasks of a ticket finished earlier: the Overview never showed them.
+      { ...issue, key: 'PROJ-132', type: 'Sub-task', parentKey: 'PROJ-131', mine: false },
+      // A sub-task of an open ticket, finished earlier: the Overview counts it in the progress.
+      { ...issue, key: 'PROJ-170', type: 'Story' },
+      done('PROJ-171', daysAgo(2), { type: 'Sub-task', parentKey: 'PROJ-170' }),
+    ];
+    const app = await start({ jiraSource: { listMyIssues: async () => fetched } });
+    await app.jira.refresh();
+
+    expect(app.jira.list().map((entry) => entry.key)).toEqual([
+      'PROJ-150',
+      'PROJ-160',
+      'PROJ-170',
+      'PROJ-171',
+    ]);
+    expect(app.jira.listRecent().map((entry) => entry.key)).toEqual(fetched.map((entry) => entry.key));
+  });
+
+  it('reads the tickets of the configured projects on demand and keeps them for two minutes', async () => {
+    const listProjectIssues = vi.fn(async () => [{ ...issue, key: 'KAN-9', mine: false }]);
+    const app = await createApp({
+      config: { port: 4000, home: temp.create(), demo: false, jira: { projects: ['KAN'] } },
+      system: { pickFolder: async () => null, openTerminal: async () => undefined },
+      jiraSource: { listMyIssues: async () => [], listProjectIssues },
+      openUrl: async () => undefined,
+    });
+    apps.push(app);
+
+    expect((await app.jira.projectIssues())?.map((entry) => entry.key)).toEqual(['KAN-9']);
+    await app.jira.projectIssues();
+    expect(listProjectIssues).toHaveBeenCalledTimes(1);
+    expect(listProjectIssues).toHaveBeenCalledWith(['KAN'], { interactive: false });
+
+    const unconfigured = await start({ jiraSource: { listMyIssues: async () => [], listProjectIssues } });
+    expect(await unconfigured.jira.projectIssues()).toBeNull();
+  });
+
+  it('serves the description of a ticket, checks the key, and keeps it for ten minutes', async () => {
+    const getIssueDescription = vi.fn(async () => 'Mô tả ticket');
+    const app = await start({ jiraSource: { listMyIssues: async () => [], getIssueDescription } });
+    const get = (key: string) =>
+      app.server.inject({ method: 'GET', url: `/api/jira/issues/${key}/description` });
+
+    expect((await get('PROJ-149')).json()).toEqual({ key: 'PROJ-149', description: 'Mô tả ticket' });
+    await get('PROJ-149');
+    expect(getIssueDescription).toHaveBeenCalledTimes(1);
+    expect((await get('PROJ-149%20OR%201%3D1')).statusCode).toBe(400);
+    expect((await get('proj-1')).statusCode).toBe(400);
   });
 
   it('rejects a sign-in callback that it did not start', async () => {

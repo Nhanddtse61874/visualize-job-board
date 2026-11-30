@@ -92,6 +92,9 @@ export function OverviewPage() {
       focusAssistant: focusAssistantInput,
       confirmDispatch: (id) => void post(`/api/assistant/dispatch/${id}/confirm`),
       assign: setAssigning,
+      // An item that is already gone (closed in another tab) just disappears on the reload.
+      dismissAttention: (id) =>
+        void api.post<Overview>('/api/overview/attention/dismiss', { id }).then(setData).catch(reload),
       editDispatch: (id) => {
         const ticket = data?.assistant.messages.find((message) => message.id === id)?.dispatch?.ticket;
         void post(`/api/assistant/dispatch/${id}/cancel`);

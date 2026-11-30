@@ -7,6 +7,38 @@ export interface JiraSource {
    * `interactive` allows opening the browser for sign-in when no credentials are stored.
    */
   listMyIssues(options: { interactive: boolean }): Promise<JiraIssue[]>;
+  /** Every open or recently finished ticket of these projects ("Cả project" on the Jira screen). */
+  listProjectIssues?(projects: string[], options: { interactive: boolean }): Promise<JiraIssue[]>;
+  /** The description of one ticket as plain text, or null when it has none. */
+  getIssueDescription?(key: string, options: { interactive: boolean }): Promise<string | null>;
+}
+
+/** A well-formed issue key; only such keys are ever placed into JQL or a tool call. */
+export const ISSUE_KEY = /^[A-Z][A-Z0-9_]*-\d+$/;
+
+const MAX_DESCRIPTION = 4000;
+
+/** Plain text of an Atlassian Document Format node. */
+function adfText(node: unknown): string {
+  if (!isObject(node)) return '';
+  if (node.type === 'text') return text(node.text) ?? '';
+  if (node.type === 'hardBreak') return '\n';
+  const children = Array.isArray(node.content) ? node.content.map(adfText) : [];
+  if (node.type === 'listItem') return `- ${children.join('').trim()}\n`;
+  const inner = children.join('');
+  return ['paragraph', 'heading', 'codeBlock', 'blockquote'].includes(String(node.type))
+    ? `${inner}\n`
+    : inner;
+}
+
+/**
+ * A ticket description as plain text, cut at 4,000 characters. Jira sends either text (markdown)
+ * or an Atlassian document, depending on the server version.
+ */
+export function descriptionText(raw: unknown): string | null {
+  const value = typeof raw === 'string' ? raw : adfText(raw);
+  const trimmed = value.replace(/\n{3,}/g, '\n\n').trim();
+  return trimmed ? trimmed.slice(0, MAX_DESCRIPTION) : null;
 }
 
 export class JiraSourceError extends Error {
@@ -84,13 +116,15 @@ export function parseIssues(raw: unknown, siteUrl: string, mine: boolean): JiraI
   return findIssues(raw).flatMap((issue): JiraIssue[] => {
     const key = text(issue.key);
     const fields = isObject(issue.fields) ? issue.fields : null;
-    if (!key || !/^[A-Z][A-Z0-9_]*-\d+$/.test(key) || !fields) return [];
+    if (!key || !ISSUE_KEY.test(key) || !fields) return [];
     const status = isObject(fields.status) ? fields.status : {};
     const category = isObject(status.statusCategory) ? status.statusCategory : {};
     const issueType = isObject(fields.issuetype) ? fields.issuetype : {};
     const parent = isObject(fields.parent) ? fields.parent : {};
     const priority = isObject(fields.priority) ? fields.priority : {};
     const due = text(fields.duedate);
+    // Only the display name: the e-mail address and account id are never kept.
+    const assignee = isObject(fields.assignee) ? (text(fields.assignee.displayName) ?? null) : null;
     return [
       {
         key,
@@ -108,6 +142,8 @@ export function parseIssues(raw: unknown, siteUrl: string, mine: boolean): JiraI
         sprint: activeSprint(fields),
         url: `${siteUrl.replace(/\/+$/, '')}/browse/${key}`,
         mine,
+        assignee,
+        created: text(fields.created) ?? null,
       },
     ];
   });
