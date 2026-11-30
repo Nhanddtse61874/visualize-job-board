@@ -27,6 +27,8 @@ Màn hình "Agent & phase": các lần chạy của plugin AIDD theo team và c�
 - **Nhắn cho agent không tự duyệt quyền:** session được tiếp tục với cấu hình của chính nó và chế độ `dontAsk` — công cụ chưa được cho phép sẵn trong settings của bạn thì bị từ chối.
 - **Chi phí là ước tính** theo bảng giá mỗi triệu token (Fable 8/40, Opus 4/20, Sonnet 2/10, Haiku 0.10/0.50; đọc cache 10%, ghi cache 125% giá input). % context = token đầu vào của lần gọi cuối trên cửa sổ 1M, trừ khi transcript ghi cửa sổ khác.
 - **Session im lặng:** đang chạy mà 12 giờ không có tín hiệu (15 phút nếu chỉ biết qua transcript) thì coi như đã dừng. Lỡ hook Stop thì lấy theo transcript.
+- **Session phải có transcript mới mở hay nhắn được:** Claude Code tiếp tục session từ file transcript. Không có file thì "Mở session" và "Nhắn cho agent" báo "Claude Code không lưu cuộc hội thoại của session này nên không tiếp tục được", không mở terminal, không gọi SDK.
+- **Server bỏ dấu vết của session Claude Code đã bật nó:** server bật từ trong một session Claude Code sẽ thừa hưởng `CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_CHILD_SESSION`… Khi đó mọi `claude` tương tác mà server mở ra chạy như session con và không ghi transcript. Đã tái hiện ngày 30/11/2026 với Claude Code 2.1.332. Lúc khởi động, server gỡ các biến này (`apps/server/src/system/host-session-env.ts`); biến do bạn tự đặt (`CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_USE_BEDROCK`…) được giữ.
 - **"Mở session để xác nhận"** chọn phase đang chờ như design, và mở luôn session đó.
 - **Chế độ demo:** 12 lần chạy AIDD của design cộng 5 lần chạy của dashboard, chat mẫu, "Token hôm nay 2.41M", "Chi phí hôm nay $15.52". Không đọc `~/.claude`, không nhận hook, không gọi Claude, không mở terminal.
 - **Chưa có lần chạy nào:** chỉ hiện dòng "Không có lần chạy nào khớp bộ lọc."; các mục của lần chạy đang chọn không hiện.
@@ -35,7 +37,8 @@ Màn hình "Agent & phase": các lần chạy của plugin AIDD theo team và c�
 
 - **Đã đối chiếu tài liệu chính thức** (code.claude.com/docs/en/hooks, 11/2026) và kiểu dữ liệu của Claude Agent SDK: tên trường của các sự kiện trên, định dạng `hooks` trong settings, hook dạng lệnh nhận JSON qua stdin.
 - **Đã chạy thật:** đọc transcript thật trên máy (chỉ đọc, file tới 20 MB trong 60 ms); `hooks:install` / `hooks:uninstall` trên thư mục tạm; script hook gửi sự kiện tới server đã build.
-- **Chưa chạy thật:** cài hook vào `~/.claude` thật và nhận sự kiện từ Claude Code đang chạy; gửi tin nhắn vào một session thật qua SDK; mọi giả định A1–A11 về plugin AIDD.
+- **Đã chạy thật (30/11/2026):** cài hook vào `~/.claude` thật và nhận sự kiện từ Claude Code; mở một session bằng "Giao cho agent" từ môi trường của một session Claude Code khác (sau khi gỡ biến, session ghi transcript), rồi gửi tin nhắn vào nó qua SDK.
+- **Chưa chạy thật:** mọi giả định A1–A11 về plugin AIDD.
 
 ## Success Criteria
 
