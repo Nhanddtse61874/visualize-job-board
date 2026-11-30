@@ -25,4 +25,8 @@ export interface JiraIssue {
   url: string;
   /** False for sub-tasks of the user's tickets that are assigned to someone else. */
   mine: boolean;
+  /** Display name of the assignee; null when nobody is assigned. Absent in lists cached before 30/11/2026. */
+  assignee?: string | null;
+  /** ISO timestamp of creation. */
+  created?: string | null;
 }

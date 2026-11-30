@@ -1,4 +1,10 @@
-import { DEFAULT_SETTINGS, type GradeState, type LogsOverview, type Overview } from '@dev-cockpit/shared';
+import {
+  DEFAULT_SETTINGS,
+  type GradeState,
+  type JiraBoard,
+  type LogsOverview,
+  type Overview,
+} from '@dev-cockpit/shared';
 import { vi } from 'vitest';
 
 export const EMPTY_OVERVIEW: Overview = {
@@ -47,6 +53,17 @@ export const EMPTY_LOGS: LogsOverview = {
   folders: { meeting: 0, sharing: 0, oneonone: 0, plan: 0, note: 0, agent: 0, tool: 0, grade: 0 },
 };
 
+export const EMPTY_JIRA_BOARD: JiraBoard = {
+  scope: 'mine',
+  projects: [],
+  site: '',
+  jql: 'assignee = currentUser() AND (statusCategory != Done OR resolved >= -14d)',
+  searchUrl: null,
+  today: '2026-11-20',
+  syncedAt: null,
+  tickets: [],
+};
+
 /** Well-formed empty answers of the API, by URL. Anything not listed answers with an empty list. */
 const DEFAULTS: Record<string, unknown> = {
   '/api/settings': DEFAULT_SETTINGS,
@@ -55,6 +72,7 @@ const DEFAULTS: Record<string, unknown> = {
   '/api/overview': EMPTY_OVERVIEW,
   '/api/grade': EMPTY_GRADE,
   '/api/logs': EMPTY_LOGS,
+  '/api/jira-board?scope=mine': EMPTY_JIRA_BOARD,
 };
 
 /** Replaces `fetch` so pages render in tests; `overrides` changes the answer of single URLs. */

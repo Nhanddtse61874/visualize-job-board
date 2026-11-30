@@ -469,6 +469,9 @@ export function OverviewContent({ v }: { v: OverviewView }) {
                 )}
                 JQL: assignee = currentUser()
               </span>
+              <Link to="/jira" style={css('font-size: 14px; font-weight: 500; text-decoration: none')}>
+                Mở Jira →
+              </Link>
               {v.jiraSync && (
                 <div style={css('display: flex; align-items: center; gap: 10px; margin-left: auto')}>
                   <span style={css('font-size: 12px; color: #8A93A2')}>{v.jiraSync.synced}</span>

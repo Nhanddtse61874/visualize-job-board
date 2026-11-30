@@ -3,6 +3,7 @@ export * from './assign.js';
 export * from './events.js';
 export * from './integrations.js';
 export * from './jira.js';
+export * from './jira-board.js';
 export * from './logs.js';
 export * from './notifications.js';
 export * from './overview.js';

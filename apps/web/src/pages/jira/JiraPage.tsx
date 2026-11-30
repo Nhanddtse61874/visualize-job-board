@@ -1,0 +1,136 @@
+import type { BoardScope, JiraBoard, JiraDescription } from '@dev-cockpit/shared';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { useAppInfo } from '../../app/AppInfo';
+import { AssignDialog, type AssignTarget } from '../../components/assign/AssignDialog';
+import { api } from '../../lib/api';
+import { useEvent } from '../../lib/realtime';
+import { useResource } from '../../lib/use-resource';
+import { JiraContent } from './JiraContent';
+import {
+  buildJiraView,
+  EMPTY_FILTERS,
+  type DescriptionState,
+  type JiraActions,
+  type JiraFilters,
+  type JiraUiState,
+} from './jira.view';
+
+const FILTER_NAMES = Object.keys(EMPTY_FILTERS) as (keyof JiraFilters)[];
+
+/** "Jira": the board of the chosen scope; filters and the open ticket live in the URL. */
+export function JiraPage() {
+  const { now } = useAppInfo();
+  const [params, setParams] = useSearchParams();
+  const scope: BoardScope = params.get('scope') === 'project' ? 'project' : 'mine';
+  const { data, reload } = useResource<JiraBoard>(`/api/jira-board?scope=${scope}`);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [description, setDescription] = useState<DescriptionState | null>(null);
+  const [assigning, setAssigning] = useState<AssignTarget | null>(null);
+  const closeRef = useRef<HTMLButtonElement | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+
+  useEvent('jira.changed', reload);
+  useEvent('agent-runs.changed', reload);
+
+  const ui: JiraUiState = useMemo(
+    () =>
+      ({
+        ...Object.fromEntries(FILTER_NAMES.map((name) => [name, params.get(name) ?? ''])),
+        sel: params.get('ticket') ?? '',
+        collapsed,
+      }) as JiraUiState,
+    [params, collapsed],
+  );
+
+  const update = useCallback(
+    (change: Record<string, string | null>) =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          for (const [name, value] of Object.entries(change)) {
+            if (value) next.set(name, value);
+            else next.delete(name);
+          }
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+
+  // The description is read when the panel opens on a ticket.
+  useEffect(() => {
+    const key = ui.sel;
+    if (!key) {
+      setDescription(null);
+      return;
+    }
+    let active = true;
+    setDescription({ key, loading: true, text: null, error: null });
+    api
+      .get<JiraDescription>(`/api/jira/issues/${encodeURIComponent(key)}/description`)
+      .then((result) => {
+        if (active) setDescription({ key, loading: false, text: result.description, error: null });
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : 'Không đọc được mô tả từ Jira';
+        if (active) setDescription({ key, loading: false, text: null, error: message });
+      });
+    return () => {
+      active = false;
+    };
+  }, [ui.sel]);
+
+  const actions = useMemo<JiraActions>(
+    () => ({
+      setScope: (next) => update({ scope: next === 'project' ? 'project' : null, who: null }),
+      setFilter: (name, value) => update({ [name]: value }),
+      clearFilters: () => update(Object.fromEntries(FILTER_NAMES.map((name) => [name, null]))),
+      select: (key) => {
+        if (key && !ui.sel) opener.current = document.activeElement as HTMLElement | null;
+        update({ ticket: key });
+      },
+      toggle: (key) => setCollapsed((current) => ({ ...current, [key]: !current[key] })),
+      assign: (key) => setAssigning({ source: 'jira', ref: key }),
+      openSession: (sessionId) => {
+        void api.post(`/api/sessions/${encodeURIComponent(sessionId)}/open`).catch(() => undefined);
+      },
+    }),
+    [update, ui.sel],
+  );
+
+  // Focus moves into the panel once it is drawn, and back to what opened it when it closes.
+  const panelOpen = Boolean(data && ui.sel && data.tickets.some((ticket) => ticket.key === ui.sel));
+  useEffect(() => {
+    if (panelOpen) {
+      closeRef.current?.focus();
+    } else if (opener.current) {
+      opener.current.focus();
+      opener.current = null;
+    }
+  }, [panelOpen, ui.sel]);
+
+  // Esc closes the panel, unless the "Giao cho agent" dialog is open on top of it.
+  useEffect(() => {
+    if (!ui.sel || assigning) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') actions.select(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [ui.sel, assigning, actions]);
+
+  const closeAssign = useCallback(() => {
+    setAssigning(null);
+    reload();
+  }, [reload]);
+
+  if (!data) return null;
+  return (
+    <>
+      <JiraContent v={buildJiraView(data, ui, now(), actions, description)} closeRef={closeRef} />
+      {assigning && <AssignDialog target={assigning} onClose={closeAssign} />}
+    </>
+  );
+}

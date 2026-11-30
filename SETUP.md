@@ -104,7 +104,9 @@ Trong file này mọi dòng đều đang bị tắt bằng dấu `#`, tức là 
 | `DEV_COCKPIT_HOME`                       | `~/dev-cockpit`       | Muốn để dữ liệu ở thư mục khác                                            |
 | `DEMO`                                   | `0`                   | Đặt `1` để quay lại dữ liệu mẫu                                           |
 | `ATLASSIAN_EMAIL`, `ATLASSIAN_API_TOKEN` | trống                 | Muốn dùng API token thay cho đăng nhập Atlassian qua trình duyệt (bước 7) |
-| `ATLASSIAN_SITE`                         | trống                 | Tài khoản thấy nhiều site Jira: điền một phần URL của site muốn dùng      || `ATLASSIAN_MCP_URL`                      | địa chỉ của Atlassian | Hầu như không bao giờ                                                     |
+| `ATLASSIAN_SITE`                         | trống                 | Tài khoản thấy nhiều site Jira: điền một phần URL của site muốn dùng      |
+| `JIRA_PROJECT_URLS`                      | trống                 | Muốn xem "Cả project" ở màn Jira: link project, cách nhau bằng dấu phẩy   |
+| `ATLASSIAN_MCP_URL`                      | địa chỉ của Atlassian | Hầu như không bao giờ                                                     |
 
 `~` ở đây là thư mục người dùng của bạn, ví dụ `C:\Users\<tên>`. Đó chỉ là cách viết trong tài liệu này: trong `.env`, dấu `~` không được hiểu như vậy. Khi điền `DEV_COCKPIT_HOME`, viết đường dẫn đầy đủ và không đặt trong ngoặc kép, ví dụ `DEV_COCKPIT_HOME=D:\du-lieu\dev-cockpit`. Trong ngoặc kép, `\n` bị đọc thành ký tự xuống dòng.
 
@@ -148,6 +150,8 @@ Có hai cách. Chọn một.
 **Kiểm tra:** ticket đang giao cho bạn hiện ở màn hình Tổng quan, và mục Jira ở chân trang không còn báo "Chưa cấu hình". Ticket được đọc lại mỗi 2 phút; nút "Đồng bộ ngay" đọc ngay.
 
 Nếu báo "Chưa đăng nhập Atlassian · tắt rồi bật lại Jira để mở trang đăng nhập": làm đúng như vậy, tắt rồi bật lại mục Jira.
+
+**Tùy chọn, xem cả project ở màn Jira:** mở board hoặc danh sách ticket của project trên Jira, chép link trên thanh địa chỉ (ví dụ `https://congty.atlassian.net/jira/software/projects/KAN/boards/1`) và điền vào `.env`: `JIRA_PROJECT_URLS=<link>`. Nhiều project thì cách nhau bằng dấu phẩy. Khởi động lại `npm start`; nút "Cả project" ở màn Jira bấm được.
 
 Cách A đã chạy với tài khoản Atlassian thật (22/11/2026). Cách B chưa từng được chạy với tài khoản thật. Nếu lỗi, hãy giữ lại dòng lỗi trong cửa sổ đang chạy `npm start`.
 

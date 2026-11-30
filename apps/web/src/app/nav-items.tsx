@@ -47,7 +47,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     label: 'Jira',
-    to: '/#jira-title',
+    to: '/jira',
     icon: (
       <>
         <path d="M9 11l3 3L22 4" />

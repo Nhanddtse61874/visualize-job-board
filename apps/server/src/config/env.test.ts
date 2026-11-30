@@ -41,6 +41,22 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ATLASSIAN_MCP_URL: 'not a url' })).toThrow('ATLASSIAN_MCP_URL');
   });
 
+  it('takes the project keys of "Cả project" from the project links', () => {
+    expect(loadConfig({}).jira).toEqual({ projects: [] });
+    const config = loadConfig({
+      JIRA_PROJECT_URLS:
+        'https://acme.atlassian.net/jira/software/projects/KAN/boards/1, https://acme.atlassian.net/browse/GAME-12 ,https://acme.atlassian.net/jira/software/c/projects/KAN/list',
+    });
+    expect(config.jira).toEqual({ projects: ['KAN', 'GAME'] });
+  });
+
+  it('rejects a project link it cannot read a project key from', () => {
+    expect(() => loadConfig({ JIRA_PROJECT_URLS: 'https://acme.atlassian.net/jira/your-work' })).toThrow(
+      'JIRA_PROJECT_URLS',
+    );
+    expect(() => loadConfig({ JIRA_PROJECT_URLS: 'KAN) OR project = SECRET' })).toThrow('JIRA_PROJECT_URLS');
+  });
+
   it('reads the offline switch used by browser tests', () => {
     expect(loadConfig({}).offline).toBe(false);
     expect(loadConfig({ DEV_COCKPIT_OFFLINE: '1' }).offline).toBe(true);

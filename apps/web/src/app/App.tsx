@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router';
 import { PAGE_TITLE_STYLE, PageMain } from '../components/PageMain';
 import { css } from '../lib/css';
 import { GradePage } from '../pages/grade/GradePage';
+import { JiraPage } from '../pages/jira/JiraPage';
 import { OverviewPage } from '../pages/overview/OverviewPage';
 import { AgentsPage } from '../pages/agents/AgentsPage';
 import { useRunningPhases } from '../pages/agents/use-agent-runs';
@@ -34,6 +35,7 @@ export function App() {
         <Route path="agents" element={<AgentsPage />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="grade" element={<GradePage />} />
+        <Route path="jira" element={<JiraPage />} />
         <Route path="meetings" element={<MeetingsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="*" element={<TitleOnlyPage title="Không tìm thấy trang" />} />

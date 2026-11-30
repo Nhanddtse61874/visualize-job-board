@@ -19,7 +19,7 @@ import type { OverviewSources } from '../overview/overview-sources.js';
 import type { AgentRunsService } from './agent-runs.service.js';
 
 /** Run types of the dashboard's own agents; they are not work on a ticket. */
-const OWN_TYPES = new Set(['Grade', 'Log', 'Plan', 'Assist']);
+export const OWN_TYPES = new Set(['Grade', 'Log', 'Plan', 'Assist']);
 const WORK_STATUS: Record<RunState, WorkStatus> = {
   waiting: 'waiting',
   failed: 'failed',

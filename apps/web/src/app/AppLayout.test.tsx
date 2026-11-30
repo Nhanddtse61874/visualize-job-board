@@ -36,7 +36,7 @@ describe('main navigation', () => {
       '/agents',
       '/tasks',
       '/grade',
-      '/#jira-title',
+      '/jira',
       '/meetings',
       '/settings',
     ]);
@@ -51,10 +51,7 @@ describe('main navigation', () => {
     expect(current[0]).toHaveStyle({ background: '#1E2330' });
   });
 
-  it('marks Overview on Overview, and Jira instead once the Jira section was chosen', async () => {
-    // jsdom has no layout, so no scrollIntoView.
-    const scrollIntoView = vi.fn();
-    Element.prototype.scrollIntoView = scrollIntoView;
+  it('marks Jira on its own screen, and Overview no longer', async () => {
     const user = userEvent.setup();
     renderApp('/');
     const jira = () => within(mainNav()).getByRole('link', { name: 'Jira' });
@@ -63,15 +60,9 @@ describe('main navigation', () => {
     expect(overview()).toHaveAttribute('aria-current', 'page');
 
     await user.click(jira());
-    expect(jira()).toHaveAttribute('aria-current', 'location');
+    expect(jira()).toHaveAttribute('aria-current', 'page');
     expect(jira()).toHaveStyle({ background: '#1E2330' });
     expect(overview()).not.toHaveAttribute('aria-current');
-
-    await vi.waitFor(() => expect(scrollIntoView).toHaveBeenCalled());
-
-    await user.click(overview());
-    expect(overview()).toHaveAttribute('aria-current', 'page');
-    expect(jira()).not.toHaveAttribute('aria-current');
   });
 
   it('navigates to each page', async () => {
