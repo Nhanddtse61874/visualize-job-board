@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import type { AppNotification, NotificationRule, NotificationsState } from '@dev-cockpit/shared';
+import {
+  isToggleLive,
+  type AppNotification,
+  type NotificationRule,
+  type NotificationsState,
+} from '@dev-cockpit/shared';
 import type { Clock } from '../../clock.js';
 import type { DbHandle, Migration } from '../../db/database.js';
 import type { EventBus } from '../../realtime/event-bus.js';
@@ -82,8 +87,9 @@ export class NotificationsService {
 
   /** Records a notification and tells the user through the enabled channels. Returns null when nothing was sent. */
   notify(input: NotifyInput, options: { evenIfRuleIsOff?: boolean } = {}): AppNotification | null {
-    const { on } = this.settings.getAll();
-    if (!on[input.rule] && !options.evenIfRuleIsOff) return null;
+    const settings = this.settings.getAll();
+    const { on } = settings;
+    if (!isToggleLive(settings, input.rule) && !options.evenIfRuleIsOff) return null;
 
     const db = this.db.get();
     const notification: AppNotification = {

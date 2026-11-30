@@ -3,6 +3,7 @@ import {
   DEFAULT_SETTINGS,
   MODULE_IDS,
   applySettingsPatch,
+  isToggleLive,
   settingsPatchSchema,
   settingsSchema,
 } from './settings.js';
@@ -31,6 +32,24 @@ describe('settings schema', () => {
     expect(settingsPatchSchema.safeParse({ nope: {} }).success).toBe(false);
     expect(settingsPatchSchema.safeParse({ models: { scribe: 'GPT' } }).success).toBe(false);
     expect(settingsPatchSchema.safeParse({ logs: { note: { keep: '3 năm' } } }).success).toBe(false);
+  });
+});
+
+describe('isToggleLive', () => {
+  it('needs both the toggle and its module', () => {
+    const gitOff = applySettingsPatch(DEFAULT_SETTINGS, { modules: { git: false } });
+    expect(isToggleLive(DEFAULT_SETTINGS, 'nPR')).toBe(true);
+    expect(isToggleLive(gitOff, 'nPR')).toBe(false);
+    expect(isToggleLive(gitOff, 'git')).toBe(false);
+    expect(isToggleLive(DEFAULT_SETTINGS, 'nDue')).toBe(false);
+  });
+
+  it('keeps shared toggles independent of modules', () => {
+    const allOff = applySettingsPatch(DEFAULT_SETTINGS, {
+      modules: { agents: false, tasks: false, grade: false, jira: false, git: false, meetings: false },
+    });
+    expect(isToggleLive(allOff, 'mcp')).toBe(true);
+    expect(isToggleLive(allOff, 'chPush')).toBe(true);
   });
 });
 

@@ -2,9 +2,16 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
-import type { ApiErrorBody, HealthResponse, LogCategoryId } from '@dev-cockpit/shared';
+import {
+  isToggleLive,
+  type ApiErrorBody,
+  type HealthResponse,
+  type LogCategoryId,
+  type ModuleId,
+} from '@dev-cockpit/shared';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { ZodError } from 'zod';
+import { onModuleSwitchedOn, whenModuleOn } from './background/module-gate.js';
 import { Poller } from './background/poller.js';
 import { DEMO_NOW, fixedClock, systemClock, type Clock } from './clock.js';
 import { DEFAULT_ATLASSIAN_MCP_URL, type AppConfig } from './config/env.js';
@@ -350,11 +357,11 @@ export async function createApp(options: AppOptions): Promise<App> {
   if (config.demo) seedDemoNotifications(notifications);
   else notificationRules.listen(bus);
 
-  // Switching Jira on is the user's cue that they are ready to sign in.
-  let jiraWasOn = settings.getAll().on.jira;
+  // Switching Jira on (the source or its module) is the user's cue that they are ready to sign in.
+  let jiraWasOn = isToggleLive(settings.getAll(), 'jira');
   bus.subscribe((event) => {
     if (event.type !== 'settings.changed') return;
-    const isOn = event.payload.on.jira;
+    const isOn = isToggleLive(event.payload, 'jira');
     if (isOn && !jiraWasOn) void jira.refresh({ interactive: true });
     jiraWasOn = isOn;
   });
@@ -390,7 +397,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     settings,
   });
   const sessionsBackground = new SessionsBackground(sessions, settings, bus, claudeHome, () => {
-    agentRuns.refresh();
+    if (settings.getAll().modules.agents) agentRuns.refresh();
   });
 
   // Demo mode shows the Overview exactly as drawn in the design; otherwise each module provides its part.
@@ -499,11 +506,40 @@ export async function createApp(options: AppOptions): Promise<App> {
     if (!NOT_ON_OVERVIEW.has(event.type)) bus.publish('overview.changed', { at: event.at });
   });
 
+  // Background reads that belong to a module stop while it is off and run again as soon as it is back on.
+  const modulePollers: Partial<Record<ModuleId, Poller[]>> = {
+    git: [
+      new Poller(
+        whenModuleOn(settings, 'git', () => prs.refresh()),
+        5 * MINUTE_MS,
+      ),
+    ],
+    jira: [
+      // Only the very first refresh after installation may open the Atlassian sign-in page by itself.
+      new Poller(
+        whenModuleOn(settings, 'jira', () => jira.refresh({ interactive: jira.takeFirstSignInOffer() })),
+        2 * MINUTE_MS,
+      ),
+      new Poller(
+        whenModuleOn(settings, 'jira', async () => notificationRules.checkDueTickets(jira.list())),
+        MINUTE_MS,
+      ),
+    ],
+  };
+  let stopModuleWatch: (() => void) | null = null;
+  const moduleRestarts = {
+    start() {
+      stopModuleWatch = onModuleSwitchedOn(bus, settings.getAll(), (id) => {
+        for (const poller of modulePollers[id] ?? []) void poller.tick();
+      });
+    },
+    stop() {
+      stopModuleWatch?.();
+      stopModuleWatch = null;
+    },
+  };
   const pollers = [
-    new Poller(() => prs.refresh(), 5 * MINUTE_MS),
-    // Only the very first refresh after installation may open the Atlassian sign-in page by itself.
-    new Poller(() => jira.refresh({ interactive: jira.takeFirstSignInOffer() }), 2 * MINUTE_MS),
-    new Poller(async () => notificationRules.checkDueTickets(jira.list()), MINUTE_MS),
+    ...Object.values(modulePollers).flat(),
     new Poller(() => assistant.launchDue(), MINUTE_MS),
     new Poller(() => assign.runDue(), MINUTE_MS),
     new Poller(() => dailyBrief.ensureToday(), 10 * MINUTE_MS),
@@ -517,6 +553,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     pollers,
     jobs: [
       createMeetingsJobs({ calendar: calendarSync, meetings, transcripts, integrations, settings, bus }),
+      moduleRestarts,
     ],
   });
 

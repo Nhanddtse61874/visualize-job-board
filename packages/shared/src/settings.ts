@@ -131,6 +131,33 @@ export const DEFAULT_SETTINGS: Settings = {
   modules: { agents: true, tasks: true, grade: true, jira: true, git: true, meetings: true },
 };
 
+/**
+ * The module that owns a data source or a notification rule. Switching the module off silences
+ * them as well; toggles without an owner (inbox, MCP, channels, the dashboard's agents) are shared.
+ */
+export const TOGGLE_MODULE: Partial<Record<ToggleId, ModuleId>> = {
+  jira: 'jira',
+  nDue: 'jira',
+  git: 'git',
+  nPR: 'git',
+  cal: 'meetings',
+  transcript: 'meetings',
+  nMeet: 'meetings',
+  nTranscript: 'meetings',
+  hooks: 'agents',
+  sessions: 'agents',
+  aidd: 'agents',
+  nDone: 'agents',
+  nConfirm: 'agents',
+  nFail: 'agents',
+};
+
+/** A toggle is live when it is on and its module, if it has one, is on too. */
+export function isToggleLive(settings: Settings, id: ToggleId): boolean {
+  const module = TOGGLE_MODULE[id];
+  return settings.on[id] && (module === undefined || settings.modules[module]);
+}
+
 /** Applies a patch on top of settings: one level deep for flat groups, two levels for `logs`. */
 export function applySettingsPatch(current: Settings, patch: SettingsPatch): Settings {
   const logs = { ...current.logs };
