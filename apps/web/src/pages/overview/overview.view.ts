@@ -1,13 +1,15 @@
-import type {
-  AssignSource,
-  AssistantMessage,
-  AttentionKind,
-  Overview,
-  OverviewAction,
-  PrCiState,
-  PrReviewState,
-  TimelineKind,
-  WorkStatus,
+import {
+  DEFAULT_SETTINGS,
+  type ModuleId,
+  type AssignSource,
+  type AssistantMessage,
+  type AttentionKind,
+  type Overview,
+  type OverviewAction,
+  type PrCiState,
+  type PrReviewState,
+  type TimelineKind,
+  type WorkStatus,
 } from '@dev-cockpit/shared';
 import { STATUS as S, dotStyle as dot, hexA, pillStyle as pill, tileStyle as avatar } from '../../lib/design';
 import { ICONS as I } from '../../lib/icons';
@@ -335,14 +337,31 @@ function buildJiraSync(jira: JiraSync | null, now: Date) {
   };
 }
 
+/** The module behind each section of Overview that disappears with it (spec/SPEC-modules.md). */
+export const OVERVIEW_SECTION_MODULE: Record<string, ModuleId> = {
+  'agents-strip-title': 'agents',
+  'timeline-title': 'agents',
+  'jira-title': 'jira',
+  'pr-title': 'git',
+  'todo-title': 'tasks',
+};
+
 export function buildOverviewView(
   data: Overview,
   ui: OverviewUiState,
   now: Date,
   actions: OverviewActions,
   jiraSync: JiraSync | null = null,
+  modules: Record<ModuleId, boolean> = DEFAULT_SETTINGS.modules,
 ) {
   return {
+    /** Which sections show: those of switched-off modules are hidden. */
+    show: { agents: modules.agents, jira: modules.jira, git: modules.git, tasks: modules.tasks },
+    /** Whether a section, by the id of its title, is shown. */
+    shows: (sectionId: string): boolean => {
+      const module = OVERVIEW_SECTION_MODULE[sectionId];
+      return module === undefined || modules[module];
+    },
     jiraSync: buildJiraSync(jiraSync, now),
     dateLine: formatDateLine(now),
     nowLabel: clock(now),

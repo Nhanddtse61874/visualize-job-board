@@ -1,4 +1,4 @@
-import type { SyncStatus } from '@dev-cockpit/shared';
+import type { ModuleId, SyncStatus } from '@dev-cockpit/shared';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { css } from '../lib/css';
@@ -6,6 +6,10 @@ import { useEvent } from '../lib/realtime';
 import { formatRelative } from '../lib/relative-time';
 import { useJiraSync } from '../lib/use-jira-sync';
 import { useAppInfo } from './AppInfo';
+import { useModules } from './modules';
+
+/** The module of a data source; its line disappears while the module is off. */
+const SOURCE_MODULE: Partial<Record<string, ModuleId>> = { jira: 'jira', cal: 'meetings', hooks: 'agents' };
 
 const REFRESH_MS = 30_000;
 const DOT = 'width:7px;height:7px;border-radius:50%;background:';
@@ -24,6 +28,7 @@ export function SyncFooter() {
   const { now: clockNow, demo } = useAppInfo();
   const now = clockNow();
   const jira = useJiraSync();
+  const modules = useModules();
   // Re-rendering is enough to move "N phút trước" forward.
   const [, setTick] = useState(0);
 
@@ -52,35 +57,40 @@ export function SyncFooter() {
         'margin-top:auto;padding:16px 12px 4px;display:flex;flex-direction:column;gap:9px;font-size:12px;color:#8A93A2',
       )}
     >
-      {sources.map((source) => {
-        const synced = source.realtime || source.lastSyncAt !== null;
-        const pulse = source.realtime ? ';animation:dcpulseg 1.6s ease-out infinite' : '';
-        const dot = <span style={css(DOT + (synced ? '#5FD49C' : '#6B7385') + pulse)} />;
-        // Jira can be read again from here ("Đồng bộ ngay"); not in demo mode, which never reads Jira.
-        if (source.id === 'jira' && !demo) {
+      {sources
+        .filter((source) => {
+          const module = SOURCE_MODULE[source.id];
+          return module === undefined || modules.on[module];
+        })
+        .map((source) => {
+          const synced = source.realtime || source.lastSyncAt !== null;
+          const pulse = source.realtime ? ';animation:dcpulseg 1.6s ease-out infinite' : '';
+          const dot = <span style={css(DOT + (synced ? '#5FD49C' : '#6B7385') + pulse)} />;
+          // Jira can be read again from here ("Đồng bộ ngay"); not in demo mode, which never reads Jira.
+          if (source.id === 'jira' && !demo) {
+            return (
+              <button
+                key={source.id}
+                type="button"
+                onClick={jira.sync}
+                disabled={jira.syncing}
+                title={jira.problem ?? 'Đồng bộ ngay'}
+                aria-label={`${describe(source, now)} · Đồng bộ ngay`}
+                style={css(SOURCE_BUTTON + (jira.problem ? ';color:#F2B33D' : ''))}
+              >
+                {dot}
+                {jira.syncing ? `${source.label} · đang đồng bộ…` : describe(source, now)}
+                {!jira.syncing && <span style={css('margin-left:auto;color:#7FB2FF')}>↻</span>}
+              </button>
+            );
+          }
           return (
-            <button
-              key={source.id}
-              type="button"
-              onClick={jira.sync}
-              disabled={jira.syncing}
-              title={jira.problem ?? 'Đồng bộ ngay'}
-              aria-label={`${describe(source, now)} · Đồng bộ ngay`}
-              style={css(SOURCE_BUTTON + (jira.problem ? ';color:#F2B33D' : ''))}
-            >
+            <div key={source.id} style={css('display:flex;align-items:center;gap:8px')}>
               {dot}
-              {jira.syncing ? `${source.label} · đang đồng bộ…` : describe(source, now)}
-              {!jira.syncing && <span style={css('margin-left:auto;color:#7FB2FF')}>↻</span>}
-            </button>
+              {describe(source, now)}
+            </div>
           );
-        }
-        return (
-          <div key={source.id} style={css('display:flex;align-items:center;gap:8px')}>
-            {dot}
-            {describe(source, now)}
-          </div>
-        );
-      })}
+        })}
     </div>
   );
 }

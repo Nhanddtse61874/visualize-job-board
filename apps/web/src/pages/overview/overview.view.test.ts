@@ -1,4 +1,4 @@
-import type { Overview, OverviewAction, PullRequest } from '@dev-cockpit/shared';
+import { DEFAULT_SETTINGS, type Overview, type OverviewAction, type PullRequest } from '@dev-cockpit/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { buildOverviewView, formatDateLine, type OverviewActions } from './overview.view';
 
@@ -70,6 +70,31 @@ function actions(): OverviewActions {
 
 const UI = { search: '', todoDraft: '', assistantDraft: '' };
 const view = (data: Overview, act = actions(), now = NOW) => buildOverviewView(data, UI, now, act);
+
+describe('switched-off modules', () => {
+  it('shows every section while every module is on', () => {
+    const v = view(overview());
+    expect(v.show).toEqual({ agents: true, jira: true, git: true, tasks: true });
+    expect(
+      ['agents-strip-title', 'timeline-title', 'jira-title', 'pr-title', 'todo-title'].every(v.shows),
+    ).toBe(true);
+  });
+
+  it('hides the sections of a switched-off module, and their entries in "Đi tới mục"', () => {
+    const v = buildOverviewView(overview(), UI, NOW, actions(), null, {
+      ...DEFAULT_SETTINGS.modules,
+      agents: false,
+      jira: false,
+    });
+    expect(v.show).toEqual({ agents: false, jira: false, git: true, tasks: true });
+    expect(v.shows('agents-strip-title')).toBe(false);
+    expect(v.shows('timeline-title')).toBe(false);
+    expect(v.shows('jira-title')).toBe(false);
+    expect(v.shows('pr-title')).toBe(true);
+    expect(v.shows('attention-title')).toBe(true);
+    expect(v.shows('assistant-title')).toBe(true);
+  });
+});
 
 describe('header', () => {
   it('writes the date line of the design', () => {

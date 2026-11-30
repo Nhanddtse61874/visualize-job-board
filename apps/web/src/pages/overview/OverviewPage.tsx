@@ -2,6 +2,7 @@ import type { Overview, OverviewAction } from '@dev-cockpit/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { useAppInfo } from '../../app/AppInfo';
+import { useModules } from '../../app/modules';
 import { api } from '../../lib/api';
 import { AssignDialog, type AssignTarget } from '../../components/assign/AssignDialog';
 import { useJiraSync } from '../../lib/use-jira-sync';
@@ -22,6 +23,7 @@ function focusAssistantInput(): void {
 /** "Tổng quan": loads the composed data, keeps it current, and turns actions into API calls. */
 export function OverviewPage() {
   const { now, demo } = useAppInfo();
+  const modules = useModules();
   const navigate = useNavigate();
   const { data, setData, reload } = useResource<Overview>('/api/overview');
   const [ui, setUi] = useState<OverviewUiState>({ search: '', todoDraft: '', assistantDraft: '' });
@@ -107,7 +109,7 @@ export function OverviewPage() {
   if (!data) return null;
   return (
     <>
-      <OverviewContent v={buildOverviewView(data, ui, now(), actions, demo ? null : jiraSync)} />
+      <OverviewContent v={buildOverviewView(data, ui, now(), actions, demo ? null : jiraSync, modules.on)} />
       {assigning && <AssignDialog target={assigning} onClose={closeAssign} />}
     </>
   );

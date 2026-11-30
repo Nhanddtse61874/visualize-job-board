@@ -39,6 +39,32 @@ test.describe('demo data', () => {
   });
 });
 
+test.describe('demo data: Overview and the Jira screen', () => {
+  test('switching Jira and Agent & phase off hides their sections on Overview', async ({ page }) => {
+    await page.goto(`${demo.url}/settings`);
+    await moduleSwitch(page, 'Jira', true).click();
+    await moduleSwitch(page, 'Agent & phase', true).click();
+
+    await mainNav(page).getByRole('link', { name: 'Tổng quan' }).click();
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Tổng quan');
+    await expect(page.getByRole('heading', { level: 2, name: 'Cần bạn xử lý' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: /Task Jira/ })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 2, name: /Phase đang chạy/ })).toHaveCount(0);
+    await expect(page.getByRole('heading', { level: 2, name: /Dòng thời gian/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Mở Jira →' })).toHaveCount(0);
+    await expect(mainNav(page).getByRole('link', { name: 'Jira' })).toHaveCount(0);
+
+    await page.goto(`${demo.url}/jira`);
+    await expect(page).toHaveURL(`${demo.url}/`);
+
+    await page.goto(`${demo.url}/settings`);
+    await moduleSwitch(page, 'Jira', false).click();
+    await moduleSwitch(page, 'Agent & phase', false).click();
+    await mainNav(page).getByRole('link', { name: 'Jira' }).click();
+    await expect(page).toHaveURL(`${demo.url}/jira`);
+  });
+});
+
 test.describe('real data', () => {
   test('a switched-off module stays off, reaches other tabs and its address leads to Overview', async ({
     context,

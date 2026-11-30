@@ -45,7 +45,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `apps/web/src/app/modules.ts` (mới), `apps/web/src/app/nav-items.tsx`, `apps/web/src/app/AppLayout.tsx`, `apps/web/src/app/App.tsx`, `apps/web/src/app/AppLayout.test.tsx`
   - Scope: M
 
-- [ ] **T5: Tổng quan và chân trang theo module**
+- [x] **T5: Tổng quan và chân trang theo module**
   - Acceptance:
     - Khung của module tắt bị ẩn, cùng mục tương ứng trong "Đi tới mục":
       - `jira` → "Task Jira"
@@ -57,7 +57,7 @@ Kế hoạch: `tasks/plan-modules-chibi.md`. Định nghĩa "xong" của mỗi t
   - Files: `apps/web/src/pages/overview/overview.view.ts` kèm test, `OverviewContent.tsx`, `OverviewPage.tsx`, `apps/web/src/app/SyncFooter.tsx`
   - Scope: M
 
-- [ ] **T5b: Màn Jira (`/jira`, từ `spec/SPEC-jira-board.md`, session khác làm) theo module**
+- [x] **T5b: Màn Jira (`/jira`, từ `spec/SPEC-jira-board.md`, session khác làm) theo module**
   - Cần trước: session kia commit màn Jira lên `refactor/modularize-features`; merge vào `feat/modules-chibi`.
   - Acceptance: route `/jira` bọc `ModuleRoute module="jira"`; mục menu "Jira" mở `/jira`, thuộc module `jira`; link "Mở Jira →" trên Tổng quan ẩn khi module tắt; poller "Cả project" chỉ chạy khi module bật.
   - Verify: test `AppLayout` (tắt `jira` thì `/jira` về `/`); e2e `jira.spec.ts` vẫn qua.
