@@ -59,7 +59,25 @@ function themeable(name: string, value: string): string {
  * The prototype in design/prototype keeps every style inline; this lets the app reuse those strings verbatim.
  */
 export function css(text: string): CSSProperties {
-  const cached = cache.get(text);
+  return parse(text, cache, themeable);
+}
+
+const rawCache = new Map<string, CSSProperties>();
+
+/**
+ * Like css(), but the values stay as written whatever the theme: for the few things that must show
+ * fixed colours, such as the small picture of each theme in "Giao diện".
+ */
+export function cssRaw(text: string): CSSProperties {
+  return parse(text, rawCache, (_name, value) => value);
+}
+
+function parse(
+  text: string,
+  store: Map<string, CSSProperties>,
+  toValue: (name: string, value: string) => string,
+): CSSProperties {
+  const cached = store.get(text);
   if (cached) return cached;
   const style: Record<string, string> = {};
   for (const declaration of splitDeclarations(text)) {
@@ -67,9 +85,9 @@ export function css(text: string): CSSProperties {
     if (colon < 0) continue;
     const name = declaration.slice(0, colon).trim();
     const value = declaration.slice(colon + 1).trim();
-    if (name && value) style[toPropertyName(name)] = themeable(name, value);
+    if (name && value) style[toPropertyName(name)] = toValue(name, value);
   }
   const frozen = Object.freeze(style) as CSSProperties;
-  cache.set(text, frozen);
+  store.set(text, frozen);
   return frozen;
 }

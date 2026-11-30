@@ -1,6 +1,13 @@
-import { DEFAULT_SETTINGS, MODULE_IDS, type ModuleId } from '@dev-cockpit/shared';
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
+import {
+  DEFAULT_SETTINGS,
+  MODULE_IDS,
+  type ModuleId,
+  type Settings,
+  type ThemeId,
+} from '@dev-cockpit/shared';
+import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { Navigate } from 'react-router';
+import { api } from '../lib/api';
 import { useResource } from '../lib/use-resource';
 
 /** Name of each module as Module & cài đặt shows it (spec/SPEC-modules.md). */
@@ -17,17 +24,48 @@ export interface ModulesState {
   /** False until the settings have arrived; nothing is hidden or redirected before that. */
   loaded: boolean;
   on: Record<ModuleId, boolean>;
+  theme: ThemeId;
+  setTheme: (theme: ThemeId) => void;
 }
 
-const ModulesContext = createContext<ModulesState>({ loaded: false, on: DEFAULT_SETTINGS.modules });
+const ModulesContext = createContext<ModulesState>({
+  loaded: false,
+  on: DEFAULT_SETTINGS.modules,
+  theme: DEFAULT_SETTINGS.appearance.theme,
+  setTheme: () => undefined,
+});
 
-/** Keeps which modules are on, from the settings and their realtime updates. */
+/**
+ * Keeps which modules are on and which theme is chosen, from the settings and their realtime updates.
+ * The theme is applied as `data-theme` on <html>, where the theme's style sheet looks for it.
+ */
 export function ModulesProvider({ children }: { children: ReactNode }) {
-  const { data } = useResource('/api/settings', 'settings.changed');
+  const { data, setData } = useResource('/api/settings', 'settings.changed');
   const modules = data?.modules;
+  const theme = data?.appearance.theme ?? DEFAULT_SETTINGS.appearance.theme;
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+  }, [theme]);
+
+  const setTheme = useCallback(
+    (next: ThemeId) => {
+      api
+        .patch<Settings>('/api/settings', { appearance: { theme: next } })
+        .then(setData)
+        .catch(() => undefined);
+    },
+    [setData],
+  );
+
   const state = useMemo<ModulesState>(
-    () => (modules ? { loaded: true, on: modules } : { loaded: false, on: DEFAULT_SETTINGS.modules }),
-    [modules],
+    () => ({
+      loaded: modules !== undefined,
+      on: modules ?? DEFAULT_SETTINGS.modules,
+      theme,
+      setTheme,
+    }),
+    [modules, theme, setTheme],
   );
   return <ModulesContext.Provider value={state}>{children}</ModulesContext.Provider>;
 }

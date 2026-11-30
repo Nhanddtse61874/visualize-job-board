@@ -23,6 +23,14 @@ describe('settings schema', () => {
     expect(Object.values(DEFAULT_SETTINGS.modules).every(Boolean)).toBe(true);
   });
 
+  it('uses the default theme until Chibi is chosen', () => {
+    expect(DEFAULT_SETTINGS.appearance).toEqual({ theme: 'default' });
+    expect(applySettingsPatch(DEFAULT_SETTINGS, { appearance: { theme: 'chibi' } }).appearance.theme).toBe(
+      'chibi',
+    );
+    expect(settingsPatchSchema.safeParse({ appearance: { theme: 'neon' } }).success).toBe(false);
+  });
+
   it('accepts a module patch and rejects unknown modules', () => {
     expect(settingsPatchSchema.safeParse({ modules: { grade: false } }).success).toBe(true);
     expect(settingsPatchSchema.safeParse({ modules: { overview: false } }).success).toBe(false);

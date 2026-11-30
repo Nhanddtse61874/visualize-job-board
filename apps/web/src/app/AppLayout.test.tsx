@@ -152,6 +152,27 @@ describe('switched-off modules', () => {
   });
 });
 
+describe('theme', () => {
+  it('applies the chosen theme to the whole page', async () => {
+    stubApi({ '/api/settings': { ...DEFAULT_SETTINGS, appearance: { theme: 'chibi' } } });
+    renderApp('/settings');
+    await vi.waitFor(() => expect(document.documentElement.dataset.theme).toBe('chibi'));
+    expect(within(mainNav()).getByRole('button', { name: 'Chibi' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('saves the choice made in the menu', async () => {
+    const user = userEvent.setup();
+    renderApp('/settings');
+    const group = within(mainNav()).getByRole('group', { name: 'Giao diện' });
+    expect(within(group).getByRole('button', { name: 'Mặc định' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(group).getByRole('button', { name: 'Chibi' }));
+    const patch = vi
+      .mocked(fetch)
+      .mock.calls.find(([url, init]) => url === '/api/settings' && init?.method === 'PATCH');
+    expect(JSON.parse(String(patch?.[1]?.body))).toEqual({ appearance: { theme: 'chibi' } });
+  });
+});
+
 describe('sync footer', () => {
   it('shows data sources on Overview only', async () => {
     stubApi({

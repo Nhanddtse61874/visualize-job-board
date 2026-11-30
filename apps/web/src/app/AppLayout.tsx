@@ -1,3 +1,4 @@
+import type { ThemeId } from '@dev-cockpit/shared';
 import { useEffect } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { Icon } from '../components/Icon';
@@ -10,6 +11,17 @@ const LINK =
   'display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:500;';
 const LINK_CURRENT = 'background:#1E2330;color:#E7E9EE';
 const LINK_OTHER = 'color:#A0A8B6';
+
+/** "Giao diện" at the bottom of the menu: switches the theme of the whole dashboard. */
+export const THEME_OPTIONS: [ThemeId, string][] = [
+  ['default', 'Mặc định'],
+  ['chibi', 'Chibi'],
+];
+const THEME_SEGMENT =
+  'flex:1;min-height:36px;padding:0 10px;border-radius:8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;';
+const THEME_SEGMENT_ON =
+  'background:rgba(91,155,255,0.16);color:#7FB2FF;border:1px solid rgba(91,155,255,0.45)';
+const THEME_SEGMENT_OFF = 'background:#12141A;color:#8A93A2;border:1px solid #2A2F3A';
 
 const SCROLL_WAIT_MS = 3_000;
 
@@ -117,6 +129,36 @@ export function AppLayout({ runningCount = null }: AppLayoutProps) {
             {`${offNames.length} module đang tắt: ${offNames.join(', ')}. Bật lại ở Module & cài đặt.`}
           </p>
         )}
+        <div
+          style={css(
+            'display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-top:1px solid #232731',
+          )}
+        >
+          <span
+            id="nav-theme-label"
+            style={css(
+              'font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#8A93A2',
+            )}
+          >
+            Giao diện
+          </span>
+          <div role="group" aria-labelledby="nav-theme-label" style={css('display:flex;gap:4px')}>
+            {THEME_OPTIONS.map(([id, label]) => {
+              const active = modules.theme === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => modules.setTheme(id)}
+                  style={css(THEME_SEGMENT + (active ? THEME_SEGMENT_ON : THEME_SEGMENT_OFF))}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </nav>
       <Outlet />
     </div>

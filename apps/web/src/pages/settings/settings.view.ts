@@ -15,6 +15,7 @@ import {
   type StorageRow,
   type StorageTarget,
   type Team,
+  type ThemeId,
   type ToggleId,
 } from '@dev-cockpit/shared';
 import { MODULE_LABELS } from '../../app/modules';
@@ -45,6 +46,7 @@ export interface SettingsActions {
   openTeamSession(id: string): void;
   toggleModule(id: ModuleId): void;
   openCriteriaFile(): void;
+  setTheme(theme: ThemeId): void;
 }
 
 const BLUE = '#7FB2FF';
@@ -731,6 +733,73 @@ function buildModules(data: SettingsData, actions: SettingsActions) {
 const byId = <T extends { id: string }>(rows: T[], ids: readonly string[]): T[] =>
   ids.map((id) => rows.find((row) => row.id === id)).filter((row): row is T => row !== undefined);
 
+// ---- Appearance -------------------------------------------------------------------------------
+
+/** The two tiles of "Giao diện", each a small picture of its theme. */
+const THEMES: {
+  id: ThemeId;
+  label: string;
+  note: string;
+  colors: { bg: string; nav: string; card: string; border: string; bar: string; wide: string };
+  radius: string;
+  radiusOuter: string;
+}[] = [
+  {
+    id: 'default',
+    label: 'Mặc định',
+    note: 'Tối, gọn, như hiện tại',
+    colors: {
+      bg: '#0E1014',
+      nav: '#12141A',
+      card: '#12141A',
+      border: '#262A33',
+      bar: '#3A4150',
+      wide: '#1E2330',
+    },
+    radius: '4px',
+    radiusOuter: '6px',
+  },
+  {
+    id: 'chibi',
+    label: 'Chibi',
+    note: 'Pastel, bo tròn, có nhân vật',
+    colors: {
+      bg: '#F4F0FC',
+      nav: '#FFFFFF',
+      card: '#FFFFFF',
+      border: '#E3DAF6',
+      bar: '#B9A6F7',
+      wide: '#FDE7F3',
+    },
+    radius: '10px',
+    radiusOuter: '14px',
+  },
+];
+
+function buildThemes(data: SettingsData, actions: SettingsActions) {
+  return THEMES.map((theme) => {
+    const active = data.settings.appearance.theme === theme.id;
+    const chipColor = active ? '#5FD49C' : '#A0A8B6';
+    const c = theme.colors;
+    return {
+      id: theme.id,
+      label: theme.label,
+      note: theme.note,
+      pressed: active,
+      state: active ? 'Đang dùng' : 'Chọn',
+      pick: () => actions.setTheme(theme.id),
+      stateStyle: `font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;color:${chipColor};background:${hexA(chipColor, 0.14)}`,
+      tileStyle: `display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px;text-align:left;border-radius:8px;cursor:pointer;font:inherit;color:#E7E9EE;background:#0D0F13;border:2px solid ${active ? '#5B9BFF' : '#262A33'}`,
+      // The pictures keep their own colours in every theme: the content renders them with cssRaw().
+      previewStyle: `display:flex;width:100%;height:84px;overflow:hidden;border-radius:${theme.radiusOuter};background:${c.bg};border:1px solid ${c.border}`,
+      pvNav: `width:26%;background:${c.nav};border-right:1px solid ${c.border}`,
+      pvBar: `height:8px;width:55%;border-radius:4px;background:${c.bar}`,
+      pvCard: `flex:1;height:22px;border-radius:${theme.radius};background:${c.card};border:1px solid ${c.border}`,
+      pvWide: `height:18px;border-radius:${theme.radius};background:${c.wide}`,
+    };
+  });
+}
+
 /** The settings popup of each module: its switch, then only the settings that belong to it. */
 function buildPopups(
   data: SettingsData,
@@ -786,6 +855,7 @@ export function buildSettingsView(data: SettingsData, actions: SettingsActions) 
     address: data.address,
     modCount: `${MODULE_IDS.filter((id) => on[id]).length}/${MODULE_IDS.length} module đang bật`,
     modules: buildModules(data, actions),
+    themes: buildThemes(data, actions),
     flow: buildFlow(data, actions),
     storage: buildStorage(data, actions),
     teams: buildTeams(data, actions),

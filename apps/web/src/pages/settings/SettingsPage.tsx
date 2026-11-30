@@ -75,6 +75,7 @@ export function SettingsPage() {
       openTeamSession: (id) => {
         api.post(`/api/teams/${encodeURIComponent(id)}/open-session`).catch(() => undefined);
       },
+      setTheme: (theme) => patch({ appearance: { theme } }),
       openCriteriaFile: () => {
         api.post('/api/grade/criteria-file/open').catch(() => undefined);
       },

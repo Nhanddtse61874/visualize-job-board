@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { css } from './css';
+import { css, cssRaw } from './css';
 
 describe('css', () => {
   it('converts declarations to camelCase properties', () => {
@@ -82,6 +82,13 @@ describe('css: theme variables', () => {
     expect(css('border-radius: 0 28px 28px 0').borderRadius).toBe(
       'var(--dc-radius-0_28px_28px_0, 0 28px 28px 0)',
     );
+  });
+
+  it('keeps the values as written in cssRaw()', () => {
+    expect(cssRaw('background: #0E1014; border-radius: 6px')).toEqual({
+      background: '#0E1014',
+      borderRadius: '6px',
+    });
   });
 
   it('leaves custom properties, existing variables and keywords alone', () => {

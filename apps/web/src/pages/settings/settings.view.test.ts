@@ -73,6 +73,7 @@ function actions(): SettingsActions {
     openTeamSession: vi.fn(),
     toggleModule: vi.fn(),
     openCriteriaFile: vi.fn(),
+    setTheme: vi.fn(),
   };
 }
 
@@ -312,6 +313,19 @@ describe('module cards', () => {
     expect(nodeNamed(v, 'Agent Scribe')?.sub).toBe('Đang tắt');
     expect(nodeNamed(v, 'Jira')?.sub).toBe('MCP · polling 2 phút');
     expect(v.flow.srcOn).toBe('3/8');
+  });
+});
+
+describe('appearance', () => {
+  it('offers the default and the Chibi theme, marking the one in use', () => {
+    const act = actions();
+    const v = view({}, {}, act);
+    expect(v.themes.map((t) => [t.label, t.state, t.pressed])).toEqual([
+      ['Mặc định', 'Đang dùng', true],
+      ['Chibi', 'Chọn', false],
+    ]);
+    v.themes[1]?.pick();
+    expect(act.setTheme).toHaveBeenCalledWith('chibi');
   });
 });
 

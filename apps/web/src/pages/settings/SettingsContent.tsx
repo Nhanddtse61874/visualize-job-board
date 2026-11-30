@@ -2,12 +2,13 @@ import type { ModuleId } from '@dev-cockpit/shared';
 import { Fragment } from 'react';
 import { JumpNav, type JumpTarget } from '../../components/JumpNav';
 import { PageMain } from '../../components/PageMain';
-import { css } from '../../lib/css';
+import { css, cssRaw } from '../../lib/css';
 import { ItemRows, LogBoxes, OwnAgentRows } from './SettingsBlocks';
 import type { SettingsView } from './settings.view';
 
 const JUMP_TARGETS: JumpTarget[] = [
   { id: 'mod-title', label: 'Module', color: '#7FB2FF' },
+  { id: 'theme-title', label: 'Giao diện', color: '#E89BD8' },
   { id: 'own-title', label: 'Agent dùng chung', color: '#C9CED8' },
   { id: 'store-title', label: 'Lưu trữ local', color: '#9CC2FF' },
   { id: 'sec-shared-src', label: 'Thư mục logs & MCP', color: '#7FB2FF' },
@@ -170,6 +171,60 @@ export function SettingsContent({
             'display: grid; grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr)); gap: 14px; align-items: start',
           )}
         >
+          <section
+            aria-labelledby="theme-title"
+            style={css(
+              'background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)',
+            )}
+          >
+            <div>
+              <h2
+                id="theme-title"
+                style={css(
+                  'margin: 0; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #8A93A2',
+                )}
+              >
+                Giao diện
+              </h2>
+              <div style={css('font-size: 12px; color: #A0A8B6; margin-top: 4px')}>
+                Chọn cách hiển thị cho cả dashboard. Nội dung và bố cục giữ nguyên.
+              </div>
+            </div>
+            <div style={css('display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px')}>
+              {v.themes.map((th) => (
+                <button
+                  key={th.id}
+                  type="button"
+                  aria-pressed={th.pressed}
+                  onClick={th.pick}
+                  style={css(th.tileStyle)}
+                >
+                  <span style={cssRaw(th.previewStyle)}>
+                    <span style={cssRaw(th.pvNav)}></span>
+                    <span
+                      style={css('display: flex; flex-direction: column; gap: 6px; flex: 1; padding: 8px')}
+                    >
+                      <span style={cssRaw(th.pvBar)}></span>
+                      <span style={css('display: flex; gap: 6px')}>
+                        <span style={cssRaw(th.pvCard)}></span>
+                        <span style={cssRaw(th.pvCard)}></span>
+                      </span>
+                      <span style={cssRaw(th.pvWide)}></span>
+                    </span>
+                  </span>
+                  <span
+                    style={css(
+                      'display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%',
+                    )}
+                  >
+                    <span style={css('font-size: 14px; font-weight: 700')}>{th.label}</span>
+                    <span style={css(th.stateStyle)}>{th.state}</span>
+                  </span>
+                  <span style={css('font-size: 12px; color: #A0A8B6')}>{th.note}</span>
+                </button>
+              ))}
+            </div>
+          </section>
           <section
             aria-labelledby="own-title"
             style={css(
