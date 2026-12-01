@@ -25,7 +25,7 @@ async function start(options: { demo?: boolean; home?: string; llm?: DemoLlmClie
   const home = options.home ?? temp.create();
   const app = await createApp({
     config: { port: 4000, home, demo: options.demo ?? false },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     llm: options.demo ? undefined : llm,
   });
   apps.push(app);

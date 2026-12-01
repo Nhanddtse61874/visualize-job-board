@@ -581,13 +581,13 @@ interface Started {
   claudeHome: string;
 }
 
-async function start(options: { demo?: boolean; workspace?: string } = {}): Promise<Started> {
+async function start(options: { demo?: boolean } = {}): Promise<Started> {
   const claudeHome = path.join(temp.create(), '.claude');
   mkdirSync(path.join(claudeHome, 'projects'), { recursive: true });
   const openTerminal = vi.fn(async () => undefined);
   const app = await createApp({
     config: { port: 4000, home: temp.create(), demo: options.demo ?? false },
-    system: { pickFolder: async () => options.workspace ?? null, openTerminal },
+    system: { openTerminal },
     claudeHome,
     messenger: { send: async () => undefined },
     prSource: { list: async () => [] },
@@ -801,12 +801,12 @@ describe('real data', () => {
     writeFileSync(design, '# design');
     utimesSync(design, new Date(2026, 10, 20, 10, 0), new Date(2026, 10, 20, 10, 0));
 
-    const started = await start({ workspace });
+    const started = await start();
     const { app } = started;
     await app.server.inject({
       method: 'POST',
       url: '/api/storage/change-folder',
-      payload: { target: 'workspace' },
+      payload: { target: 'workspace', folder: workspace },
     });
     app.teams.insert({ ...GAME, pluginDir: path.join(workspace, 'aidd-game') });
     app.jira.replace(ISSUES, new Date());

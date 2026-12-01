@@ -232,7 +232,7 @@ describe('routes', () => {
   async function start(demo: boolean): Promise<App> {
     const app = await createApp({
       config: { port: 4000, home: temp.create(), demo },
-      system: { pickFolder: async () => null, openTerminal: async () => undefined },
+      system: { openTerminal: async () => undefined },
       jiraSource: { listMyIssues: async () => [] },
       openUrl: async () => undefined,
     });

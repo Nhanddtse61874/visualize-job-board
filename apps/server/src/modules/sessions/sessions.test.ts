@@ -49,7 +49,7 @@ async function start(options: { demo?: boolean; messenger?: SessionMessenger } =
   const openTerminal = vi.fn(async () => undefined);
   const app = await createApp({
     config: { port: 4000, home: temp.create(), demo: options.demo ?? false },
-    system: { pickFolder: async () => null, openTerminal },
+    system: { openTerminal },
     claudeHome,
     // Without a fake, sending is switched off: no test ever reaches the real Claude.
     messenger: options.messenger ?? null,

@@ -172,7 +172,7 @@ afterEach(async () => {
 async function demoApp(): Promise<App> {
   const app = await createApp({
     config: { port: 4000, home: temp.create(), demo: true },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
   });
   apps.push(app);
   return app;

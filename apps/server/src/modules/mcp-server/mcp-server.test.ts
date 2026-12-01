@@ -12,7 +12,7 @@ const clients: Client[] = [];
 async function start(): Promise<{ app: App; url: URL }> {
   const app = await createApp({
     config: { port: 4000, home: temp.create(), demo: false },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     openUrl: async () => undefined,
     prSource: { list: async () => [] },
     jiraSource: { listMyIssues: async () => [] },

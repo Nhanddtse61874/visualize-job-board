@@ -22,7 +22,7 @@ async function start(
       demo: options.demo ?? false,
       offline: options.offline,
     },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     llm: options.demo ? undefined : llm,
   });
   apps.push(app);

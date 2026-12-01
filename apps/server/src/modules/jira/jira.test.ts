@@ -18,7 +18,7 @@ const apps: App[] = [];
 async function start(options: { jiraSource?: JiraSource; demo?: boolean; home?: string } = {}): Promise<App> {
   const app = await createApp({
     config: { port: 4000, home: options.home ?? temp.create(), demo: options.demo ?? false },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     jiraSource: options.jiraSource,
     openUrl: async () => undefined,
   });
@@ -490,7 +490,7 @@ describe('JiraService', () => {
     const listProjectIssues = vi.fn(async () => [{ ...issue, key: 'KAN-9', mine: false }]);
     const app = await createApp({
       config: { port: 4000, home: temp.create(), demo: false, jira: { projects: ['KAN'] } },
-      system: { pickFolder: async () => null, openTerminal: async () => undefined },
+      system: { openTerminal: async () => undefined },
       jiraSource: { listMyIssues: async () => [], listProjectIssues },
       openUrl: async () => undefined,
     });

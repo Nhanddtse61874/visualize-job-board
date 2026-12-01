@@ -1,8 +1,8 @@
-import path from 'node:path';
 import type { Team, TeamAgent } from '@dev-cockpit/shared';
 import type { DbHandle, Migration } from '../../db/database.js';
 import type { EventBus } from '../../realtime/event-bus.js';
 import { toDisplayPath } from '../../storage/display.js';
+import { requireDirectory, resolveFolderInput } from '../../storage/folder-path.js';
 import type { SystemBridge } from '../../system/system.js';
 import { scanPlugin, toAgentDisplayName } from './plugin-scan.js';
 
@@ -107,11 +107,10 @@ export class TeamsService {
       );
   }
 
-  /** "+ Thêm team": the user picks a plugin folder; the team is named after the plugin. */
-  async add(): Promise<Team[]> {
-    const picked = await this.system.pickFolder('Chọn thư mục plugin AIDD của team');
-    if (!picked) return this.list();
-    const pluginDir = path.resolve(picked);
+  /** "+ Thêm team": the plugin folder the user chose in the folder picker; the team is named after the plugin. */
+  add(input: string): Team[] {
+    const pluginDir = resolveFolderInput(input);
+    requireDirectory(pluginDir);
     const scan = scanPlugin(pluginDir);
 
     const taken = new Set(this.rows().map((team) => team.id));

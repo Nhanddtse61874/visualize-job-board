@@ -124,7 +124,7 @@ export interface AppOptions {
   /** Folder with the built web app. When missing, only the API is served. */
   webDir?: string;
   logger?: boolean;
-  /** Replaces native dialogs and terminals; tests pass a fake. */
+  /** Replaces terminals and opening files; tests pass a fake. */
   system?: SystemBridge;
   /** Replaces the calls to Claude; tests pass a fake. */
   llm?: LlmClient;
@@ -268,16 +268,13 @@ export async function createApp(options: AppOptions): Promise<App> {
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
   const system =
-    options.system ??
-    (external
-      ? new WindowsSystemBridge()
-      : { pickFolder: async () => null, openTerminal: async () => undefined });
+    options.system ?? (external ? new WindowsSystemBridge() : { openTerminal: async () => undefined });
   const bus = new EventBus();
   const kv = new KvRepo(db);
   const sync = new SyncStatusRegistry(bus);
   const integrations = new IntegrationRegistry(bus);
   const settings = new SettingsService(kv, bus);
-  const storage = new StorageService(paths, db, kv, bus, system);
+  const storage = new StorageService(paths, db, kv, bus);
   const teams = new TeamsService(db, bus, system);
   const folders = config.demo ? new DemoFolderBrowser() : new DiskFolderBrowser({ defaultDir: os.homedir() });
 

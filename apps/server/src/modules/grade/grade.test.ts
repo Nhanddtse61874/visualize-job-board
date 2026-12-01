@@ -19,7 +19,6 @@ async function start(
   const app = await createApp({
     config: { port: 4000, home: options.home ?? temp.create(), demo: options.demo ?? false },
     system: {
-      pickFolder: async () => null,
       openTerminal: async () => undefined,
       openPath: options.openPath,
     },

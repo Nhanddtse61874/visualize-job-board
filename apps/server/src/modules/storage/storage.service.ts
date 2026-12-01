@@ -11,9 +11,9 @@ import {
 import { IN_MEMORY, type DbHandle } from '../../db/database.js';
 import type { KvRepo } from '../../db/kv.repo.js';
 import type { EventBus } from '../../realtime/event-bus.js';
-import { formatBytes, isInside, toDisplayPath } from '../../storage/display.js';
+import { formatBytes, isInside, isSameFolder, toDisplayPath } from '../../storage/display.js';
+import { requireDirectory, resolveFolderInput } from '../../storage/folder-path.js';
 import { DATABASE_FILE_NAME, writeDatabaseDir, type HomePaths } from '../../storage/home.js';
-import type { SystemBridge } from '../../system/system.js';
 
 const KV_KEY = 'paths';
 
@@ -68,7 +68,6 @@ export class StorageService {
     private readonly db: DbHandle,
     private readonly kv: KvRepo,
     private readonly bus: EventBus,
-    private readonly system: SystemBridge,
   ) {}
 
   private stored(): StoredPaths {
@@ -138,12 +137,11 @@ export class StorageService {
     };
   }
 
-  /** Asks the user for a folder and moves the target there. Cancelling changes nothing. */
-  async changeFolder(target: StorageTarget): Promise<StorageInfo> {
+  /** Moves the target to the folder the user chose in the folder picker. */
+  changeFolder(target: StorageTarget, input: string): StorageInfo {
     if (this.demoInfo) return this.demoInfo;
-    const picked = await this.system.pickFolder('Chọn thư mục mới');
-    if (!picked) return this.info();
-    const folder = path.resolve(picked);
+    const folder = resolveFolderInput(input);
+    requireDirectory(folder);
 
     if (target === 'database') this.moveDatabase(folder);
     else if (target === 'workspace') this.save({ workspaces: [folder] });
@@ -166,7 +164,7 @@ export class StorageService {
   }
 
   private moveData(from: string, to: string, change: Partial<StoredPaths>): void {
-    if (path.resolve(from) === to) return;
+    if (isSameFolder(from, to)) return;
     if (isInside(to, from) || isInside(from, to)) {
       throw new StorageError('Thư mục mới không được nằm trong thư mục cũ hoặc chứa thư mục cũ');
     }
@@ -176,8 +174,8 @@ export class StorageService {
 
   private moveDatabase(folder: string): void {
     if (this.db.file === IN_MEMORY) return;
+    if (isSameFolder(folder, path.dirname(this.db.file))) return;
     const newFile = path.join(folder, DATABASE_FILE_NAME);
-    if (newFile === this.db.file) return;
     if (existsSync(newFile)) throw new StorageError('Thư mục đã có sẵn một file data.db');
     this.db.moveTo(newFile);
     writeDatabaseDir(this.paths.home, folder);

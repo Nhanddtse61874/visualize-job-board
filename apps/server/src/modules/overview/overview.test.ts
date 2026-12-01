@@ -9,12 +9,12 @@ import { makeTempHome } from '../../test/temp-home.js';
 const temp = makeTempHome();
 const apps: App[] = [];
 
-async function start(options: { demo?: boolean; home?: string; picked?: string | null } = {}) {
+async function start(options: { demo?: boolean; home?: string } = {}) {
   const llm = new DemoLlmClient();
   const launcher = { launch: vi.fn(async () => undefined) };
   const app = await createApp({
     config: { port: 4000, home: options.home ?? temp.create(), demo: options.demo ?? false },
-    system: { pickFolder: async () => options.picked ?? null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     openUrl: async () => undefined,
     prSource: { list: async () => [] },
     jiraSource: { listMyIssues: async () => [] },
@@ -342,11 +342,11 @@ describe('assistant', () => {
   it('starts a confirmed session in the repository, passing the plan as the prompt', async () => {
     const workspace = temp.create();
     mkdirSync(path.join(workspace, 'gameboard-api', '.git'), { recursive: true });
-    const { app, llm, launcher } = await start({ picked: workspace });
+    const { app, llm, launcher } = await start();
     await app.server.inject({
       method: 'POST',
       url: '/api/storage/change-folder',
-      payload: { target: 'workspace' },
+      payload: { target: 'workspace', folder: workspace },
     });
     llm.register('assistant.chat', () => dispatchAnswer(null));
     await app.assistant.ask('Giao PROJ-150 cho một agent mới').done;

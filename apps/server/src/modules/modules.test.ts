@@ -9,13 +9,8 @@ import { makeTempHome } from '../test/temp-home.js';
 const temp = makeTempHome();
 const apps: App[] = [];
 
-function fakeSystem(picked: string | null = null) {
-  const system = {
-    nextFolder: picked,
-    pickFolder: vi.fn(async () => system.nextFolder),
-    openTerminal: vi.fn(async () => undefined),
-  };
-  return system satisfies SystemBridge & { nextFolder: string | null };
+function fakeSystem() {
+  return { openTerminal: vi.fn(async () => undefined) } satisfies SystemBridge;
 }
 
 async function start(options: { home?: string; system?: SystemBridge; demo?: boolean } = {}): Promise<App> {
@@ -37,7 +32,8 @@ afterEach(async () => {
 });
 
 const post = (app: App, url: string, payload?: object) => app.server.inject({ method: 'POST', url, payload });
-const changeFolder = (app: App, target: string) => post(app, '/api/storage/change-folder', { target });
+const changeFolder = (app: App, target: string, folder?: string) =>
+  post(app, '/api/storage/change-folder', folder === undefined ? { target } : { target, folder });
 const rowOf = (info: StorageInfo, id: string) => info.rows.find((row) => row.id === id);
 
 describe('local-only guard', () => {
@@ -89,12 +85,13 @@ describe('storage', () => {
   it('moves the logs folder with its files and tells other clients', async () => {
     const home = temp.create();
     const destination = path.join(temp.create(), 'my-logs');
-    const app = await start({ home, system: fakeSystem(destination) });
+    mkdirSync(destination);
+    const app = await start({ home });
     writeFileSync(path.join(home, 'logs', 'a.md'), 'kept');
     const events: ServerEvent[] = [];
     app.bus.subscribe((event) => events.push(event));
 
-    const response = await changeFolder(app, 'logs');
+    const response = await changeFolder(app, 'logs', destination);
     expect(response.statusCode).toBe(200);
     expect(readFileSync(path.join(destination, 'a.md'), 'utf8')).toBe('kept');
     expect(existsSync(path.join(home, 'logs'))).toBe(false);
@@ -103,20 +100,35 @@ describe('storage', () => {
     expect(events.map((event) => event.type)).toEqual(['storage.changed']);
   });
 
-  it('changes nothing when the dialog is cancelled', async () => {
+  it('refuses a folder that does not exist and changes nothing', async () => {
     const home = temp.create();
-    const app = await start({ home, system: fakeSystem(null) });
-    const before = app.storage.info();
-    expect((await changeFolder(app, 'exports')).json()).toEqual(before);
+    const app = await start({ home });
+    const events: ServerEvent[] = [];
+    app.bus.subscribe((event) => events.push(event));
+    const response = await changeFolder(app, 'exports', path.join(home, 'missing'));
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error.code).toBe('not_found');
     expect(app.storage.exportsDir()).toBe(path.join(home, 'exports'));
+    expect(events).toEqual([]);
+  });
+
+  it('treats the current folder as no change', async () => {
+    const home = temp.create();
+    const app = await start({ home });
+    writeFileSync(path.join(home, 'logs', 'a.md'), 'kept');
+    const response = await changeFolder(app, 'logs', path.join(home, 'logs') + path.sep);
+    expect(response.statusCode).toBe(200);
+    expect(app.storage.logsDir()).toBe(path.join(home, 'logs'));
+    expect(existsSync(path.join(home, 'logs', 'a.md'))).toBe(true);
   });
 
   it('refuses a destination inside the current folder', async () => {
     const home = temp.create();
-    const app = await start({ home, system: fakeSystem(path.join(home, 'logs', 'deeper')) });
+    const app = await start({ home });
+    mkdirSync(path.join(home, 'logs', 'deeper'));
     writeFileSync(path.join(home, 'logs', 'a.md'), 'kept');
 
-    const response = await changeFolder(app, 'logs');
+    const response = await changeFolder(app, 'logs', path.join(home, 'logs', 'deeper'));
     expect(response.statusCode).toBe(400);
     expect(response.json().error.code).toBe('bad_request');
     expect(readFileSync(path.join(home, 'logs', 'a.md'), 'utf8')).toBe('kept');
@@ -125,11 +137,12 @@ describe('storage', () => {
   it('gives one log category its own folder', async () => {
     const home = temp.create();
     const destination = path.join(temp.create(), 'meetings');
-    const app = await start({ home, system: fakeSystem(destination) });
+    mkdirSync(destination);
+    const app = await start({ home });
     mkdirSync(path.join(home, 'logs', 'meeting'));
     writeFileSync(path.join(home, 'logs', 'meeting', 'm.md'), 'm');
 
-    await changeFolder(app, 'log:meeting');
+    await changeFolder(app, 'log:meeting', destination);
     expect(app.storage.logCategoryDir('meeting')).toBe(destination);
     expect(app.storage.logCategoryDir('sharing')).toBe(path.join(home, 'logs', 'sharing'));
     expect(existsSync(path.join(destination, 'm.md'))).toBe(true);
@@ -138,10 +151,10 @@ describe('storage', () => {
   it('moves the database, keeps its data and finds it again after restart', async () => {
     const home = temp.create();
     const destination = temp.create();
-    const first = await start({ home, system: fakeSystem(destination) });
+    const first = await start({ home });
     await first.server.inject({ method: 'PATCH', url: '/api/settings', payload: { on: { jira: false } } });
 
-    expect((await changeFolder(first, 'database')).statusCode).toBe(200);
+    expect((await changeFolder(first, 'database', destination)).statusCode).toBe(200);
     expect(existsSync(path.join(destination, 'data.db'))).toBe(true);
     expect(existsSync(path.join(home, 'data.db'))).toBe(false);
     expect(first.settings.getAll().on.jira).toBe(false);
@@ -157,9 +170,9 @@ describe('storage', () => {
     const workspace = temp.create();
     for (const repo of ['api', 'web']) mkdirSync(path.join(workspace, repo, '.git'), { recursive: true });
     mkdirSync(path.join(workspace, 'not-a-repo'));
-    const app = await start({ system: fakeSystem(workspace) });
+    const app = await start();
 
-    const info = (await changeFolder(app, 'workspace')).json() as StorageInfo;
+    const info = (await changeFolder(app, 'workspace', workspace)).json() as StorageInfo;
     expect(rowOf(info, 'workspace')?.size).toBe('2 repo');
     expect(rowOf(info, 'workspace')?.path.split(' · ')).toHaveLength(2);
     expect(app.storage.repos()).toEqual([path.join(workspace, 'api'), path.join(workspace, 'web')]);
@@ -167,8 +180,17 @@ describe('storage', () => {
 
   it('rejects an unknown target', async () => {
     const app = await start();
-    expect((await changeFolder(app, 'log:unknown')).statusCode).toBe(400);
-    expect((await changeFolder(app, '../etc')).statusCode).toBe(400);
+    const home = temp.create();
+    expect((await changeFolder(app, 'log:unknown', home)).statusCode).toBe(400);
+    expect((await changeFolder(app, '../etc', home)).statusCode).toBe(400);
+  });
+
+  it('rejects a missing or relative folder', async () => {
+    const app = await start();
+    const missing = await changeFolder(app, 'logs');
+    expect(missing.statusCode).toBe(400);
+    expect(missing.json().error.code).toBe('invalid_request');
+    expect((await changeFolder(app, 'logs', 'work')).statusCode).toBe(400);
   });
 });
 
@@ -195,9 +217,9 @@ describe('teams', () => {
 
   it('adds a team from the plugin folder the user picks', async () => {
     const pluginDir = makePlugin('aidd-game');
-    const app = await start({ system: fakeSystem(pluginDir) });
+    const app = await start();
 
-    const teams = (await post(app, '/api/teams')).json() as Team[];
+    const teams = (await post(app, '/api/teams', { folder: pluginDir })).json() as Team[];
     expect(teams).toHaveLength(1);
     expect(teams[0]).toMatchObject({
       id: 'aidd-game',
@@ -219,21 +241,22 @@ describe('teams', () => {
     expect((await app.server.inject({ method: 'GET', url: '/api/teams' })).json()).toEqual(teams);
   });
 
-  it('keeps ids unique and adds nothing when the dialog is cancelled', async () => {
-    const system = fakeSystem(makePlugin('aidd-game'));
-    const app = await start({ system });
-    await post(app, '/api/teams');
-    const teams = (await post(app, '/api/teams')).json() as Team[];
+  it('keeps ids unique and refuses a missing plugin folder', async () => {
+    const pluginDir = makePlugin('aidd-game');
+    const app = await start();
+    await post(app, '/api/teams', { folder: pluginDir });
+    const teams = (await post(app, '/api/teams', { folder: pluginDir })).json() as Team[];
     expect(teams.map((team) => team.id)).toEqual(['aidd-game', 'aidd-game-2']);
 
-    system.nextFolder = null;
-    expect((await post(app, '/api/teams')).json()).toHaveLength(2);
+    const missing = await post(app, '/api/teams', { folder: path.join(pluginDir, 'missing') });
+    expect(missing.statusCode).toBe(404);
+    expect((await app.server.inject({ method: 'GET', url: '/api/teams' })).json()).toHaveLength(2);
   });
 
   it('rescans a plugin after it was edited', async () => {
     const pluginDir = makePlugin('aidd-game');
-    const app = await start({ system: fakeSystem(pluginDir) });
-    await post(app, '/api/teams');
+    const app = await start();
+    await post(app, '/api/teams', { folder: pluginDir });
     writeFileSync(path.join(pluginDir, 'agents', 'design.md'), '---\nname: design\nmodel: opus\n---\n');
 
     const teams = (await post(app, '/api/teams/aidd-game/rescan')).json() as Team[];
@@ -242,9 +265,9 @@ describe('teams', () => {
 
   it('opens a Claude Code session in the plugin folder', async () => {
     const pluginDir = makePlugin('aidd-game');
-    const system = fakeSystem(pluginDir);
+    const system = fakeSystem();
     const app = await start({ system });
-    await post(app, '/api/teams');
+    await post(app, '/api/teams', { folder: pluginDir });
 
     expect((await post(app, '/api/teams/aidd-game/open-session')).statusCode).toBe(200);
     expect(system.openTerminal).toHaveBeenCalledWith(pluginDir, ['claude']);
@@ -263,7 +286,7 @@ describe('teams', () => {
 describe('demo mode', () => {
   it('serves the sample data of the design and writes nothing to disk', async () => {
     const home = path.join(temp.create(), 'never-created');
-    const system = fakeSystem('C:/should-not-be-used');
+    const system = fakeSystem();
     const app = await start({ home, system, demo: true });
 
     const health = (await app.server.inject({ method: 'GET', url: '/api/health' })).json();
@@ -282,10 +305,11 @@ describe('demo mode', () => {
       path: '~/dev-cockpit/data.db',
       size: '18 MB',
     });
-    expect((await changeFolder(app, 'logs')).json()).toEqual(before);
-    expect((await post(app, '/api/teams')).json()).toHaveLength(2);
+    expect((await changeFolder(app, 'logs', 'E:/work/')).json()).toEqual(before);
+    expect((await post(app, '/api/teams', { folder: '~/.claude/plugins/aidd-game/' })).json()).toHaveLength(
+      2,
+    );
     await post(app, '/api/teams/game/open-session');
-    expect(system.pickFolder).not.toHaveBeenCalled();
     expect(system.openTerminal).not.toHaveBeenCalled();
 
     const rescanned = (await post(app, '/api/teams/game/rescan')).json() as Team[];

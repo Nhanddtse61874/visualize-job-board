@@ -10,7 +10,7 @@ const apps: App[] = [];
 async function start(): Promise<App> {
   const app = await createApp({
     config: { port: 4000, home: temp.create(), demo: false },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     openUrl: async () => undefined,
     prSource: { list: async () => [] },
     jiraSource: { listMyIssues: async () => [] },

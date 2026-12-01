@@ -62,7 +62,7 @@ async function start(options: { workspace?: boolean; demo?: boolean } = {}) {
   const llm = new DemoLlmClient();
   const app = await createApp({
     config: { port: 4000, home: temp.create(), demo: options.demo ?? false },
-    system: { pickFolder: async () => workspace, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     llm: options.demo ? undefined : llm,
     agentSessions: opener,
   });
@@ -72,7 +72,7 @@ async function start(options: { workspace?: boolean; demo?: boolean } = {}) {
       await app.server.inject({
         method: 'POST',
         url: '/api/storage/change-folder',
-        payload: { target: 'workspace' },
+        payload: { target: 'workspace', folder: workspace },
       });
     }
     app.jira.replace([ISSUE], new Date());
