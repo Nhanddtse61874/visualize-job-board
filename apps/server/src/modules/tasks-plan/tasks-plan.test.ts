@@ -960,6 +960,77 @@ describe('"Nhập .md"', () => {
     expect((await task(id)).plan?.version).toBe(version);
   });
 
+  it('refuses a file while the Planner is reading a daily log of the task', async () => {
+    const { app, call, task, withPlan } = await start();
+    const id = await withPlan();
+    app.tasks.submitLog(id, LOG);
+    // The Planner has started: the file would replace the plan it is reading.
+    expect(() => app.tasks.importPlan(id, 'f.md', '## Vấn đề\nBuild chậm')).toThrow(
+      'Planner đang đọc nhật ký của task này. Chờ Planner xong rồi nhập file.',
+    );
+    await app.tasks.idle();
+    expect((await task(id)).plan?.version).toBe(1);
+
+    // Once it is done the same file goes in.
+    const done = await call('POST', `/api/tasks/${id}/plan/import`, {
+      name: 'f.md',
+      content: '## Vấn đề\nBuild chậm',
+    });
+    expect(done.status).toBe(200);
+    expect((await task(id)).plan?.version).toBe(2);
+  });
+
+  it('refuses a file that is too big instead of cutting it, and keeps the plan', async () => {
+    const { call, task, withPlan } = await start();
+    const id = await withPlan();
+    const send = (content: string) =>
+      call<{ error: { message: string } }>('POST', `/api/tasks/${id}/plan/import`, { name: 'f.md', content });
+
+    const item = await send(`### Plan\n- ${'x'.repeat(3001)}`);
+    expect(item.status).toBe(400);
+    expect(item.body.error.message).toContain('dài hơn 3.000 ký tự');
+    const many = await send(['### Do', ...Array.from({ length: 1001 }, (_, i) => `- việc ${i}`)].join('\n'));
+    expect(many.body.error.message).toContain('Pha Do có hơn 1.000 mục');
+    const frame = await send(`## Vấn đề\n${'y'.repeat(5001)}`);
+    expect(frame.body.error.message).toContain('Mục khung “Vấn đề” dài hơn 5.000 ký tự');
+    expect((await task(id)).plan?.version).toBe(1);
+
+    // What the app can hold goes in whole: 120 items, an item of 3.000 characters, 55 causes.
+    const causes = Array.from({ length: 55 }, (_, i) => `${i + 1}. Nguyên nhân ${i + 1}`);
+    const fits = await send(
+      [
+        '## Nguyên nhân gốc',
+        ...causes,
+        '### Do',
+        ...Array.from({ length: 120 }, (_, i) => `- việc ${i}`),
+        `- ${'z'.repeat(3000)}`,
+      ].join('\n'),
+    );
+    expect(fits.status).toBe(200);
+    const plan = (await task(id)).plan;
+    expect(plan?.fields.causes).toHaveLength(55);
+    expect(plan?.pdca.D).toHaveLength(121);
+    expect(plan?.pdca.D.at(-1)?.text).toHaveLength(3000);
+  });
+
+  it('takes its own export back as the same plan, with 55 causes and long items', async () => {
+    const { call, task, withPlan } = await start();
+    const id = await withPlan();
+    const causes = Array.from({ length: 55 }, (_, i) => `Nguyên nhân số ${i + 1}`);
+    await call('POST', `/api/tasks/${id}/plan/import`, {
+      name: 'f.md',
+      content: `## Nguyên nhân gốc\n${causes.join('\n')}\n### Check\n- ${'dài '.repeat(700).trim()}\n- # giống tiêu đề\n- [x] Việc A (đang làm)`,
+    });
+    const version = (await task(id)).plan?.version;
+    const again = await call<{ error: { message: string } }>('POST', `/api/tasks/${id}/plan/import`, {
+      name: 'f.md',
+      content: planMarkdown('Pha Do team', await task(id)),
+    });
+    expect(again.status).toBe(400);
+    expect(again.body.error.message).toBe(IMPORT_SAME);
+    expect((await task(id)).plan?.version).toBe(version);
+  });
+
   it('rejects invalid bodies and unknown tasks', async () => {
     const { call, withPlan } = await start();
     const id = await withPlan();

@@ -43,6 +43,7 @@ import {
 import {
   IMPORT_EMPTY,
   IMPORT_SAME,
+  importLimitError,
   importedFields,
   importedPdca,
   parsePlanMarkdown,
@@ -421,8 +422,14 @@ export class TasksPlanService {
    */
   importPlan(taskId: string, fileName: string, markdown: string): TasksBoard {
     const task = this.taskOf(taskId);
+    // Its proposal would be made from the plan the file is about to replace.
+    if (this.running.has(taskId)) {
+      throw new TaskError('Planner đang đọc nhật ký của task này. Chờ Planner xong rồi nhập file.', 400);
+    }
     const imported = parsePlanMarkdown(markdown);
     if (!imported.sections.length && !imported.pdca) throw new TaskError(IMPORT_EMPTY, 400);
+    const tooBig = importLimitError(imported);
+    if (tooBig) throw new TaskError(tooBig, 400);
     const label = `Nhập plan từ ${shortText(fileName.trim(), 60)}`;
     const current = this.store.plan(taskId);
     if (!current) {

@@ -69,6 +69,14 @@ export function frameLines(value: string | string[] | undefined): string[] {
   return parts.flatMap(planLines);
 }
 
+/**
+ * Whether a lone idea can be written as a plain line of the .md file: one that would read as a heading,
+ * a quotation, a code fence, a list item or the "empty" text is written as a list item instead.
+ */
+function isPlainIdea(idea: string): boolean {
+  return !/^(?:#|>|`{3}|~{3})/.test(idea) && !LINE_MARKER.test(idea) && idea !== FRAME_EMPTY_TEXT;
+}
+
 /** Largest plan file "Nhập .md" takes, in characters (the browser checks bytes, which are never fewer). */
 export const PLAN_IMPORT_MAX_CHARS = 200_000;
 
@@ -258,7 +266,7 @@ export function planMarkdown(groupName: string, task: Task): string {
     lines.push(`## ${section.label}`);
     if (!ideas.length) lines.push(FRAME_EMPTY_TEXT);
     else if (section.list) ideas.forEach((idea, index) => lines.push(`${index + 1}. ${idea}`));
-    else if (ideas.length === 1) lines.push(ideas[0] ?? '');
+    else if (ideas.length === 1 && isPlainIdea(ideas[0] ?? '')) lines.push(ideas[0] ?? '');
     else for (const idea of ideas) lines.push(`- ${idea}`);
     lines.push('');
   }

@@ -8,7 +8,13 @@ import {
   type TaskStatus,
 } from '@dev-cockpit/shared';
 import { describe, expect, it } from 'vitest';
-import { importedFields, importedPdca, parsePlanMarkdown, sameContent } from './plan-import.js';
+import {
+  importLimitError,
+  importedFields,
+  importedPdca,
+  parsePlanMarkdown,
+  sameContent,
+} from './plan-import.js';
 
 const item = (id: string, text: string, st: TaskStatus, isNew = false) => ({ id, text, st, isNew });
 
@@ -94,7 +100,7 @@ describe('parsePlanMarkdown', () => {
   });
 
   it('takes Plan/Do/Check/Act headings in English or Vietnamese and the state of each item', () => {
-    const imported = parsePlanMarkdown('### Đánh giá\n- [x] a\n- [ ] b _(đang làm)_\n* c\n1. d (đang làm)');
+    const imported = parsePlanMarkdown('### Đánh giá\n- [x] a\n- [ ] b _(đang làm)_\n* c\n1. d _(đang làm)_');
     expect(imported.pdca).toEqual({
       P: [],
       D: [],
@@ -149,12 +155,136 @@ describe('parsePlanMarkdown', () => {
     expect(parsePlanMarkdown('## Nhật ký\n- **20/11** · a\n  ### Plan\n  - b').pdca).toBeNull();
   });
 
-  it('bounds what one file can bring in', () => {
+  it('never cuts what it reads, and says what is too big instead', () => {
+    // What the app can hold is read whole: 150 items in a phase, an item of 600 and one of 3.000
+    // characters, a section of 55 ideas, a section of 3.000 characters.
     const many = ['### Plan', ...Array.from({ length: 150 }, (_, index) => `- việc ${index}`)].join('\n');
-    expect(parsePlanMarkdown(many).pdca?.P).toHaveLength(100);
-    expect(parsePlanMarkdown(`### Plan\n- ${'x'.repeat(600)}`).pdca?.P[0]?.text).toHaveLength(500);
-    const frame = parsePlanMarkdown(`## Vấn đề\n${'y'.repeat(3000)}`).sections[0]?.lines.join('\n') ?? '';
-    expect(frame.length).toBeLessThanOrEqual(2000);
+    const long = `### Plan\n- ${'x'.repeat(600)}\n- ${'z'.repeat(3000)}`;
+    const causes = [
+      '## Nguyên nhân gốc',
+      ...Array.from({ length: 55 }, (_, index) => `${index + 1}. Ý ${index}`),
+    ];
+    const frame = `## Vấn đề\n${'y'.repeat(3000)}`;
+    expect(parsePlanMarkdown(many).pdca?.P).toHaveLength(150);
+    expect(parsePlanMarkdown(long).pdca?.P.map((entry) => entry.text.length)).toEqual([600, 3000]);
+    expect(parsePlanMarkdown(causes.join('\n')).sections[0]?.lines).toHaveLength(55);
+    expect(parsePlanMarkdown(frame).sections[0]?.lines.join('\n')).toHaveLength(3000);
+    for (const markdown of [many, long, causes.join('\n'), frame]) {
+      expect(importLimitError(parsePlanMarkdown(markdown))).toBeNull();
+    }
+
+    const tooMany = ['### Plan', ...Array.from({ length: 1001 }, (_, index) => `- việc ${index}`)].join('\n');
+    expect(importLimitError(parsePlanMarkdown(tooMany))).toContain('Pha Plan có hơn 1.000 mục');
+    expect(importLimitError(parsePlanMarkdown(`### Do\n- ${'x'.repeat(3001)}`))).toContain(
+      'dài hơn 3.000 ký tự',
+    );
+    expect(importLimitError(parsePlanMarkdown(`## Vấn đề\n${'y'.repeat(5001)}`))).toContain(
+      'Mục khung “Vấn đề” dài hơn 5.000 ký tự',
+    );
+  });
+
+  it('keeps a heading deeper than its section inside that section', () => {
+    const imported = parsePlanMarkdown(
+      [
+        '## Nguyên nhân gốc',
+        '### Kỹ thuật',
+        '- Thiếu cache',
+        '#### Quy trình',
+        '- Review chậm',
+        '## Mục tiêu cải thiện',
+        'Nhanh hơn',
+        '### Do',
+        '#### Tuần 1',
+        '- Bật cache',
+        '### Check',
+        '- Đo lại',
+      ].join('\n'),
+    );
+    expect(imported.sections.find((section) => section.key === 'causes')?.lines).toEqual([
+      'Thiếu cache',
+      'Review chậm',
+    ]);
+    expect(imported.sections.find((section) => section.key === 'target')?.lines).toEqual(['Nhanh hơn']);
+    expect(imported.pdca).toMatchObject({
+      D: [{ text: 'Bật cache' }],
+      C: [{ text: 'Đo lại' }],
+      P: [],
+    });
+  });
+
+  it('ignores fenced code blocks', () => {
+    const imported = parsePlanMarkdown(
+      [
+        '### Plan',
+        '- thật 1',
+        '```md',
+        '## Vấn đề',
+        '- giả 1',
+        '### Do',
+        '```',
+        '- thật 2',
+        '~~~',
+        '- giả 2',
+        '~~~',
+      ].join('\n'),
+    );
+    expect(imported.sections).toEqual([]);
+    expect(imported.pdca?.P.map((entry) => entry.text)).toEqual(['thật 1', 'thật 2']);
+    expect(imported.pdca?.D).toEqual([]);
+  });
+
+  it('takes the mark of an item in progress only when it is the exact mark of the export', () => {
+    const imported = parsePlanMarkdown(
+      [
+        '### Plan',
+        '- [ ] Việc A (đang làm)',
+        '- [x] Việc B (đang làm)',
+        '- [ ] abc (đang làm)_',
+        '- [ ] Việc C _(đang làm)_',
+        '- [x] Việc D _(đang làm)_',
+      ].join('\n'),
+    );
+    expect(imported.pdca?.P).toEqual([
+      { text: 'Việc A (đang làm)', st: 'todo' },
+      { text: 'Việc B (đang làm)', st: 'done' },
+      { text: 'abc (đang làm)_', st: 'todo' },
+      { text: 'Việc C', st: 'active' },
+      { text: 'Việc D _(đang làm)_', st: 'done' },
+    ]);
+  });
+
+  it('reads the header only from the first quotation before any heading, field by field', () => {
+    const header =
+      '> Group: Pha Do team · Template: Problem-driven + PDCA · Chu kỳ 3 · Pha: Act · Hạn: — · Phiên bản v9';
+    expect(parsePlanMarkdown(`# T\n\n${header}\n\n## Vấn đề\nA`)).toMatchObject({
+      template: 'problem',
+      cycle: 3,
+      phase: 'A',
+    });
+    // A group name that looks like fields does not move the plan.
+    const spoof =
+      '> Group: X · Chu kỳ 7 · Pha: Check · Template: Purpose-driven + PDCA · Chu kỳ 3 · Pha: Do · Hạn: — · Phiên bản v1';
+    expect(parsePlanMarkdown(`${spoof}\n## Vấn đề\nA`)).toMatchObject({
+      cycle: 3,
+      phase: 'D',
+      template: 'purpose',
+    });
+    // Hand-written header.
+    expect(parsePlanMarkdown('> Template: Purpose-driven · Chu kỳ 2 · Pha: Check\n- a')).toMatchObject({
+      template: 'purpose',
+      cycle: 2,
+      phase: 'C',
+    });
+    // Later quotations are content, in a frame section and in a phase.
+    const imported = parsePlanMarkdown(
+      '## Vấn đề\n> Template: Purpose-driven · Chu kỳ 5 · Pha: Do\n> ý trích dẫn\n### Do\n> - việc trích dẫn',
+    );
+    expect(imported).toMatchObject({ template: 'problem', cycle: null, phase: null });
+    expect(imported.sections[0]?.lines).toEqual([
+      'Template: Purpose-driven · Chu kỳ 5 · Pha: Do',
+      'ý trích dẫn',
+    ]);
+    expect(imported.pdca?.D).toEqual([{ text: 'việc trích dẫn', st: 'todo' }]);
   });
 
   it('reads Windows line ends, a byte order mark and decomposed accents', () => {
@@ -171,6 +301,77 @@ describe('parsePlanMarkdown', () => {
     const started = Date.now();
     parsePlanMarkdown(`- ${' '.repeat(150_000)}\n## ${' '.repeat(50_000)}x`);
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+});
+
+/** What "Nhập .md" would make of the plan's own export: the plan it already has, or something else. */
+function roundTrip(groupName: string, task: Task): { same: boolean; template: PlanTemplate | null } {
+  const plan = task.plan;
+  if (!plan) throw new Error('no plan');
+  const imported = parsePlanMarkdown(planMarkdown(groupName, task));
+  expect(importLimitError(imported)).toBeNull();
+  const next = {
+    fields: importedFields(imported, plan.template, plan.fields),
+    pdca: imported.pdca ? importedPdca(imported.pdca, plan.pdca) : plan.pdca,
+    phase: imported.phase ?? plan.phase,
+    cycle: imported.cycle ?? plan.cycle,
+  };
+  return { same: sameContent(plan.template, next, plan), template: imported.template };
+}
+
+describe('the export read back', () => {
+  const tricky = [
+    item('1', 'Việc A (đang làm)', 'done'),
+    item('2', 'abc (đang làm)_', 'todo'),
+    item('3', '# giống tiêu đề', 'todo'),
+    item('4', '> giống trích dẫn', 'active'),
+    item('5', 'Việc B', 'active'),
+    item('6', 'Việc C _(đang làm)_', 'done'),
+    item('7', '[x] giống ô chọn', 'todo'),
+  ];
+
+  it('is the plan it came from, whatever the group, the items and the ideas look like', () => {
+    const purpose = taskOf(
+      'purpose',
+      {
+        purpose: '# giống tiêu đề',
+        beneficiary: '> giống trích dẫn',
+        outcome: '```giống hàng rào',
+        criteria: ['Ý một', '# ý hai', '> ý ba', '-5 độ so với hôm qua', '1.5s nhanh hơn'],
+      },
+      { P: tricky, D: [item('8', 'Pha Do', 'todo')], C: [], A: [item('9', '## giống mục', 'todo')] },
+    );
+    for (const group of ['Pha Do team', 'Nhóm · Chu kỳ 7 · Pha: Check', '> Group', '# Nhóm']) {
+      expect(roundTrip(group, purpose)).toEqual({ same: true, template: 'purpose' });
+    }
+
+    const problem = taskOf(
+      'problem',
+      {
+        problem: FRAME_EMPTY_TEXT.replace('Chưa có', 'Chưa có'),
+        current: '- một ý bắt đầu bằng gạch\n# và một ý như tiêu đề',
+        causes: ['- gạch đầu dòng'],
+        target: '1) số',
+      },
+      { P: [], D: tricky, C: [], A: [] },
+    );
+    expect(roundTrip('Pha Do team', problem)).toEqual({ same: true, template: 'problem' });
+  });
+
+  it('is the plan it came from with 55 causes and long items', () => {
+    const causes = Array.from({ length: 55 }, (_, index) => `Nguyên nhân số ${index + 1}`);
+    const long = (letter: string) => item(letter, `${letter} `.repeat(1400).trim(), 'todo');
+    const task = taskOf(
+      'problem',
+      { causes, problem: 'x'.repeat(2500) },
+      {
+        P: [long('a'), long('b')],
+        D: Array.from({ length: 150 }, (_, i) => item(`d${i}`, `Việc ${i}`, 'done')),
+        C: [],
+        A: [],
+      },
+    );
+    expect(roundTrip('G', task)).toEqual({ same: true, template: 'problem' });
   });
 });
 

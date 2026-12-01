@@ -7,6 +7,7 @@ import {
   PLAN_TEMPLATES,
   frameLines,
   planLines,
+  shortText,
   slugify,
   type Pdca,
   type PdcaPhase,
@@ -21,10 +22,14 @@ export const IMPORT_EMPTY =
   'File không có nội dung plan: cần ít nhất một mục khung (vd. “## Vấn đề”) hoặc một dòng việc (vd. “- [ ] …”).';
 export const IMPORT_SAME = 'Plan trong file giống plan hiện tại, không có gì để nhập';
 
-/** Bounds on what one file can bring in, as for one Planner answer. */
-const MAX_ITEMS_PER_PHASE = 100;
-const MAX_ITEM_CHARS = 500;
-const MAX_FRAME_CHARS = 2000;
+/**
+ * Bounds on what one file can bring in. They are what the app itself lets a plan hold (a proposal row is
+ * up to 3.000 characters, a frame section up to 5.000), so whatever "Xuất .md" writes can be read back.
+ * A file over them is refused, never cut.
+ */
+export const MAX_ITEMS_PER_PHASE = 1000;
+export const MAX_ITEM_CHARS = 3000;
+export const MAX_FRAME_CHARS = 5000;
 const MAX_CYCLE = 999;
 
 export interface ImportedItem {
@@ -72,17 +77,28 @@ const PHASE_WORD: Record<string, PdcaPhase> = { plan: 'P', do: 'D', check: 'C', 
 const SKIPPED = /^(nhat ky|lich su phien ban)$/;
 /** Only a heading at the very start of a line counts; an indented one belongs to a list item. */
 const HEADING = /^(#{1,6})\s+(.+)$/;
+/** The start of a fenced code block: everything up to the closing fence is ignored. */
+const FENCE = /^\s*(`{3,}|~{3,})/;
 /** A task line, matched on the trimmed line: "- [x] text", "* text", "1. text". */
 const ITEM = /^(?:[-*+•]|\d{1,3}[.)])\s+(?:\[([ xX])\]\s+)?(.+)$/;
-const ACTIVE = /\s*_?\(đang làm\)_?$/i;
+/** The mark "Xuất .md" puts after the text of an item in progress, and nothing else counts as one. */
+const ACTIVE_MARK = ' _(đang làm)_';
+/** The header line "Xuất .md" writes, matched from its end so a group name cannot pose as a field. */
+const HEADER =
+  /^>.*· Template: (Purpose|Problem)-driven \+ PDCA · Chu kỳ (\d+) · Pha: (Plan|Do|Check|Act) · Hạn: [^·]*· Phiên bản v\d+$/;
 
 type Place =
-  { kind: 'loose' } | { kind: 'skip' } | { kind: 'frame'; id: string } | { kind: 'phase'; phase: PdcaPhase };
+  | { kind: 'loose' }
+  | { kind: 'skip'; level: number }
+  | { kind: 'frame'; id: string; level: number }
+  | { kind: 'phase'; phase: PdcaPhase; level: number };
 
 /**
  * Reads a plan written as markdown: what "Xuất .md" writes, or any file with frame headings and task
  * lines. Task lines outside a Plan/Do/Check/Act heading go to Plan; a level-1 heading is the title;
- * "Nhật ký" and "Lịch sử phiên bản" are records of the app and are not read.
+ * a heading deeper than the section it sits in stays in that section; fenced code is ignored;
+ * "Nhật ký" and "Lịch sử phiên bản" are records of the app and are not read. Nothing is cut: see
+ * `importLimitError` for what a file may hold.
  */
 export function parsePlanMarkdown(markdown: string): ImportedPlan {
   const result: ImportedPlan = { template: null, cycle: null, phase: null, sections: [], pdca: null };
@@ -91,41 +107,79 @@ export function parsePlanMarkdown(markdown: string): ImportedPlan {
   const loose: ImportedItem[] = [];
   let sawPhase = false;
   let place: Place = { kind: 'loose' };
+  /** The header is the first `>` line before any `##` heading; every other `>` line is content. */
+  let headerOpen = true;
+  let fence: string | null = null;
+  const setCycle = (value: number): void => {
+    result.cycle = Math.min(MAX_CYCLE, Math.max(1, value));
+  };
   const readCycle = (folded: string): void => {
     const found = folded.match(/\bchu ky (\d+)\b/);
-    if (found) result.cycle = Math.min(MAX_CYCLE, Math.max(1, Number(found[1])));
+    if (found) setCycle(Number(found[1]));
+  };
+  const readHeader = (line: string): void => {
+    const exact = line.match(HEADER);
+    if (exact) {
+      result.template = exact[1] === 'Purpose' ? 'purpose' : 'problem';
+      setCycle(Number(exact[2]));
+      result.phase = PHASE_WORD[(exact[3] ?? '').toLowerCase()] ?? null;
+      return;
+    }
+    // A header written by hand: its fields are separated by "·", each one read whole.
+    for (const field of line.split('·')) {
+      const folded = fold(field);
+      const template = folded.match(/^template (purpose|problem) driven\b/)?.[1];
+      if (template === 'purpose' || template === 'problem') result.template = template;
+      const cycle = folded.match(/^chu ky (\d+)$/)?.[1];
+      if (cycle) setCycle(Number(cycle));
+      const phase = folded.match(/^pha (plan|do|check|act)$/)?.[1];
+      if (phase) result.phase = PHASE_WORD[phase] ?? null;
+    }
   };
 
   for (const raw of markdown
     .replace(/^\uFEFF/, '')
     .normalize('NFC')
     .split(/\r?\n/)) {
-    const line = raw.trimEnd();
+    let line = raw.trimEnd();
+    const mark = line.match(FENCE)?.[1];
+    if (fence) {
+      if (mark && mark[0] === fence[0] && mark.length >= fence.length) fence = null;
+      continue;
+    }
+    if (mark) {
+      fence = mark;
+      continue;
+    }
     const heading = line.match(HEADING);
     if (heading) {
+      const level = (heading[1] ?? '#').length;
       const name = fold(heading[2] ?? '');
+      if (level >= 2) headerOpen = false;
       if (/^pdca\b/.test(name)) readCycle(name);
       const frame = FRAME_BY_NAME.get(name);
       const phase = PHASE_BY_NAME.get(name);
-      if ((heading[1] ?? '#').length === 1) place = { kind: 'loose' };
+      if (level === 1) place = { kind: 'loose' };
       else if (frame) {
         const id = `${frame.template}:${frame.key}`;
         if (!sections.has(id)) sections.set(id, { ...frame, lines: [] });
-        place = { kind: 'frame', id };
+        place = { kind: 'frame', id, level };
       } else if (phase) {
         sawPhase = true;
-        place = { kind: 'phase', phase };
-      } else place = SKIPPED.test(name) ? { kind: 'skip' } : { kind: 'loose' };
+        place = { kind: 'phase', phase, level };
+      } else if (SKIPPED.test(name)) place = { kind: 'skip', level };
+      else if (place.kind === 'loose' || level <= place.level) place = { kind: 'loose' };
+      // else: a heading inside a section (deeper than the section's own) belongs to that section.
       continue;
     }
     if (line.startsWith('>')) {
-      const folded = fold(line);
-      const template = folded.match(/\btemplate (purpose|problem) driven\b/)?.[1];
-      if (template === 'purpose' || template === 'problem') result.template = template;
-      readCycle(folded);
-      const phase = folded.match(/\bpha (plan|do|check|act)\b/)?.[1];
-      if (phase) result.phase = PHASE_WORD[phase] ?? null;
-      continue;
+      if (headerOpen) {
+        headerOpen = false;
+        readHeader(line);
+        continue;
+      }
+      // A quotation is content like any other line.
+      line = line.replace(/^>\s?/, '');
     }
     if (place.kind === 'skip') continue;
     const text = line.trim();
@@ -135,37 +189,54 @@ export function parsePlanMarkdown(markdown: string): ImportedPlan {
     }
     const item = text.match(ITEM);
     if (!item) continue;
-    // Cut first: the room left over is for the " _(đang làm)_" mark of the longest item.
-    let content = (item[2] ?? '').slice(0, MAX_ITEM_CHARS + 20);
+    let content = item[2] ?? '';
     let st: TaskStatus = item[1] && item[1] !== ' ' ? 'done' : 'todo';
-    if (ACTIVE.test(content)) {
-      content = content.replace(ACTIVE, '');
-      if (st !== 'done') st = 'active';
+    // A finished item keeps its text whatever it ends with.
+    if (st !== 'done' && content.endsWith(ACTIVE_MARK)) {
+      content = content.slice(0, -ACTIVE_MARK.length);
+      st = 'active';
     }
-    content = content.trim().slice(0, MAX_ITEM_CHARS);
+    content = content.trim();
     if (!content) continue;
     (place.kind === 'phase' ? phases[place.phase] : loose).push({ text: content, st });
   }
 
   for (const section of sections.values()) {
-    result.sections.push({
-      ...section,
-      lines: planLines(section.lines.join('\n').slice(0, MAX_FRAME_CHARS)),
-    });
+    result.sections.push({ ...section, lines: planLines(section.lines.join('\n')) });
   }
   if (sawPhase || loose.length) {
-    result.pdca = {
-      P: [...phases.P, ...loose].slice(0, MAX_ITEMS_PER_PHASE),
-      D: phases.D.slice(0, MAX_ITEMS_PER_PHASE),
-      C: phases.C.slice(0, MAX_ITEMS_PER_PHASE),
-      A: phases.A.slice(0, MAX_ITEMS_PER_PHASE),
-    };
+    result.pdca = { P: [...phases.P, ...loose], D: phases.D, C: phases.C, A: phases.A };
   }
   if (!result.template) {
     const templates = new Set(result.sections.map((section) => section.template));
     if (templates.size === 1) result.template = [...templates][0] ?? null;
   }
   return result;
+}
+
+/** Why a file is too big to bring in, or null: the app holds no more than this, so it never cuts. */
+export function importLimitError(imported: ImportedPlan): string | null {
+  for (const section of imported.sections) {
+    const chars = section.lines.join('\n').length;
+    if (chars > MAX_FRAME_CHARS) {
+      const label = FRAME_SECTIONS[section.template].find(
+        (candidate) => candidate.key === section.key,
+      )?.label;
+      return `Mục khung “${label ?? section.key}” dài hơn ${MAX_FRAME_CHARS.toLocaleString('vi-VN')} ký tự nên file không được nhập. Rút gọn mục này rồi thử lại.`;
+    }
+  }
+  if (!imported.pdca) return null;
+  for (const phase of PDCA_PHASES) {
+    const items = imported.pdca[phase];
+    if (items.length > MAX_ITEMS_PER_PHASE) {
+      return `Pha ${PHASE_NAMES[phase].name} có hơn ${MAX_ITEMS_PER_PHASE.toLocaleString('vi-VN')} mục nên file không được nhập. Chia bớt mục rồi thử lại.`;
+    }
+    const long = items.find((item) => item.text.length > MAX_ITEM_CHARS);
+    if (long) {
+      return `Có mục dài hơn ${MAX_ITEM_CHARS.toLocaleString('vi-VN')} ký tự (“${shortText(long.text, 40)}”) nên file không được nhập. Rút gọn mục này rồi thử lại.`;
+    }
+  }
+  return null;
 }
 
 /** The frame after an import: the sections the file names are replaced (or cleared), the others kept. */
