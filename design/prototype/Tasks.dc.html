@@ -107,7 +107,7 @@ Tạo group</button>
 <div style="display: flex; align-items: center; gap: 12px; padding: 14px 14px 12px">
 <span style="{{g.avatarStyle}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{g.icon}}"></path></svg></span>
 <div style="flex: 1; min-width: 0">
-<div style="font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{g.name}}</div>
+<div title="{{g.name}}" style="font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{g.name}}</div>
 <div style="display: flex; align-items: center; gap: 8px; margin-top: 3px">
 <span style="{{g.kindStyle}}">{{g.kind}}</span>
 <span style="font-size: 11px; color: #8A93A2">{{g.count}}</span>
@@ -123,7 +123,7 @@ Tạo group</button>
 <button type="button" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="{{t.style}}">
 <span style="display: flex; align-items: center; gap: 8px">
 <span style="{{t.dotStyle}}"></span>
-<span style="flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</span>
+<span title="{{t.title}}" style="flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</span>
 <span style="font-size: 11px; font-family: 'JetBrains Mono', monospace; color: #8A93A2">{{t.due}}</span>
 </span>
 <span style="display: flex; align-items: center; gap: 8px; margin-top: 8px">
@@ -168,9 +168,14 @@ Tạo group</button>
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
 <h2 id="plan-title" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">{{sel.title}}</h2>
 <sc-if value="{{sel.hasPlan}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<label title="Thay khung và vòng PDCA bằng nội dung file .md (vd. bản Xuất .md đã sửa) · tạo một phiên bản mới, hoàn tác được" style="position: relative; height: 38px; padding: 0 14px; border-radius: 10px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; box-sizing: border-box">
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12"></path></svg>
+Nhập .md<input type="file" accept=".md,.markdown,.txt" onChange="{{importPlan}}" aria-label="Chọn file plan (.md)" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden"></label>
 <button type="button" onClick="{{toggleMd}}" style="height: 38px; padding: 0 14px; border-radius: 10px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer">
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3"></path></svg>
 {{mdButton}}</button>
+</div>
 </sc-if>
 </div>
 <sc-if value="{{sel.hasPlan}}" hint-placeholder-val="{{true}}">
@@ -183,6 +188,13 @@ Tạo group</button>
 </div>
 </sc-if>
 </div>
+
+<sc-if value="{{importNote.show}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.45); font-size: 12px; color: #F2D08A">
+<span style="flex: 1; min-width: 200px">⚠ {{importNote.text}}</span>
+<button type="button" onClick="{{importNote.close}}" style="height: 32px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid rgba(242,179,61,0.45); color: #F2D08A; font: inherit; font-size: 12px; cursor: pointer">Đóng</button>
+</div>
+</sc-if>
 
 <sc-if value="{{showMdPanel}}" hint-placeholder-val="{{false}}">
 <div style="background: #0A0B0E; border: 1px solid #2F3542; border-radius: 14px; overflow: hidden">
@@ -233,6 +245,7 @@ Tạo group</button>
 <span style="flex: 1; min-width: 220px; font-size: 13px; color: #A0A8B6; line-height: 1.5">Việc này cần theo dõi lâu dài hoặc đo kết quả? Có thể thêm plan bất cứ lúc nào, không bắt buộc.</span>
 <button type="button" onClick="{{createPurpose}}" style="height: 36px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px solid #343A47; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Tạo plan theo template Purpose-driven</button>
 <button type="button" onClick="{{createProblem}}" style="height: 36px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px solid #343A47; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Tạo plan theo template Problem-driven</button>
+<label title="Tạo plan từ file .md: bản Xuất .md của Dev Cockpit, hoặc file markdown có mục khung và danh sách việc" style="position: relative; height: 36px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px solid #343A47; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; box-sizing: border-box">+ Nhập plan có sẵn (.md)<input type="file" accept=".md,.markdown,.txt" onChange="{{importPlan}}" aria-label="Chọn file plan (.md)" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden"></label>
 </div>
 </div>
 </sc-if>
@@ -247,6 +260,13 @@ Tạo group</button>
 </div>
 <sc-if value="{{f.isText}}" hint-placeholder-val="{{true}}">
 <div style="{{f.textStyle}}">{{f.text}}</div>
+</sc-if>
+<sc-if value="{{f.isBullets}}" hint-placeholder-val="{{false}}">
+<ul style="margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #E7E9EE">
+<sc-for list="{{f.bullets}}" as="bl" hint-placeholder-count="2">
+<li>{{bl}}</li>
+</sc-for>
+</ul>
 </sc-if>
 <sc-if value="{{f.isList}}" hint-placeholder-val="{{false}}">
 <ol style="margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #E7E9EE">
@@ -272,7 +292,7 @@ Tạo group</button>
 </div>
 <div style="overflow-x: auto; border-top: 1px solid #232731; background-color: #0D0F13; background-image: radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1.3px); background-size: 22px 22px">
 <div style="position: relative; width: 760px; margin: 0 auto; padding: 18px 0 6px">
-<div style="display: grid; grid-template-columns: repeat(4, 164px); column-gap: 32px; padding: 0 6px; align-items: start">
+<div style="display: grid; grid-template-columns: repeat(4, 164px); column-gap: 32px; padding: 0 6px; align-items: stretch">
 <sc-for list="{{pdca}}" as="ph" hint-placeholder-count="4">
 <div style="{{ph.cardStyle}}">
 <div style="display: flex; align-items: center; gap: 8px">
@@ -297,14 +317,14 @@ Tạo group</button>
 </sc-if>
 <sc-if value="{{it.notEditing}}" hint-placeholder-val="{{true}}">
 <button type="button" onClick="{{it.cycle}}" aria-label="{{it.statusAria}}" style="{{it.markStyle}}">{{it.mark}}</button>
-<button type="button" onClick="{{it.edit}}" aria-label="{{it.editAria}}" style="{{it.textStyle}}">{{it.text}}<sc-if value="{{it.isNew}}" hint-placeholder-val="{{false}}"> <span style="font-size: 9px; font-weight: 700; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 4px; background: rgba(91,155,255,0.2); color: #9CC2FF">MỚI</span></sc-if></button>
+<button type="button" onClick="{{it.edit}}" aria-label="{{it.editAria}}" title="{{it.text}}" style="{{it.textStyle}}"><span style="display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere">{{it.text}}</span><sc-if value="{{it.isNew}}" hint-placeholder-val="{{false}}"> <span style="display: inline-block; margin-top: 3px; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 4px; background: rgba(91,155,255,0.2); color: #9CC2FF">MỚI</span></sc-if></button>
 <button type="button" onClick="{{it.remove}}" aria-label="{{it.removeAria}}" style="width: 20px; height: 20px; flex-shrink: 0; border-radius: 5px; background: transparent; border: 0; color: #6B7385; font: inherit; font-size: 14px; line-height: 1; cursor: pointer">×</button>
 </sc-if>
 </li>
 </sc-for>
 </ul>
 <sc-if value="{{ph.isAdding}}" hint-placeholder-val="{{false}}">
-<span style="display: flex; flex-direction: column; gap: 6px">
+<span style="margin-top: auto; display: flex; flex-direction: column; gap: 6px">
 <input type="text" value="{{addText}}" onChange="{{onAddText}}" aria-label="Nội dung mục mới" placeholder="Mục mới…" style="width: 100%; height: 32px; padding: 0 8px; border-radius: 7px; background: #0D0F13; border: 1px solid #5B9BFF; color: #E7E9EE; font: inherit; font-size: 12px; box-sizing: border-box">
 <span style="display: flex; gap: 6px">
 <button type="button" onClick="{{saveAdd}}" style="height: 28px; padding: 0 10px; border-radius: 6px; background: #5B9BFF; border: 0; color: #0B0D11; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer">Thêm</button>
@@ -313,7 +333,7 @@ Tạo group</button>
 </span>
 </sc-if>
 <sc-if value="{{ph.notAdding}}" hint-placeholder-val="{{true}}">
-<button type="button" onClick="{{ph.startAdd}}" style="height: 30px; border-radius: 8px; background: transparent; border: 1px dashed #343A47; color: #8A93A2; font: inherit; font-size: 12px; cursor: pointer">+ Thêm mục</button>
+<button type="button" onClick="{{ph.startAdd}}" style="margin-top: auto; height: 30px; border-radius: 8px; background: transparent; border: 1px dashed #343A47; color: #8A93A2; font: inherit; font-size: 12px; cursor: pointer">+ Thêm mục</button>
 </sc-if>
 </div>
 </sc-for>
@@ -409,7 +429,7 @@ Tạo group</button>
 <li style="display: flex; gap: 12px">
 <span style="width: 46px; flex-shrink: 0; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #A0A8B6; padding-top: 10px">{{lg.date}}</span>
 <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
-<div style="align-self: flex-start; max-width: 100%; background: #23324D; border-radius: 12px 12px 12px 4px; padding: 9px 12px; font-size: 13px; line-height: 1.5">{{lg.text}}</div>
+<div style="align-self: flex-start; max-width: 100%; background: #23324D; border-radius: 12px 12px 12px 4px; padding: 9px 12px; font-size: 13px; line-height: 1.5; white-space: pre-line">{{lg.text}}</div>
 <div style="background: #1B1F28; border: 1px solid #2A2F3A; border-radius: 10px; padding: 9px 12px">
 <div style="display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #C9B8FF; margin-bottom: 6px">
 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"></path></svg>
@@ -504,20 +524,21 @@ class Component extends DCLogic {
     super(props);
     var n = 0;
     function it(text, st) { n++; return { id: 'i' + n, text: text, st: st, isNew: false }; }
+    function xt(id, text, st) { return { id: id, text: text, st: st, isNew: false }; }
     function hv(v, time, who, label) { return { v: v, time: time, who: who, label: label, snap: null }; }
     this.state = {
       selected: 't3', collapsed: {}, showNewGroup: false, newGroup: '', newGroupKind: 'Department',
       addingTo: null, newTask: '', log: '', updating: false, showMd: false, seq: 100,
-      editing: null, editText: '', adding: null, addText: '', proposal: null, histPage: 0, logPage: 0, taskPages: {}, taskSort: 'todo', logSort: 'desc', histSort: 'desc', navOpen: false,
+      editing: null, editText: '', adding: null, addText: '', proposal: null, histPage: 0, logPage: 0, taskPages: {}, taskSort: 'todo', logSort: 'desc', histSort: 'desc', navOpen: false, importNote: '',
       groups: [
         { id: 'g1', name: 'Phòng Kỹ thuật', kind: 'Department', color: '#7FB2FF', tasks: [
           { id: 't1', title: 'Chuẩn hóa quy trình code review', due: '30/11', st: 'active', plan: { type: 'problem', cycle: 1, phase: 'C', version: 6, session: 'Chuẩn hóa quy trình code review · Planner', file: 'plan_code-review_20261119.md',
-            fields: { problem: 'PR chờ review trung bình 2,5 ngày, nhiều PR phải sửa lại nhiều vòng.', current: 'Chờ review 2,5 ngày · 41% PR sửa từ 3 vòng trở lên', causes: ['Không có checklist review chung', 'Người review không cố định', 'PR quá lớn (trung bình 600 dòng)'], target: 'Chờ review dưới 1 ngày, PR sửa từ 3 vòng dưới 15% trước 31/12' },
-            pdca: { P: [it('Viết checklist review 10 mục', 'done'), it('Luân phiên người review theo tuần', 'done'), it('Giới hạn PR tối đa 400 dòng', 'done')], D: [it('Áp dụng checklist cho team (11/11)', 'done'), it('Bật bot nhắc review sau 24h', 'done')], C: [it('Chờ review: 2,5 → 1,3 ngày', 'done'), it('PR sửa ≥ 3 vòng: 41% → 22%', 'active')], A: [it('Đưa checklist vào template PR', 'todo')] },
-            logs: [{ date: '19/11', text: 'Tổng hợp số liệu 2 tuần áp dụng checklist.', by: 'PLANNER · BẠN ĐÃ DUYỆT', changes: ['+ Check: chờ review còn 1,3 ngày', '→ Chuyển pha sang Check'] }],
+            fields: { problem: 'PR chờ review trung bình 2,5 ngày, nhiều PR phải sửa lại nhiều vòng.', current: 'Chờ review 2,5 ngày\n41% PR sửa từ 3 vòng trở lên', causes: ['Không có checklist review chung', 'Người review không cố định', 'PR quá lớn (trung bình 600 dòng)'], target: 'Chờ review dưới 1 ngày, PR sửa từ 3 vòng dưới 15% trước 31/12' },
+            pdca: { P: [it('Viết checklist review 10 mục', 'done'), it('Luân phiên người review theo tuần', 'done'), it('Giới hạn PR tối đa 400 dòng', 'done'), xt('x1', 'Thống nhất mẫu mô tả PR: mục tiêu, ảnh chụp màn hình, cách test và rủi ro khi release', 'done')], D: [it('Áp dụng checklist cho team (11/11)', 'done'), it('Bật bot nhắc review sau 24h', 'done'), xt('x2', 'Tách PR thanh toán 1.200 dòng thành 4 PR nhỏ (model, API, màn hình, test) để thử giới hạn 400 dòng', 'done'), xt('x3', 'Hướng dẫn 2 bạn mới tự review theo checklist trước khi gửi PR, kèm 3 PR mẫu làm tốt và chưa tốt', 'done')], C: [it('Chờ review: 2,5 → 1,3 ngày', 'done'), it('PR sửa ≥ 3 vòng: 41% → 22%', 'active'), xt('x4', 'So sánh số bình luận trên mỗi PR trước và sau khi dùng checklist để biết checklist có giúp review nhanh hơn không', 'todo')], A: [it('Đưa checklist vào template PR', 'todo')] },
+            logs: [{ date: '19/11', text: 'Tổng hợp số liệu 2 tuần áp dụng checklist.\nChờ review còn 1,3 ngày, PR sửa từ 3 vòng còn 22%.', by: 'PLANNER · BẠN ĐÃ DUYỆT', changes: ['+ Check: chờ review còn 1,3 ngày', '→ Chuyển pha sang Check'] }],
             history: [hv('v6', '19/11 17:40', 'Planner · bạn duyệt', 'Áp dụng 2 thay đổi từ nhật ký 19/11'), hv('v5', '15/11 10:02', 'Bạn', 'Thêm mục Do: Bật bot nhắc review sau 24h')] } },
           { id: 't2', title: 'Onboarding 2 bạn mới tháng 12', due: '05/12', st: 'active', plan: { type: 'purpose', cycle: 1, phase: 'P', version: 2, session: 'Onboarding 2 bạn mới tháng 12 · Planner', file: 'plan_onboarding_20261118.md',
-            fields: { purpose: 'Giúp 2 bạn mới tự tin nhận task thật sau 2 tuần.', beneficiary: 'Thành viên mới và team lead', outcome: 'Mỗi bạn có 1 PR nhỏ được merge trong tuần thứ 2', criteria: 'Khảo sát cuối tuần 2 đạt từ 4/5 · setup môi trường không quá 1 ngày' },
+            fields: { purpose: 'Giúp 2 bạn mới tự tin nhận task thật sau 2 tuần.', beneficiary: 'Thành viên mới và team lead', outcome: 'Mỗi bạn có 1 PR nhỏ được merge trong tuần thứ 2', criteria: 'Khảo sát cuối tuần 2 đạt từ 4/5\nSetup môi trường không quá 1 ngày' },
             pdca: { P: [it('Soạn tài liệu setup môi trường', 'active'), it('Chọn 4 task “good first issue”', 'todo'), it('Phân công buddy', 'todo')], D: [], C: [], A: [] }, logs: [],
             history: [hv('v2', '18/11 14:20', 'Bạn', 'Sửa mục Plan: Phân công buddy'), hv('v1', '18/11 14:05', 'Planner · bạn duyệt', 'Khởi tạo plan Purpose-driven')] } },
           { id: 't7', title: 'Gửi báo cáo tuần cho trưởng phòng', due: '21/11', st: 'todo', plan: null, note: 'Tóm tắt tiến độ 3 task chính và rủi ro.', checks: [] }
@@ -573,6 +594,16 @@ class Component extends DCLogic {
           style: 'height:32px;padding:0 9px;border-radius:8px;font:inherit;font-size:11px;font-weight:600;cursor:pointer;' + (on ? 'background:rgba(91,155,255,0.16);color:#9CC2FF;border:1px solid rgba(91,155,255,0.5)' : 'background:#12141A;color:#C9CED8;border:1px solid #2A2F3A') }; }) } };
     }
     function short(s, k) { return s.length > k ? s.slice(0, k - 1) + '…' : s; }
+    var EMPTY_FRAME = 'Chưa có · nhập nhật ký để session đề xuất nội dung';
+    var IMPORT_EMPTY = 'File không có nội dung plan: cần ít nhất một mục khung (vd. “## Vấn đề”) hoặc một dòng việc (vd. “- [ ] …”).';
+    var TPL = { purpose: 'Purpose-driven', problem: 'Problem-driven' };
+    var DEFS = {
+      problem: [['problem', 'Vấn đề', false, '#FF8F8F'], ['current', 'Hiện trạng (số liệu)', false, '#F2B33D'], ['causes', 'Nguyên nhân gốc', true, '#B3A6FF'], ['target', 'Mục tiêu cải thiện', false, '#5FD49C']],
+      purpose: [['purpose', 'Mục đích (Why)', false, '#7FB2FF'], ['beneficiary', 'Ai được lợi', false, '#B3A6FF'], ['outcome', 'Kết quả mong muốn', false, '#5FD49C'], ['criteria', 'Tiêu chí thành công', false, '#F2B33D']]
+    };
+    // The ideas of a frame section: one per non-empty line, without a leading bullet or number.
+    function ideas(v) { return (Array.isArray(v) ? v : (v ? [v] : [])).join('\n').split('\n').map(function (x) { return x.trim().replace(/^(?:[-*•+]|\d{1,3}[.)])\s+/, '').trim(); }).filter(function (x) { return x; }); }
+    function fold(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
     var ICON = {
       'Department': 'M3 21h18 M5 21V7l8-4v18 M19 21V11l-6-4 M9 9h.01 M9 13h.01 M9 17h.01',
       'Mission': 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
@@ -602,7 +633,7 @@ class Component extends DCLogic {
       var gs = clone(self.state.groups);
       var f = findTask(gs, self.state.selected);
       var p = f.t.plan;
-      var snap = { pdca: clone(p.pdca), phase: p.phase, cycle: p.cycle, type: p.type };
+      var snap = { pdca: clone(p.pdca), phase: p.phase, cycle: p.cycle, type: p.type, fields: clone(p.fields || {}) };
       fn(p, f.t);
       p.version = p.version + 1;
       p.history.unshift({ v: 'v' + p.version, time: clock(), who: who, label: label, snap: snap });
@@ -662,7 +693,7 @@ class Component extends DCLogic {
             barStyle: 'display:block;height:100%;border-radius:999px;width:' + pct + '%;background:' + pc,
             dotStyle: 'display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0;background:' + (t.st === 'active' ? '#7FB2FF;animation:dcpulse 1.6s ease-out infinite' : '#6B7385'),
             style: 'display:block;width:100%;text-align:left;padding:10px 12px;border-radius:11px;font:inherit;color:#E7E9EE;cursor:pointer;box-sizing:border-box;' + (on ? 'background:#1E2633;border:1px solid ' + g.color + ';box-shadow:0 0 0 3px ' + hexA(g.color, 0.2) : 'background:#1B1F28;border:1px solid #2A2F3A'),
-            pick: function () { self.setState({ selected: t.id, showMd: false, log: '', editing: null, adding: null, taskPages: shownPages, histPage: 0, logPage: 0, logFrom: '', logTo: '', histFrom: '', histTo: '' }); }
+            pick: function () { self.setState({ selected: t.id, importNote: '', showMd: false, log: '', editing: null, adding: null, taskPages: shownPages, histPage: 0, logPage: 0, logFrom: '', logTo: '', histFrom: '', histTo: '' }); }
           };
         })
       };
@@ -699,15 +730,12 @@ class Component extends DCLogic {
     var frame = [];
     if (plan) {
       var F = plan.fields || {};
-      var defs = plan.type === 'problem'
-        ? [['problem', 'Vấn đề', false, '#FF8F8F'], ['current', 'Hiện trạng (số liệu)', false, '#F2B33D'], ['causes', 'Nguyên nhân gốc', true, '#B3A6FF'], ['target', 'Mục tiêu cải thiện', false, '#5FD49C']]
-        : [['purpose', 'Mục đích (Why)', false, '#7FB2FF'], ['beneficiary', 'Ai được lợi', false, '#B3A6FF'], ['outcome', 'Kết quả mong muốn', false, '#5FD49C'], ['criteria', 'Tiêu chí thành công', false, '#F2B33D']];
-      frame = defs.map(function (d, i) {
-        var val = F[d[0]];
-        var has = d[2] ? !!(val && val.length) : !!val;
+      frame = DEFS[plan.type].map(function (d, i) {
+        var L = ideas(F[d[0]]);
+        var has = L.length > 0, isList = d[2] && has, isBullets = !d[2] && L.length > 1;
         return {
-          num: String(i + 1), label: d[1], isList: d[2] && has, isText: !(d[2] && has),
-          list: d[2] && has ? val : [], text: has && !d[2] ? val : 'Chưa có · nhập nhật ký để session đề xuất nội dung',
+          num: String(i + 1), label: d[1], isList: isList, isBullets: isBullets, isText: !isList && !isBullets,
+          list: isList ? L : [], bullets: isBullets ? L : [], text: has ? L[0] : EMPTY_FRAME,
           textStyle: 'font-size:13px;line-height:1.55;' + (has ? 'color:#E7E9EE' : 'color:#6B7385;font-style:italic'),
           numStyle: 'width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:JetBrains Mono,monospace;color:' + d[3] + ';background:' + hexA(d[3], 0.15),
           style: 'background:linear-gradient(180deg,#1A1E27 0%,#15181F 100%);border:1px solid #262A33;border-left:3px solid ' + d[3] + ';border-radius:12px;padding:12px 14px'
@@ -737,7 +765,7 @@ class Component extends DCLogic {
               statusAria: 'Trạng thái: ' + STLABEL[x.st] + '. Bấm để đổi', editAria: 'Sửa: ' + x.text, removeAria: 'Xóa: ' + x.text,
               markStyle: 'width:18px;height:18px;margin-top:1px;padding:0;border-radius:50%;flex-shrink:0;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:10px;font-weight:700;cursor:pointer;border:0;color:' + m[1] + ';background:' + m[2] + m[3],
               textStyle: 'flex:1;min-width:0;padding:0;background:transparent;border:0;text-align:left;font:inherit;font-size:12px;line-height:1.45;cursor:text;color:' + (x.st === 'done' ? '#C9CED8' : '#E7E9EE'),
-              rowStyle: 'display:flex;align-items:flex-start;gap:7px;' + (x.isNew ? 'background:rgba(91,155,255,0.08);border:1px solid rgba(91,155,255,0.35);border-radius:7px;padding:5px 6px;margin:0 -6px;' : ''),
+              rowStyle: 'display:flex;align-items:flex-start;gap:7px;border-radius:7px;padding:5px 6px;margin:0 -6px;' + (x.isNew ? 'background:rgba(91,155,255,0.08);border:1px solid rgba(91,155,255,0.35)' : 'background:#161920;border:1px solid #2A2F3A'),
               cycle: function () { mutate('Đổi trạng thái (' + p.name + '): ' + short(x.text, 40) + ' → ' + STLABEL[NEXT[x.st]], 'Bạn', function (pl) { pl.pdca[k].forEach(function (y) { if (y.id === x.id) y.st = NEXT[y.st]; }); }); },
               edit: function () { self.setState({ editing: x.id, editText: x.text, adding: null }); },
               remove: function () { mutate('Xóa mục ' + p.name + ': ' + short(x.text, 40), 'Bạn', function (pl) { pl.pdca[k] = pl.pdca[k].filter(function (y) { return y.id !== x.id; }); }); }
@@ -895,6 +923,7 @@ class Component extends DCLogic {
       frame.forEach(function (f) {
         L.push('## ' + f.label);
         if (f.isList) f.list.forEach(function (x, i) { L.push((i + 1) + '. ' + x); });
+        else if (f.isBullets) f.bullets.forEach(function (x) { L.push('- ' + x); });
         else L.push(f.text);
         L.push('');
       });
@@ -909,7 +938,9 @@ class Component extends DCLogic {
       L.push('## Nhật ký');
       if (!plan.logs.length) L.push('_Chưa có nhật ký_');
       plan.logs.forEach(function (lg) {
-        L.push('- **' + lg.date + '** · ' + lg.text);
+        var ll = lg.text.split('\n');
+        L.push('- **' + lg.date + '** · ' + ll[0].trim());
+        ll.slice(1).forEach(function (x) { if (x.trim()) L.push('  ' + x.trim()); });
         lg.changes.forEach(function (c) { L.push('  - ' + c); });
       });
       L.push('');
@@ -927,6 +958,69 @@ class Component extends DCLogic {
       var f = findTask(gs, self.state.selected);
       fn(f.t);
       self.setState(Object.assign({ groups: gs }, extra || {}));
+    }
+    // Reads a plan written as markdown: the "Xuất .md" form, or any file with frame headings and task lines.
+    function readPlan(md) {
+      var NAMES = {}, r = { type: null, cycle: null, phase: null, fields: {}, pdca: null }, ph = { P: [], D: [], C: [], A: [] }, loose = [], saw = false, at = { loose: true };
+      ['problem', 'purpose'].forEach(function (t) { DEFS[t].forEach(function (d) { [d[1], d[1].split(' (')[0], d[0]].forEach(function (n) { NAMES[fold(n)] = { frame: { type: t, key: d[0] } }; }); }); });
+      ORDER.forEach(function (k) { [PH[k].name, PH[k].vn, PH[k].name + ' (' + PH[k].vn + ')'].forEach(function (n) { NAMES[fold(n)] = { phase: k }; }); });
+      md.replace(/^﻿/, '').split(/\r?\n/).forEach(function (line) {
+        var h = line.match(/^(#{1,6})\s+(.+?)\s*$/);
+        if (h) {
+          var n = fold(h[2]), hit = h[1].length > 1 ? NAMES[n] : null, c = n.match(/^pdca\b.*\bchu ky (\d+)/);
+          if (c) r.cycle = +c[1];
+          if (hit && hit.frame) { at = { frame: hit.frame.key }; r.fields[hit.frame.key] = r.fields[hit.frame.key] || { type: hit.frame.type, lines: [] }; }
+          else if (hit) { at = { phase: hit.phase }; saw = true; }
+          else at = /^(nhat ky|lich su phien ban)$/.test(n) ? {} : { loose: true };
+          return;
+        }
+        if (line.charAt(0) === '>') {
+          var q = fold(line), m1 = q.match(/\btemplate (purpose|problem) driven\b/), m2 = q.match(/\bchu ky (\d+)/), m3 = q.match(/\bpha (plan|do|check|act)\b/);
+          if (m1) r.type = m1[1];
+          if (m2) r.cycle = +m2[1];
+          if (m3) r.phase = { plan: 'P', do: 'D', check: 'C', act: 'A' }[m3[1]];
+          return;
+        }
+        if (at.frame) { if (line.trim() && line.trim() !== EMPTY_FRAME) r.fields[at.frame].lines.push(line.trim()); return; }
+        var m = line.match(/^\s*(?:[-*+•]|\d{1,3}[.)])\s+(?:\[([ xX])\]\s+)?(.*\S)\s*$/);
+        if (!m || !(at.phase || at.loose)) return;
+        var text = m[2], st = m[1] && m[1] !== ' ' ? 'done' : 'todo';
+        if (/\s*_?\(đang làm\)_?$/.test(text)) { text = text.replace(/\s*_?\(đang làm\)_?$/, ''); if (st !== 'done') st = 'active'; }
+        (at.phase ? ph[at.phase] : loose).push({ text: text, st: st });
+      });
+      Object.keys(r.fields).forEach(function (k) { r.fields[k].lines = ideas(r.fields[k].lines); });
+      if (saw || loose.length) r.pdca = { P: ph.P.concat(loose), D: ph.D, C: ph.C, A: ph.A };
+      var types = Object.keys(r.fields).map(function (k) { return r.fields[k].type; }).filter(function (t, i, a) { return a.indexOf(t) === i; });
+      if (!r.type && types.length === 1) r.type = types[0];
+      return r;
+    }
+    function importPlan(e) {
+      var input = e.target, file = input.files && input.files[0];
+      input.value = '';
+      if (!file) return;
+      if (file.size > 200000) { self.setState({ importNote: 'File lớn hơn 200 KB, không phải file plan' }); return; }
+      file.text().then(function (md) {
+        var r = readPlan(md);
+        if (!Object.keys(r.fields).length && !r.pdca) { self.setState({ importNote: IMPORT_EMPTY }); return; }
+        var gs = clone(self.state.groups), f = findTask(gs, self.state.selected), p = f.t.plan;
+        if (p && r.type && r.type !== p.type) { self.setState({ importNote: 'File là plan ' + TPL[r.type] + ', plan của task này là ' + TPL[p.type] + '. Template không đổi sau khi tạo.' }); return; }
+        var type = p ? p.type : (r.type || 'purpose'), fields = p ? clone(p.fields || {}) : {}, s = self.state.seq;
+        DEFS[type].forEach(function (d) { var x = r.fields[d[0]]; if (!x || x.type !== type) return; if (!x.lines.length) delete fields[d[0]]; else fields[d[0]] = d[2] ? x.lines : x.lines.join('\n'); });
+        function items(k) { return r.pdca[k].map(function (x, i) { return { id: 'm' + s + k + i, text: x.text, st: x.st, isNew: false }; }); }
+        var next = { fields: fields, pdca: r.pdca ? { P: items('P'), D: items('D'), C: items('C'), A: items('A') } : (p ? p.pdca : { P: [], D: [], C: [], A: [] }), phase: r.phase || (p ? p.phase : 'P'), cycle: r.cycle || (p ? p.cycle : 1) };
+        var label = 'Nhập plan từ ' + short(file.name, 60);
+        if (!p) {
+          f.t.st = 'active';
+          f.t.plan = { type: type, cycle: next.cycle, phase: next.phase, version: 1, session: f.t.title + ' · Planner', file: 'plan_<mô-tả>_20261120.md', fields: next.fields, pdca: next.pdca, logs: [], history: [{ v: 'v1', time: clock(), who: 'Bạn', label: label, snap: null }] };
+          self.setState({ groups: gs, seq: s + 1, importNote: '' });
+          return;
+        }
+        function key(x) { return JSON.stringify([x.phase, x.cycle, DEFS[type].map(function (d) { return ideas((x.fields || {})[d[0]]); }), ORDER.map(function (k) { return x.pdca[k].map(function (y) { return [y.text, y.st]; }); })]); }
+        if (key(next) === key(p)) { self.setState({ importNote: 'Plan trong file giống plan hiện tại, không có gì để nhập' }); return; }
+        // The file replaces the plan, so a proposal that was waiting for it is dropped.
+        var P1 = self.state.proposal;
+        mutate(label, 'Bạn', function (pl) { pl.fields = next.fields; pl.pdca = next.pdca; pl.phase = next.phase; pl.cycle = next.cycle; }, { importNote: '', seq: s + 1, proposal: P1 && P1.taskId === self.state.selected ? null : P1 });
+      }, function () { self.setState({ importNote: 'Không đọc được file' }); });
     }
     var SPT = { todo: ['Chưa làm', '#8A93A2'], active: ['Đang làm', '#7FB2FF'], done: ['Xong', '#4CC38A'] };
     var plainTabs = plan ? [] : ['todo', 'active', 'done'].map(function (k) {
@@ -983,7 +1077,7 @@ class Component extends DCLogic {
         var p = f.t.plan;
         var top = p.history[0];
         if (!top || !top.snap) return;
-        p.pdca = top.snap.pdca; p.phase = top.snap.phase; p.cycle = top.snap.cycle; p.type = top.snap.type;
+        p.pdca = top.snap.pdca; p.phase = top.snap.phase; p.cycle = top.snap.cycle; p.type = top.snap.type; p.fields = top.snap.fields || p.fields;
         p.version = p.version + 1;
         p.history[0] = { v: top.v, time: top.time, who: top.who, label: top.label + ' (đã hoàn tác)', snap: null };
         p.history.unshift({ v: 'v' + p.version, time: clock(), who: 'Bạn', label: 'Hoàn tác ' + top.v, snap: null });
@@ -1014,6 +1108,8 @@ class Component extends DCLogic {
       createPurpose: createPlan('purpose'), createProblem: createPlan('problem'),
       showMdPanel: !!plan && st.showMd, mdText: mdText, mdFile: mdFile, mdButton: st.showMd ? 'Ẩn bản .md' : 'Xuất .md',
       toggleMd: function () { self.setState({ showMd: !self.state.showMd }); },
+      importNote: { show: !!st.importNote, text: st.importNote || '', close: function () { self.setState({ importNote: '' }); } },
+      importPlan: importPlan,
       submitLog: submitLog,
       submitLabel: st.updating ? 'Session đang đọc nhật ký…' : 'Gửi cho session',
       submitStyle: 'height:44px;padding:0 18px;border-radius:10px;border:0;font:inherit;font-size:14px;font-weight:600;cursor:pointer;' + (st.updating ? 'background:#262B36;color:#9CC2FF' : 'background:#5B9BFF;color:#0B0D11;box-shadow:0 10px 24px -12px rgba(91,155,255,0.8)')
