@@ -35,6 +35,24 @@ describe('local-only guard', () => {
     expect(await status({ host: '127.0.0.1:4000', origin: 'http://evil.example:5173' }, dev)).toBe(403);
   });
 
+  it('compares the whole dev origin, not only its port', async () => {
+    const dev = 'http://127.0.0.1:5173';
+    for (const origin of [
+      'https://127.0.0.1:5173',
+      'http://[::1]:5173',
+      'http://localhost:5173.evil.example',
+    ]) {
+      expect(await status({ host: '127.0.0.1:4000', origin }, dev), origin).toBe(403);
+    }
+    // A dev origin written with [::1] is trusted as written and not under another spelling.
+    expect(await status({ host: '127.0.0.1:4000', origin: 'http://[::1]:5173' }, 'http://[::1]:5173')).toBe(
+      200,
+    );
+    expect(
+      await status({ host: '127.0.0.1:4000', origin: 'http://127.0.0.1:5173' }, 'http://[::1]:5173'),
+    ).toBe(403);
+  });
+
   it('accepts a request without an Origin', async () => {
     expect(await status({ host: '127.0.0.1:4000' })).toBe(200);
   });
