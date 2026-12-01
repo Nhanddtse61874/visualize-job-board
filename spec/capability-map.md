@@ -32,6 +32,7 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | Agent & phase: một dòng ASSIST cho mỗi lần Trợ lý chạy | Câu hỏi chat của Trợ lý dùng chung một session trong ngày, nên là một dòng ASSIST cho mỗi session | Bạn yêu cầu (22/11/2026) |
 | "Đổi thư mục" và "+ Thêm team" chưa vẽ thứ mở ra (bản đầu dùng hộp thoại chọn thư mục của Windows) | Popup "Chọn thư mục" trong trang: ô đường dẫn, lên thư mục cha, ổ đĩa, thư mục con, tạo thư mục; đã vẽ vào `Settings.dc.html` ngày 01/12/2026 | KAN-19: hộp thoại Windows mở phía sau trình duyệt và giữ request tới khi đóng, bấm nhiều lần làm treo dashboard (bạn yêu cầu 01/12/2026, KAN-19) |
 | Jira: khung "Ticket & pipeline agent" và khung "Bảng" riêng, bảng lồng sub-task trong thẻ ticket cha | Một khung "Ticket" với nút "Cách xem: Danh sách | Bảng" (mặc định Danh sách, `?view=board`); Danh sách nhóm cha → sub-task kèm tiến độ, dòng ngữ cảnh cho ticket cha bị lọc, "Gập tất cả"; Bảng cho mỗi sub-task một thẻ ở cột trạng thái của nó; "Đi tới mục" còn mục "Ticket". Đã sửa `Jira.dc.html`; canvas cần được chép tay theo bản này | Bạn yêu cầu 01/12/2026, KAN-24 |
+| Danh sách phân trang không có ô sắp xếp; Lịch họp xếp muộn → sớm và mở ở trang 1 | Không phải điểm lệch: design đã sửa trước (Meetings, Agents, Grade, Tasks `.dc.html`): ô "Sắp xếp" ở 6 danh sách, Lịch họp mặc định "Sớm → muộn" và mở ở trang bắt đầu từ hôm nay, task "Cần làm trước" | Bạn yêu cầu (KAN-25, 01/12/2026) |
 
 ## Giả định chưa được xác nhận
 

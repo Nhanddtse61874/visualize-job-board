@@ -14,7 +14,7 @@ Màn hình "Agent & phase": các lần chạy của plugin AIDD theo team và c�
 
 ### `agent-runs`
 
-- **Danh sách lần chạy:** ticket cha gom các sub-task, mỗi sub-task là một lần chạy; lần chạy của Supervisor / Scribe / Planner / Assistant lấy từ sổ `own-runs`. Tìm kiếm, lọc ngày, khoảng nhanh và phân trang làm ở trình duyệt như trong design.
+- **Danh sách lần chạy:** ticket cha gom các sub-task, mỗi sub-task là một lần chạy; lần chạy của Supervisor / Scribe / Planner / Assistant lấy từ sổ `own-runs`. Tìm kiếm, lọc ngày, khoảng nhanh, sắp xếp ("Mới nhất trước" mặc định / "Cũ nhất trước") và phân trang làm ở trình duyệt như trong design.
 - **Lần chạy đang chọn:** đồ thị phase (node, cạnh bàn giao, vòng trả về, START / END), thẻ bàn giao và nút "Mở session để xác nhận", dòng thời gian bàn giao, bảng session (chỉ số, tab Chat / Bàn giao / Thông tin).
 - **Cho module sau dùng** (chưa làm phần hiển thị): số phase đang chạy (đã nối vào thanh điều hướng), thẻ "Phase đang chạy" (`active`) và trạng thái agent theo ticket (`tickets`) trong `GET /api/agent-runs`, sự kiện `agent-runs.notice` (phase xong / chờ bạn xác nhận / phase lỗi).
 

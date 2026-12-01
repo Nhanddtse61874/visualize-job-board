@@ -20,6 +20,7 @@ Mọi việc của agent chạy nền; màn hình nhận kết quả qua sự ki
 
 ## Quyết định cho những chỗ design không định nghĩa
 
+- **Danh sách 1on1:** 2 buổi một trang, lọc ngày, sắp xếp "Mới nhất trước" (mặc định) / "Cũ nhất trước"; chấm sáng luôn ở buổi mới nhất; lưu buổi mới thì mở trang có buổi đó (KAN-25).
 - **Tiêu chí là dữ liệu:** lần chạy đầu ghi nội dung mẫu của design ra `grade-criteria.json`; từ đó luôn đọc từ file này. File sai dạng thì dùng lại nội dung mẫu. Dòng "nội dung tiêu chí đang là mẫu" chỉ hiện khi nội dung còn đúng là mẫu. Hai tab cố định (`org`, `prod`); tên, topic, level, track thay được. Danh sách track và level trong form thêm member lấy từ file.
 - **Kỳ:** tính từ ngày hiện tại. Kết quả đánh giá, trao đổi và số thứ tự lần chạy tính theo kỳ; điểm, mục tiêu và note không theo kỳ vì design không có chỗ đổi kỳ cho chúng. Tab kỳ của phần liên kết là kỳ hiện tại và kỳ trước.
 - **Chưa đánh giá lần nào:** chip ghi "Chưa có lần đánh giá nào"; mọi yêu cầu ở trạng thái "Chưa đạt".

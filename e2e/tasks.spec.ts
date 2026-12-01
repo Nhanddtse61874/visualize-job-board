@@ -31,6 +31,13 @@ const historyList = (page: Page) =>
     .filter({ has: page.getByLabel('Từ ngày') })
     .last();
 
+const logList = (page: Page) =>
+  page
+    .locator('div')
+    .filter({ has: page.getByRole('heading', { level: 3, name: 'Nhật ký hằng ngày' }) })
+    .filter({ has: page.getByLabel('Từ ngày') })
+    .last();
+
 test.describe('demo data', () => {
   test('shows the screen of the design', async ({ page }) => {
     await page.goto(`${demo.url}/tasks`);
@@ -203,6 +210,29 @@ test.describe('demo data', () => {
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Tải về máy (.md)' }).click();
     expect((await download).suggestedFilename()).toBe('plan-giam-thoi-gian-vao-lobby-duoi-1-giay.md');
+  });
+
+  test('sorts the tasks of each group, the daily log and the versions', async ({ page }) => {
+    await page.goto(`${demo.url}/tasks`);
+    const groups = page.getByRole('region', { name: 'Group & task' });
+    const due = groups.getByRole('button', {
+      name: /^(Chuẩn hóa quy trình code review|Onboarding 2 bạn mới tháng 12|Gửi báo cáo tuần cho trưởng phòng)/,
+    });
+    await expect(groups.getByLabel('Sắp xếp')).toHaveValue('todo');
+    await expect(due).toHaveText([/^Gửi báo cáo/, /^Chuẩn hóa/, /^Onboarding/]);
+    await groups.getByLabel('Sắp xếp').selectOption('added');
+    await expect(due).toHaveText([/^Chuẩn hóa/, /^Onboarding/, /^Gửi báo cáo/]);
+
+    await logList(page).getByLabel('Sắp xếp').selectOption('asc');
+    await expect(logList(page).locator('ol > li')).toHaveText([/^18\/11/, /^19\/11/]);
+
+    await historyList(page).getByLabel('Sắp xếp').selectOption('asc');
+    await expect(historyList(page).locator('ol > li:not([aria-hidden="true"])')).toHaveText([
+      /^v11/,
+      /^v12/,
+      /^v13/,
+      /^v14/,
+    ]);
   });
 
   test('a daily log becomes a proposal that is edited, applied, undone and refreshed', async ({ page }) => {
@@ -484,5 +514,34 @@ test.describe('real data', () => {
     const exported = path.join(real.home, 'exports', 'plan-giam-thoi-gian-build.md');
     await expect.poll(() => existsSync(exported)).toBe(true);
     expect(readFileSync(exported, 'utf8')).toContain('## PDCA · Chu kỳ 2');
+  });
+
+  test('a task added to a full group shows on its page, selected', async ({ page }) => {
+    await page.goto(`${real.url}/tasks`);
+    await page.getByRole('button', { name: 'Tạo group' }).click();
+    await page.getByLabel('Tên group').fill('Hàng chờ');
+    await page.getByRole('button', { name: 'Tạo', exact: true }).click();
+    const groups = page.getByRole('region', { name: 'Group & task' });
+    // The card of the new group: the innermost block with its toggle and its add form or add button.
+    const card = groups
+      .locator('div')
+      .filter({ has: page.getByRole('button', { name: 'Thu gọn Hàng chờ' }) })
+      .filter({
+        has: page.getByLabel('Tên task mới').or(page.getByRole('button', { name: '+ Thêm task vào group' })),
+      })
+      .last();
+    for (let n = 1; n <= 5; n++) {
+      const title = `Việc ${n}`;
+      // A new group opens with its add form; later tasks need the button.
+      if (n > 1) await card.getByRole('button', { name: '+ Thêm task vào group' }).click();
+      await page.getByLabel('Tên task mới').fill(title);
+      await groups.getByRole('button', { name: 'Thêm', exact: true }).click();
+      await expect(page.getByRole('button', { name: new RegExp(`^${title}`) })).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      );
+    }
+    await expect(card.getByText('Task 5–5 / 5')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Việc 1/ })).toHaveCount(0);
   });
 });

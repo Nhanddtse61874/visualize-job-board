@@ -106,7 +106,8 @@ test.describe('demo data', () => {
     await expect(
       row(page, 'Daily standup').getByRole('button', { name: 'Bỏ qua log', exact: true }),
     ).toBeVisible();
-    await expect(list(page).getByText('Hiển thị 1–8 / 29')).toBeVisible();
+    await expect(list(page).getByText('Hiển thị 22–29 / 29')).toBeVisible();
+    await expect(list(page).getByLabel('Sắp xếp')).toHaveValue('asc');
     for (const label of ['Tuần này', 'Tháng 11', 'Tháng 10', 'Cả kỳ']) {
       await expect(list(page).getByRole('button', { name: label, exact: true })).toBeVisible();
     }
@@ -316,25 +317,40 @@ test.describe('demo data', () => {
     ).toHaveCount(0);
   });
 
-  test('pages through the list', async ({ page }) => {
+  test('opens the list at today, pages through it and sorts it both ways', async ({ page }) => {
     await page.goto(`${demo.url}/meetings`);
-    await list(page).getByRole('button', { name: 'Trang 2', exact: true }).click();
-    await expect(list(page).getByText('Hiển thị 9–16 / 29')).toBeVisible();
-    await expect(list(page).getByRole('button', { name: 'Trang 2', exact: true })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    await expect(list(page).getByText('Sprint Review 22')).toBeVisible();
+    const rows = list(page).getByRole('button', { name: /^\d{2}\/\d{2}/ });
+    const pageButton = (n: number) => list(page).getByRole('button', { name: `Trang ${n}`, exact: true });
 
-    await list(page).getByRole('button', { name: 'Trang sau' }).click();
-    await list(page).getByRole('button', { name: 'Trang sau' }).click();
-    await expect(list(page).getByText('Hiển thị 25–29 / 29')).toBeVisible();
+    // The page that starts at today's first meeting, not the far end of the period.
+    await expect(list(page).getByText('Hiển thị 22–29 / 29')).toBeVisible();
+    await expect(pageButton(4)).toHaveAttribute('aria-current', 'page');
+    await expect(rows).toHaveCount(8);
+    await expect(rows.first()).toContainText('20/11');
+    await expect(rows.first()).toContainText('Daily standup');
+    await expect(rows.last()).toContainText('Demo khách hàng v2');
+
+    await list(page).getByRole('button', { name: 'Trang trước' }).click();
+    await expect(list(page).getByText('Hiển thị 14–21 / 29')).toBeVisible();
+    await expect(list(page).getByText('Sprint Review 22')).toBeVisible();
+    await pageButton(1).click();
+    await expect(list(page).getByText('Hiển thị 1–5 / 29')).toBeVisible();
     await expect(list(page).getByText('Tháng 10/2026 · 3 cuộc họp')).toBeVisible();
     await expect(list(page).getByText('Tháng 11/2026 · 2 cuộc họp')).toBeVisible();
 
-    // Changing the filter returns to the first page.
+    // Changing the filter returns to the page that starts at today.
     await page.getByRole('tab', { name: 'Đã có log 16' }).click();
-    await expect(list(page).getByText('Hiển thị 1–8 / 16')).toBeVisible();
+    await expect(list(page).getByText('Hiển thị 9–16 / 16')).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Tất cả 29' }).click();
+    await list(page).getByLabel('Sắp xếp').selectOption('desc');
+    await expect(list(page).getByText('Hiển thị 5–12 / 29')).toBeVisible();
+    await expect(pageButton(2)).toHaveAttribute('aria-current', 'page');
+    await expect(rows.first()).toContainText('Tech sync · kiến trúc thông báo');
+    await expect(rows.nth(3)).toContainText('Daily standup');
+    await pageButton(1).click();
+    await expect(list(page).getByText('Hiển thị 1–4 / 29')).toBeVisible();
+    await expect(rows.first()).toContainText('Demo khách hàng v2');
   });
 
   test('the banner leads to the meeting that needs a manual upload', async ({ page }) => {

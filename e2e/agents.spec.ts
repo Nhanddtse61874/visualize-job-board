@@ -381,6 +381,14 @@ test.describe('demo data', () => {
     await expect(runRow(page, /PROJ-120 · Lobby realtime cơ bản/)).toContainText('28/10');
     await expect(runs.getByRole('button', { name: 'Trang 3' })).toHaveAttribute('aria-current', 'page');
 
+    // Sorting flips the whole list and goes back to the first page.
+    await runs.getByLabel('Sắp xếp').selectOption('asc');
+    await expect(runs.getByText('Hiển thị 1–5 / 12')).toBeVisible();
+    await expect(runRow(page, /PROJ-120 · Lobby realtime cơ bản/)).toBeVisible();
+    await expect(runRow(page, /PROJ-142 · Refactor lobby socket handlers/)).toHaveCount(0);
+    await runs.getByLabel('Sắp xếp').selectOption('desc');
+    await expect(runRow(page, /PROJ-120 · Lobby realtime cơ bản/)).toHaveCount(0);
+
     // Search by a parent ticket's title keeps its sub-tasks and goes back to the first page.
     await runs.getByLabel('Tìm').fill('lobby realtime v2');
     await expect(runs.getByRole('button', { name: 'Xem session Team Lead của PROJ-140' })).toBeVisible();

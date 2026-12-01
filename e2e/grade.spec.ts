@@ -326,6 +326,13 @@ test.describe('demo data', () => {
     await page.getByRole('button', { name: 'Trang 2' }).click();
     await expect(page.getByText('05/11/2026')).toBeVisible();
     await expect(page.getByText('Buổi 1on1 3–3 / 3')).toBeVisible();
+
+    // Oldest first: the saved one moves to the last page.
+    const oneOnOne = page.getByRole('complementary', { name: '1on1 · Minh Anh' });
+    await oneOnOne.getByLabel('Sắp xếp').selectOption('asc');
+    await expect(page.getByText('Buổi 1on1 1–2 / 3')).toBeVisible();
+    await expect(page.getByText('05/11/2026')).toBeVisible();
+    await expect(page.getByText('20/11/2026')).toHaveCount(0);
   });
 
   test('"Phân loại" empties the inbox into the folders', async ({ page }) => {
