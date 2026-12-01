@@ -541,4 +541,12 @@ describe('JiraService', () => {
     expect(app.clock.now().getTime() - new Date(synced?.lastSyncAt ?? 0).getTime()).toBe(120_000);
     expect(await app.jira.refresh()).toEqual(issues);
   });
+
+  it('stamps a sync with the time of the clock', async () => {
+    const jiraSource: JiraSource = { listMyIssues: async () => [] };
+    const app = await start({ demo: true, jiraSource });
+    await app.jira.refresh();
+    const synced = app.sync.list().find((source) => source.id === 'jira');
+    expect(synced?.lastSyncAt).toBe(app.clock.now().toISOString());
+  });
 });

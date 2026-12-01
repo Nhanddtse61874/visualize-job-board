@@ -136,7 +136,7 @@ export class JiraService {
     try {
       const issues = await this.source.listMyIssues({ interactive });
       this.integrations.report({ id: 'jira', state: 'ok' });
-      this.replace(issues, new Date());
+      this.replace(issues, this.clock.now());
       return issues;
     } catch (error) {
       const known = error instanceof JiraSourceError;

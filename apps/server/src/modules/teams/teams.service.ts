@@ -1,4 +1,5 @@
 import type { Team, TeamAgent } from '@dev-cockpit/shared';
+import type { Clock } from '../../clock.js';
 import type { DbHandle, Migration } from '../../db/database.js';
 import type { EventBus } from '../../realtime/event-bus.js';
 import { toDisplayPath } from '../../storage/display.js';
@@ -66,6 +67,7 @@ export class TeamsService {
     private readonly db: DbHandle,
     private readonly bus: EventBus,
     private readonly system: SystemBridge,
+    private readonly clock: Clock,
   ) {}
 
   private rows(): StoredTeam[] {
@@ -126,13 +128,13 @@ export class TeamsService {
       repos: [],
       flow: scan.flow,
       agents: scan.agents,
-      scannedAt: new Date().toISOString(),
+      scannedAt: this.clock.now().toISOString(),
     });
     return this.changed();
   }
 
   /** "Quét lại plugin": reads the plugin folder again. */
-  rescan(id: string, now: Date = new Date()): Team[] {
+  rescan(id: string, now: Date = this.clock.now()): Team[] {
     const team = this.find(id);
     const scan = scanPlugin(team.pluginDir);
     this.db
