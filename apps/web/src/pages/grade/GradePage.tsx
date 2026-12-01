@@ -1,14 +1,15 @@
 import { periodOf, type GradeSources, type GradeState } from '@dev-cockpit/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { useAppInfo } from '../../app/AppInfo';
-import { api } from '../../lib/api';
+import { ApiError, api } from '../../lib/api';
 import { useEvent } from '../../lib/realtime';
 import { useResource } from '../../lib/use-resource';
 import { GradeContent } from './GradeContent';
 import { INITIAL_GRADE_UI, buildGradeView, type GradeActions, type GradeUiState } from './grade.view';
 
 const NO_SOURCES: GradeSources = { plan: [], log: [], note: [] };
-/** A note is saved this long after the last keystroke. */
+/** A note is saved this long after the last keystroke (a topic note and a requirement note alike). */
 const NOTE_SAVE_MS = 400;
 
 /** "Grade roles": loads the state, keeps it current, and turns actions into API calls. */
@@ -17,6 +18,7 @@ export function GradePage() {
   const grade = useResource('/api/grade', 'grade.changed');
   const logs = useResource('/api/logs', 'logs.changed');
   const [ui, setUi] = useState<GradeUiState>(INITIAL_GRADE_UI);
+  const navigate = useNavigate();
 
   const linkPeriod = ui.linkPeriod ?? grade.data?.period.id ?? periodOf(now()).id;
   const sources = useResource<GradeSources>(`/api/grade/sources?period=${linkPeriod}`);
@@ -40,30 +42,31 @@ export function GradePage() {
     },
     [setData],
   );
-  /** Notes typed but not saved yet, by topic id. */
-  const pendingNotes = useRef(new Map<string, { text: string; timer: ReturnType<typeof setTimeout> }>());
+  /** Notes typed but not saved yet, by `note:<topic id>` or `req:<requirement key>`. */
+  const pendingSaves = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; flush: () => void }>());
 
-  const saveNote = useCallback(
-    (topicId: string): void => {
-      const pending = pendingNotes.current.get(topicId);
-      if (!pending) return;
-      clearTimeout(pending.timer);
-      pendingNotes.current.delete(topicId);
-      api
-        .put<GradeState>(`/api/grade/notes/${encodeURIComponent(topicId)}`, { text: pending.text })
-        .then(setGrade)
-        .catch(() => undefined);
-    },
-    [setGrade],
-  );
+  /** Saves `save` after the last keystroke; typing again in the same note starts the wait over. */
+  const saveLater = useCallback((id: string, save: () => void): void => {
+    const pending = pendingSaves.current;
+    const previous = pending.get(id);
+    if (previous) clearTimeout(previous.timer);
+    const flush = (): void => {
+      const entry = pending.get(id);
+      if (!entry) return;
+      clearTimeout(entry.timer);
+      pending.delete(id);
+      save();
+    };
+    pending.set(id, { timer: setTimeout(flush, NOTE_SAVE_MS), flush });
+  }, []);
 
   // Leaving the screen saves what is still being typed.
   useEffect(() => {
-    const pending = pendingNotes.current;
+    const pending = pendingSaves.current;
     return () => {
-      for (const topicId of [...pending.keys()]) saveNote(topicId);
+      for (const entry of [...pending.values()]) entry.flush();
     };
-  }, [saveNote]);
+  }, []);
 
   const actions = useMemo<GradeActions>(() => {
     const change = (change: Partial<GradeUiState>): void => setUi((state) => ({ ...state, ...change }));
@@ -88,9 +91,48 @@ export function GradePage() {
         send(api.put<GradeState>(`${member(memberId)}/scores/${encodeURIComponent(topicId)}`, score)),
       setNote: (topicId, text) => {
         setUi((state) => ({ ...state, noteDrafts: { ...state.noteDrafts, [topicId]: text } }));
-        const previous = pendingNotes.current.get(topicId);
-        if (previous) clearTimeout(previous.timer);
-        pendingNotes.current.set(topicId, { text, timer: setTimeout(() => saveNote(topicId), NOTE_SAVE_MS) });
+        saveLater(`note:${topicId}`, () => {
+          api
+            .put<GradeState>(`/api/grade/notes/${encodeURIComponent(topicId)}`, { text })
+            .then(setGrade)
+            .catch(() => undefined);
+        });
+      },
+      setReqNote: (key, text) => {
+        setUi((state) => ({ ...state, reqNoteDrafts: { ...state.reqNoteDrafts, [key]: text } }));
+        saveLater(`req:${key}`, () => {
+          api
+            .put<GradeState>('/api/grade/req-notes', { key, text })
+            .then((state) => {
+              setGrade(state);
+              // The saved note shows from now on, so a note the agent maps later is not hidden by this draft.
+              setUi((current) => {
+                if (current.reqNoteDrafts[key] !== text) return current;
+                const rest = { ...current.reqNoteDrafts };
+                delete rest[key];
+                return { ...current, reqNoteDrafts: rest };
+              });
+            })
+            .catch(() => undefined);
+        });
+      },
+      setMember: (memberId, change) => send(api.patch<GradeState>(member(memberId), change)),
+      exportReport: () => {
+        change({ reportNote: null });
+        api
+          .post<{ path: string }>('/api/grade/report')
+          .then(({ path }) => change({ reportNote: { ok: true, text: 'Đã xuất ' + path } }))
+          .catch((error: unknown) =>
+            change({
+              reportNote: {
+                ok: false,
+                text: error instanceof ApiError ? error.message : 'Không xuất được báo cáo',
+              },
+            }),
+          );
+      },
+      openReportSettings: () => {
+        void navigate('/settings?open=grade');
       },
       runEval: () => send(api.post<GradeState>('/api/grade/evaluate')),
       acceptProposal: (topicId) =>
@@ -116,7 +158,7 @@ export function GradePage() {
       setStepTopic: (stepId, topic) =>
         send(api.put<GradeState>(`/api/grade/steps/${encodeURIComponent(stepId)}/topic`, { topic })),
     };
-  }, [reloadSources, saveNote, setGrade]);
+  }, [navigate, reloadSources, saveLater, setGrade]);
 
   if (!grade.data || !logs.data) return null;
   return (

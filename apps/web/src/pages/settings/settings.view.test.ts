@@ -4,6 +4,7 @@ import {
   MODULE_TOGGLE_IDS,
   NOTIFICATION_TOGGLE_IDS,
   OWN_AGENT_IDS,
+  type GradeCriteria,
   type Settings,
   type StorageInfo,
   type Team,
@@ -17,6 +18,14 @@ import {
   type SettingsActions,
   type SettingsData,
 } from './settings.view';
+
+const SAMPLE_LEVELS = ['PE1+', 'PE2', 'PE2+', 'PE3', 'PE3+', 'PE4'];
+const tab = { name: 'Org', levels: ['PE2'], principle: '', topics: [] };
+const criteria = (levels: string[]): GradeCriteria => ({
+  levels,
+  tracks: ['Dev', 'BSE'],
+  tabs: { org: tab, prod: tab },
+});
 
 const storage: StorageInfo = {
   rows: [
@@ -74,7 +83,6 @@ function actions(): SettingsActions {
     rescanTeam: vi.fn(),
     openTeamSession: vi.fn(),
     toggleModule: vi.fn(),
-    openCriteriaFile: vi.fn(),
     setTheme: vi.fn(),
   };
 }
@@ -96,7 +104,7 @@ function view(
       teams,
       integrations: [],
       address: '127.0.0.1:4000',
-      criteria: { path: '~/dev-cockpit/grade-criteria.json', levels: ['PE1+', 'PE2'], isSample: true },
+      grade: { criteria: criteria(SAMPLE_LEVELS), isSample: true, template: null },
       ...change,
     },
     act,
@@ -290,6 +298,10 @@ describe('module cards', () => {
     expect(v.modCount).toBe('6/6 module đang bật');
     expect(v.modules.every((m) => m.chip === 'Đang bật' && m.checked)).toBe(true);
     expect(v.modules.find((m) => m.id === 'grade')?.summary).toBe('Supervisor · Opus 5.5 · 6 bậc PE1+ → PE4');
+    const two = view({ grade: { criteria: criteria(['A', 'B']), isSample: false, template: null } });
+    expect(two.modules.find((m) => m.id === 'grade')?.summary).toBe('Supervisor · Opus 5.5 · 2 bậc A → B');
+    const loading = view({ grade: null });
+    expect(loading.modules.find((m) => m.id === 'grade')?.summary).toBe('Supervisor · Opus 5.5');
   });
 
   it('marks a switched-off module and switches it through the action', () => {
@@ -363,18 +375,16 @@ describe('Chibi theme', () => {
 });
 
 describe('module popups', () => {
-  it('holds the agent, the criteria and the Grade log in the Grade roles popup', () => {
-    const act = actions();
-    const popup = view({}, {}, act).popups.grade;
+  it('holds the agent, the criteria editor, the report template and the Grade log in the Grade roles popup', () => {
+    const popup = view().popups.grade;
     expect(popup.name).toBe('Grade roles');
     expect(popup.switchText).toBe('Module đang bật');
     expect(popup.own.map((own) => own.name)).toEqual(['Supervisor']);
-    expect(popup.criteria).toMatchObject({ path: '~/dev-cockpit/grade-criteria.json', isSample: true });
+    expect(popup.hasCriteria).toBe(true);
+    expect(popup.hasReport).toBe(true);
     expect(popup.logs.map((log) => log.name)).toEqual(['Đánh giá grade']);
     expect(popup.groups).toEqual([]);
     expect(popup.hasTeams).toBe(false);
-    popup.criteria?.open();
-    expect(act.openCriteriaFile).toHaveBeenCalledTimes(1);
   });
 
   it('holds the teams, three sources, three rules and the agent-run log in the Agent & phase popup', () => {
@@ -388,8 +398,11 @@ describe('module popups', () => {
     expect(popup.logs.map((log) => log.id)).toEqual(['agent']);
   });
 
-  it('shows the criteria only once they have loaded', () => {
-    expect(view({ criteria: null }).popups.grade.criteria).toBeNull();
+  it('has no criteria editor or report template outside Grade roles', () => {
+    for (const [id, popup] of Object.entries(view().popups))
+      expect([id, popup.hasCriteria, popup.hasReport]).toEqual(
+        id === 'grade' ? [id, true, true] : [id, false, false],
+      );
   });
 
   it('says what switching off does, and what switching back on brings', () => {

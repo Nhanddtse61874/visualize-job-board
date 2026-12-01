@@ -200,15 +200,6 @@ export interface GradeSource {
 
 export type GradeSources = Record<GradeSourceType, GradeSource[]>;
 
-/** The criteria file as the Grade roles settings popup shows it (spec/SPEC-modules.md). */
-export interface GradeCriteriaFile {
-  /** Shown path, the home folder written as `~`. */
-  path: string;
-  levels: string[];
-  /** True while the file still holds the sample content of the design. */
-  isSample: boolean;
-}
-
 /** Everything "Grade roles" shows. */
 export interface GradeState {
   /** Grows with every change, so a client can drop an answer older than what it already shows. */

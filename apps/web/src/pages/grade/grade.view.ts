@@ -40,8 +40,14 @@ export interface GradeUiState {
   openEv: string | null;
   openThread: string | null;
   threadText: string;
+  /** Key of the requirement whose note is open for editing. */
+  openNote: string | null;
   /** Notes being typed, by topic id; they win over the stored note. */
   noteDrafts: Record<string, string>;
+  /** Notes on requirements being typed, by requirement key, until they are saved. */
+  reqNoteDrafts: Record<string, string>;
+  /** What "Xuất báo cáo" answered. */
+  reportNote: { ok: boolean; text: string } | null;
   /** Indexes of the proposed 1on1 lines the user unticked. */
   extractOff: number[];
   ooPage: number;
@@ -71,7 +77,10 @@ export const INITIAL_GRADE_UI: GradeUiState = {
   openEv: null,
   openThread: null,
   threadText: '',
+  openNote: null,
   noteDrafts: {},
+  reqNoteDrafts: {},
+  reportNote: null,
   extractOff: [],
   ooPage: 0,
   ooSort: 'desc',
@@ -93,6 +102,11 @@ export interface GradeActions {
   setWindow(memberId: string, levels: string[]): void;
   setScore(memberId: string, topicId: string, change: Partial<GradeScore>): void;
   setNote(topicId: string, text: string): void;
+  setReqNote(key: string, text: string): void;
+  setMember(memberId: string, change: { track?: string; level?: string }): void;
+  exportReport(): void;
+  /** Opens the report template in the Grade roles settings. */
+  openReportSettings(): void;
   runEval(): void;
   acceptProposal(topicId: string): void;
   dismissProposal(topicId: string): void;
@@ -257,6 +271,7 @@ export function buildGradeView(
       pick: () =>
         set({
           member: m.id,
+          openNote: null,
           openThread: null,
           openEv: null,
           extractOff: [],
@@ -305,7 +320,7 @@ export function buildGradeView(
       count: criteria.tabs[k].topics.length + ' topic',
       selected: on,
       dotStyle: 'width:10px;height:10px;border-radius:3px;background:' + CAT[k],
-      pick: () => set({ tab: k, openThread: null, openEv: null }),
+      pick: () => set({ tab: k, openNote: null, openThread: null, openEv: null }),
       style:
         'display:flex;align-items:center;gap:10px;height:46px;padding:0 18px;border-radius:12px 12px 0 0;font:inherit;color:#E7E9EE;cursor:pointer;margin-bottom:-1px;' +
         (on
@@ -399,7 +414,7 @@ export function buildGradeView(
         actions.setScore(memberId, t.id, { target: value ? parseInt(value, 10) : null }),
       pick: () => {
         if (!isMe) return;
-        set({ topic: { ...st.topic, [st.tab]: t.id }, openThread: null, openEv: null });
+        set({ topic: { ...st.topic, [st.tab]: t.id }, openNote: null, openThread: null, openEv: null });
       },
       cellStyle:
         'display:flex;align-items:center;justify-content:center;padding:9px 6px;' +
@@ -636,7 +651,33 @@ export function buildGradeView(
             const opened = openIdx >= 0 ? r.evs[openIdx] : undefined;
             const th = evaluation.threads[r.key] ?? [];
             const tOpen = st.openThread === r.key;
+            const stored = evaluation.reqNotes[r.key];
+            const typed = st.reqNoteDrafts[r.key];
+            const noteText = typed ?? stored?.text ?? '';
+            const noteBy = typed !== undefined ? 'me' : stored?.by;
+            const noteOpen = st.openNote === r.key;
+            const hasNoteText = noteText.trim() !== '';
             return {
+              hasNote: !noteOpen && hasNoteText,
+              noteEditing: noteOpen,
+              canAddNote: !noteOpen && !hasNoteText,
+              noteLabel: noteBy === 'agent' ? 'NOTE · AGENT MAP TỪ NOTE CHUNG' : 'NOTE CỦA BẠN',
+              noteLines: noteText
+                .split('\n')
+                .map((line) => line.trim())
+                .filter(Boolean),
+              noteDraft: noteText,
+              noteAria: 'Note cho yêu cầu: ' + r.text,
+              editNoteAria: 'Sửa note · ' + r.text,
+              addNoteAria: '+ Note cho yêu cầu này · ' + r.text,
+              noteBoxStyle:
+                'margin-top:8px;padding:8px 10px;border-radius:8px;background:' +
+                hexA('#4FD1C5', 0.06) +
+                ';border:1px solid ' +
+                hexA('#4FD1C5', 0.25),
+              editNote: () => set({ openNote: r.key }),
+              closeNote: () => set({ openNote: null }),
+              onNote: (value: string) => actions.setReqNote(r.key, value),
               text: r.text,
               statusLabel: SM[0],
               hasEv: r.evs.length > 0,
@@ -901,6 +942,22 @@ export function buildGradeView(
     threadText: st.threadText,
     onThreadText: (value: string) => set({ threadText: value }),
     onNote: (value: string) => actions.setNote(selTopicId, value),
+    exportLabel: data.report.template !== null ? 'Xuất báo cáo' : 'Xuất báo cáo · chưa có template',
+    exportReport: () =>
+      data.report.template !== null ? actions.exportReport() : actions.openReportSettings(),
+    hasExportNote: st.reportNote !== null,
+    exportNote: st.reportNote ? (st.reportNote.ok ? st.reportNote.text : '⚠ ' + st.reportNote.text) : '',
+    exportNoteStyle:
+      'font-size:12px;font-family:JetBrains Mono,monospace;overflow-wrap:anywhere;color:' +
+      (st.reportNote && !st.reportNote.ok ? '#F2B33D' : '#5FD49C'),
+    memberTrack: member?.track ?? '',
+    memberLevel: member?.level ?? '',
+    memberTrackAria: 'Track của ' + (member?.name ?? ''),
+    memberLevelAria: 'Level hiện tại của ' + (member?.name ?? ''),
+    trackOptions: criteria.tracks,
+    levelOptions: LEVELS,
+    onMemberTrack: (value: string) => actions.setMember(memberId, { track: value }),
+    onMemberLevel: (value: string) => actions.setMember(memberId, { level: value }),
     runChip,
     runLabel: running ? 'Đang đánh giá…' : 'Chạy đánh giá',
     runBtnStyle:

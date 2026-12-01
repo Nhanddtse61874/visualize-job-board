@@ -3,7 +3,7 @@ import {
   MODULE_IDS,
   isToggleLive,
   type EffortLevel,
-  type GradeCriteriaFile,
+  type GradeCriteria,
   type IntegrationStatus,
   type LogCategoryId,
   type LogKeep,
@@ -31,8 +31,8 @@ export interface SettingsData {
   integrations: IntegrationStatus[];
   /** Address of the local server, e.g. `127.0.0.1:4000`. */
   address: string;
-  /** The Grade criteria file; null until loaded. */
-  criteria: GradeCriteriaFile | null;
+  /** What the Grade roles popup shows; null until the Grade state has loaded. */
+  grade: { criteria: GradeCriteria; isSample: boolean; template: string | null } | null;
   /** True in the Chibi theme: modules and agents show their character. */
   chibi?: boolean;
 }
@@ -47,7 +47,6 @@ export interface SettingsActions {
   rescanTeam(id: string): void;
   openTeamSession(id: string): void;
   toggleModule(id: ModuleId): void;
-  openCriteriaFile(): void;
   setTheme(theme: ThemeId): void;
 }
 
@@ -645,6 +644,8 @@ interface ModuleSpec {
   own?: OwnAgentId;
   teams?: boolean;
   criteria?: boolean;
+  /** The report template block. */
+  report?: boolean;
   sources?: ToggleId[];
   notify?: ToggleId[];
   logs?: LogCategoryId[];
@@ -676,9 +677,14 @@ export const MODULE_SPECS: ModuleSpec[] = [
     icon: I.award,
     color: '#E89BD8',
     desc: 'Tự đánh giá theo tiêu chí từng bậc, gom evidence từ log. Supervisor đề xuất mức đạt để bạn duyệt.',
-    summary: (data) => `Supervisor · ${data.settings.models.supervisor} · 6 bậc PE1+ → PE4`,
+    summary: (data) => {
+      const model = `Supervisor · ${data.settings.models.supervisor}`;
+      const levels = data.grade?.criteria.levels;
+      return levels?.length ? `${model} · ${levels.length} bậc ${levels[0]} → ${levels.at(-1)}` : model;
+    },
     own: 'supervisor',
     criteria: true,
+    report: true,
     logs: ['grade'],
   },
   {
@@ -849,7 +855,6 @@ function buildPopups(
       { title: 'Nguồn dữ liệu', items: byId(rows.items, spec.sources ?? []) },
       { title: 'Thông báo', items: byId(rows.items, spec.notify ?? []) },
     ].filter((group) => group.items.length > 0);
-    const criteria = spec.criteria && data.criteria ? data.criteria : null;
     return [
       spec.id,
       {
@@ -865,12 +870,8 @@ function buildPopups(
           ? 'Tắt: ẩn khỏi menu và Tổng quan, dừng job nền. Dữ liệu giữ nguyên.'
           : 'Đang ẩn khỏi menu. Bật lại là thấy đủ dữ liệu cũ.',
         own: byId(rows.own, spec.own ? [spec.own] : []),
-        criteria: criteria && {
-          path: criteria.path,
-          levels: criteria.levels,
-          isSample: criteria.isSample,
-          open: actions.openCriteriaFile,
-        },
+        hasCriteria: spec.criteria === true,
+        hasReport: spec.report === true,
         hasTeams: spec.teams === true,
         groups,
         logs: byId(rows.logCfg, spec.logs ?? []),

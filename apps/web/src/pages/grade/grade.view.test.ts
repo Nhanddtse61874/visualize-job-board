@@ -162,7 +162,9 @@ function state(change: Partial<GradeState> = {}): GradeState {
       proposals: {},
       threads: {},
       notes: { o1: 'Note đã lưu' },
+      reqNotes: {},
     },
+    report: { template: null },
     classifying: false,
     links: { FY2026_2nd: DESIGN_LINKS, FY2026_1st: [action('b1', 'plan', ['p3', 'p7', 'p1'], 'P')] },
     ...change,
@@ -189,6 +191,10 @@ function actions(): GradeActions {
     setWindow: vi.fn(),
     setScore: vi.fn(),
     setNote: vi.fn(),
+    setReqNote: vi.fn(),
+    setMember: vi.fn(),
+    exportReport: vi.fn(),
+    openReportSettings: vi.fn(),
     runEval: vi.fn(),
     acceptProposal: vi.fn(),
     dismissProposal: vi.fn(),
@@ -258,6 +264,7 @@ describe('header and members', () => {
     expect(act.setUi).toHaveBeenCalledWith(
       expect.objectContaining({
         member: 'm1',
+        openNote: null,
         openThread: null,
         openEv: null,
         ooPage: 0,
@@ -309,7 +316,7 @@ describe('tabs and scores', () => {
     expect(v.tabFrame.bodyStyle).toContain('background:#141A25;border:1px solid rgba(127,178,255,0.6)');
     expect(v.tabName).toBe('Organization');
     v.tabs[1]?.pick();
-    expect(act.setUi).toHaveBeenCalledWith({ tab: 'prod', openThread: null, openEv: null });
+    expect(act.setUi).toHaveBeenCalledWith({ tab: 'prod', openNote: null, openThread: null, openEv: null });
 
     const prod = build(state(), { tab: 'prod' }).v;
     expect(prod.tabFrame.lineColor).toBe('rgba(179,166,255,0.4)');
@@ -508,6 +515,104 @@ describe('topic detail', () => {
     expect(v.detail.note).toBe('Đang gõ');
     v.onNote('Đang gõ tiếp');
     expect(act.setNote).toHaveBeenCalledWith('o1', 'Đang gõ tiếp');
+  });
+});
+
+describe('notes per requirement', () => {
+  const noted = (by: 'me' | 'agent') =>
+    state({
+      evaluation: { ...state().evaluation, reqNotes: { 'o1|PE2|0': { text: 'Ý 1\nÝ 2', by } } },
+    });
+
+  it('shows the note of each requirement and who wrote it', () => {
+    const { v, act } = build(noted('agent'));
+    const [first, second] = v.detail.groups[0]?.reqs ?? [];
+    expect(first).toMatchObject({
+      hasNote: true,
+      canAddNote: false,
+      noteEditing: false,
+      noteLabel: 'NOTE · AGENT MAP TỪ NOTE CHUNG',
+      noteLines: ['Ý 1', 'Ý 2'],
+    });
+    expect(second).toMatchObject({ hasNote: false, canAddNote: true, noteEditing: false });
+    expect(build(noted('me')).v.detail.groups[0]?.reqs[0]?.noteLabel).toBe('NOTE CỦA BẠN');
+
+    second?.editNote();
+    expect(act.setUi).toHaveBeenCalledWith({ openNote: 'o1|PE2|1' });
+    second?.onNote('x');
+    expect(act.setReqNote).toHaveBeenCalledWith('o1|PE2|1', 'x');
+  });
+
+  it('opens the editor of the requirement and closes it again', () => {
+    const { v, act } = build(noted('agent'), { openNote: 'o1|PE2|0' });
+    const first = v.detail.groups[0]?.reqs[0];
+    expect(first).toMatchObject({
+      noteEditing: true,
+      hasNote: false,
+      canAddNote: false,
+      noteDraft: 'Ý 1\nÝ 2',
+    });
+    first?.closeNote();
+    expect(act.setUi).toHaveBeenCalledWith({ openNote: null });
+  });
+
+  it('shows what is being typed as the note of the user', () => {
+    const { v } = build(noted('agent'), { reqNoteDrafts: { 'o1|PE2|0': 'Tự viết' } });
+    expect(v.detail.groups[0]?.reqs[0]).toMatchObject({
+      noteLabel: 'NOTE CỦA BẠN',
+      noteLines: ['Tự viết'],
+      noteDraft: 'Tự viết',
+    });
+    const cleared = build(noted('agent'), { reqNoteDrafts: { 'o1|PE2|0': '' } }).v.detail.groups[0]?.reqs[0];
+    expect(cleared).toMatchObject({ hasNote: false, canAddNote: true });
+  });
+
+  it('labels the note of the topic as the general one', () => {
+    expect(build().v.detail.note).toBe('Note đã lưu');
+  });
+});
+
+describe('track, level and report', () => {
+  it('changes the track and level of the selected member', () => {
+    const { v, act } = build();
+    expect(v.memberLevel).toBe('PE2');
+    expect(v.memberTrack).toBe('Dev');
+    expect(v.memberLevelAria).toBe('Level hiện tại của Tôi');
+    expect(v.memberTrackAria).toBe('Track của Tôi');
+    expect(v.trackOptions).toEqual(CRITERIA.tracks);
+    expect(v.levelOptions).toEqual(CRITERIA.levels);
+    v.onMemberLevel('PE3');
+    expect(act.setMember).toHaveBeenCalledWith('me', { level: 'PE3' });
+    v.onMemberTrack('BSE');
+    expect(act.setMember).toHaveBeenCalledWith('me', { track: 'BSE' });
+    const other = build(state(), { member: 'm1' });
+    expect(other.v.memberLevelAria).toBe('Level hiện tại của Minh Anh');
+    other.v.onMemberLevel('PE3');
+    expect(other.act.setMember).toHaveBeenCalledWith('m1', { level: 'PE3' });
+  });
+
+  it('follows the template for the export button', () => {
+    const without = build();
+    expect(without.v.exportLabel).toBe('Xuất báo cáo · chưa có template');
+    without.v.exportReport();
+    expect(without.act.openReportSettings).toHaveBeenCalledTimes(1);
+    expect(without.act.exportReport).not.toHaveBeenCalled();
+
+    const withTemplate = build(state({ report: { template: '# {ky}' } }));
+    expect(withTemplate.v.exportLabel).toBe('Xuất báo cáo');
+    withTemplate.v.exportReport();
+    expect(withTemplate.act.exportReport).toHaveBeenCalledTimes(1);
+    expect(withTemplate.act.openReportSettings).not.toHaveBeenCalled();
+  });
+
+  it('says where the report went, or why it did not', () => {
+    expect(build().v.hasExportNote).toBe(false);
+    const done = build(state(), { reportNote: { ok: true, text: 'Đã xuất ~/x.md' } }).v;
+    expect(done).toMatchObject({ hasExportNote: true, exportNote: 'Đã xuất ~/x.md' });
+    expect(done.exportNoteStyle).toContain('#5FD49C');
+    const failed = build(state(), { reportNote: { ok: false, text: 'Chưa có template' } }).v;
+    expect(failed.exportNote).toBe('⚠ Chưa có template');
+    expect(failed.exportNoteStyle).toContain('#F2B33D');
   });
 });
 

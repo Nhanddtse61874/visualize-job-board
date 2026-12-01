@@ -3,22 +3,19 @@ import userEvent from '@testing-library/user-event';
 import type { FolderListing, StorageInfo } from '@dev-cockpit/shared';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { stubApi } from '../../test/api-stub';
+import { EMPTY_GRADE, stubApi } from '../../test/api-stub';
 import { SettingsPage } from './SettingsPage';
 
-beforeEach(() =>
-  stubApi({
-    '/api/grade/criteria-file': {
-      path: '~/dev-cockpit/grade-criteria.json',
-      levels: ['PE1+', 'PE2', 'PE2+', 'PE3', 'PE3+', 'PE4'],
-      isSample: true,
-    },
-  }),
-);
+const GRADE = {
+  ...EMPTY_GRADE,
+  criteria: { ...EMPTY_GRADE.criteria, levels: ['PE1+', 'PE2', 'PE2+', 'PE3', 'PE3+', 'PE4'] },
+};
 
-function renderPage() {
+beforeEach(() => stubApi({ '/api/grade': GRADE }));
+
+function renderPage(entry = '/settings') {
   return render(
-    <MemoryRouter>
+    <MemoryRouter initialEntries={[entry]}>
       <SettingsPage />
     </MemoryRouter>,
   );
@@ -32,9 +29,24 @@ describe('module settings popup', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Grade roles' });
     expect(within(dialog).getByText('Agent Supervisor')).toBeInTheDocument();
-    expect(within(dialog).getByText('~/dev-cockpit/grade-criteria.json')).toBeInTheDocument();
+    expect(within(dialog).getByText('Bộ tiêu chí')).toBeInTheDocument();
     expect(within(dialog).getByText('Đang dùng nội dung mẫu')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Tên bậc 1')).toHaveValue('PE1+');
+    expect(within(dialog).getByText('Template báo cáo')).toBeInTheDocument();
+    expect(within(dialog).getByText('Chưa có template')).toBeInTheDocument();
+    expect(within(dialog).queryByText('~/dev-cockpit/grade-criteria.json')).not.toBeInTheDocument();
     expect(within(dialog).queryByText('Agent Planner')).not.toBeInTheDocument();
+  });
+
+  it('opens the popup named in ?open=', async () => {
+    renderPage('/settings?open=grade');
+    expect(await screen.findByRole('dialog', { name: 'Grade roles' })).toBeInTheDocument();
+  });
+
+  it('ignores an ?open= that names no module', async () => {
+    renderPage('/settings?open=nope');
+    await screen.findByRole('button', { name: 'Cài đặt Grade roles' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('closes with "Xong", the close button and Esc, giving focus back to the opener', async () => {
@@ -82,11 +94,6 @@ const folder = (path: string, parent: string): FolderListing => ({ path, parent,
 describe('folder picker', () => {
   it('"Đổi thư mục" and "+ Thêm team" open the folder picker over the page', async () => {
     stubApi({
-      '/api/grade/criteria-file': {
-        path: '~/dev-cockpit/grade-criteria.json',
-        levels: ['PE2'],
-        isSample: true,
-      },
       '/api/storage': STORAGE,
       '/api/folders/roots': ['~/'],
       '/api/folders?path=~%2Fdev-cockpit%2Flogs%2F': folder('~/dev-cockpit/logs/', '~/dev-cockpit/'),

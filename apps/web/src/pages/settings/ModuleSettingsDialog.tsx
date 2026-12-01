@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react';
 import { css } from '../../lib/css';
+import { GradeCriteriaEditor } from './GradeCriteriaEditor';
+import { ReportTemplateBlock } from './ReportTemplateBlock';
 import { ItemRows, LogBoxes, ModuleAvatar, OwnAgentRows, TeamsBlock } from './SettingsBlocks';
+import type { CriteriaEditorView } from './grade-criteria.view';
+import type { ReportTemplateView } from './grade-report.view';
 import type { SettingsView } from './settings.view';
 
 type Popup = SettingsView['popups'][keyof SettingsView['popups']];
@@ -14,11 +18,16 @@ const SECTION_LABEL =
  */
 export function ModuleSettingsDialog({
   popup,
+  criteria,
+  report,
   teams,
   addTeam,
   onClose,
 }: {
   popup: Popup;
+  /** The criteria editor and the report template of Grade roles; null until its state has loaded. */
+  criteria: CriteriaEditorView | null;
+  report: ReportTemplateView | null;
   teams: SettingsView['teams'];
   addTeam: () => void;
   onClose: () => void;
@@ -124,63 +133,9 @@ export function ModuleSettingsDialog({
             </div>
           )}
 
-          {popup.criteria && (
-            <div
-              style={css(
-                'display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 8px; background: #0D0F13; border: 1px solid #262A33',
-              )}
-            >
-              <span style={css(SECTION_LABEL)}>Bộ tiêu chí</span>
-              <div style={css('display: flex; flex-wrap: wrap; align-items: center; gap: 10px')}>
-                <span
-                  style={css(
-                    "font-family: 'JetBrains Mono', monospace; font-size: 12.5px; font-weight: 500; color: #E7E9EE; overflow-wrap: anywhere",
-                  )}
-                >
-                  {popup.criteria.path}
-                </span>
-                {popup.criteria.isSample && (
-                  <span
-                    style={css(
-                      'font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; color: #F2B33D; background: rgba(242,179,61,0.14)',
-                    )}
-                  >
-                    Đang dùng nội dung mẫu
-                  </span>
-                )}
-              </div>
-              <div
-                style={css('display: flex; flex-wrap: wrap; gap: 6px')}
-                aria-label="Các bậc trong bộ tiêu chí"
-              >
-                {popup.criteria.levels.map((level) => (
-                  <span
-                    key={level}
-                    style={css(
-                      "font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 8px; background: rgba(232,155,216,0.12); color: #E89BD8; border: 1px solid rgba(232,155,216,0.35)",
-                    )}
-                  >
-                    {level}
-                  </span>
-                ))}
-              </div>
-              <p style={css('margin: 0; font-size: 12px; line-height: 1.5; color: #A0A8B6')}>
-                Sửa file này để thay nội dung mẫu bằng tiêu chí thật của công ty. Supervisor đọc lại file mỗi
-                lần đánh giá.
-              </p>
-              <div>
-                <button
-                  type="button"
-                  onClick={popup.criteria.open}
-                  style={css(
-                    'display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #262A33; background: #12141A; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer',
-                  )}
-                >
-                  Mở file tiêu chí
-                </button>
-              </div>
-            </div>
-          )}
+          {popup.hasCriteria && criteria && <GradeCriteriaEditor v={criteria} />}
+
+          {popup.hasReport && report && <ReportTemplateBlock v={report} />}
 
           {popup.hasTeams && <TeamsBlock teams={teams} addTeam={addTeam} />}
 
