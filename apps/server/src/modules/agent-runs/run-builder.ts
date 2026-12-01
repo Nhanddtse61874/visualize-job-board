@@ -270,7 +270,12 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
       parent,
       key,
       job: null,
-      title: issue?.title ?? own.find((entry) => entry.session.aiTitle)?.session.aiTitle ?? EMPTY,
+      // A parent that is not in the list is named by the sub-tasks Jira sent with it.
+      title:
+        issue?.title ??
+        childrenOf(key).find((child) => child.parentTitle)?.parentTitle ??
+        own.find((entry) => entry.session.aiTitle)?.session.aiTitle ??
+        EMPTY,
       type: issue?.type ?? (shape === 'subtask' ? 'Sub-task' : 'Task'),
       date: firstStart ? toIsoDate(new Date(firstStart)) : fallbackDate,
       end: shape === 'parent' ? `Rã thành ${subtaskCount} sub-task` : prEndLabel(pr),

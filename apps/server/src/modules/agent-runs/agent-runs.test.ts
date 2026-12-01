@@ -241,6 +241,32 @@ describe('buildAiddRuns', () => {
     });
   });
 
+  it('titles the run of a parent that is not on the board from the title its sub-tasks carry', () => {
+    const child = (key: string, parentTitle: string | null): JiraIssue => ({
+      ...issue(key, `Việc ${key}`, 'Sub-task', 'PROJ-146'),
+      parentTitle,
+    });
+    const run = (issues: JiraIssue[]) =>
+      runOf(
+        buildAiddRuns({
+          sessions: [
+            session('PROJ-148 · Design', at(20, 9, 55)),
+            session('PROJ-154 · Design', at(20, 9, 58)),
+          ],
+          teams: [GAME],
+          issues,
+          prs: [],
+          planningFiles: () => [],
+          today: '2026-11-20',
+        }),
+        'PROJ-146',
+      );
+    expect(run([child('PROJ-148', null), child('PROJ-154', 'Màn hình kết quả ván chơi')]).title).toBe(
+      'Màn hình kết quả ván chơi',
+    );
+    expect(run([child('PROJ-148', null), child('PROJ-154', null)]).title).toBe('—');
+  });
+
   it('runs Team Lead once on the parent and names the sub-tasks it split off', () => {
     const runs = build();
     const lead = runOf(runs, 'PROJ-140');
