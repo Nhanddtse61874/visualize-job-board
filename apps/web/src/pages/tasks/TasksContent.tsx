@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { DateRangeFilter } from '../../components/DateRangeFilter';
 import { JumpNav } from '../../components/JumpNav';
 import { PageMain } from '../../components/PageMain';
+import { SortSelect } from '../../components/SortSelect';
 import { css } from '../../lib/css';
 import type { TasksView } from './tasks.view';
 
@@ -67,7 +68,11 @@ export function TasksContent({ v }: { v: TasksView }) {
           aria-labelledby="groups-title"
           style={css('flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 14px')}
         >
-          <div style={css('display: flex; align-items: center; justify-content: space-between; gap: 10px')}>
+          <div
+            style={css(
+              'display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px',
+            )}
+          >
             <h2
               id="groups-title"
               style={css(
@@ -76,28 +81,36 @@ export function TasksContent({ v }: { v: TasksView }) {
             >
               Group &amp; task
             </h2>
-            <button
-              type="button"
-              onClick={v.toggleNewGroup}
-              style={css(
-                'height: 36px; padding: 0 12px; border-radius: 10px; background: #5B9BFF; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 10px 24px -12px rgba(91,155,255,0.8)',
-              )}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+            <div style={css('display: flex; align-items: flex-end; gap: 8px')}>
+              <SortSelect
+                value={v.tsort.value}
+                options={v.tsort.options}
+                onChange={v.tsort.onChange}
+                size="regular"
+              />
+              <button
+                type="button"
+                onClick={v.toggleNewGroup}
+                style={css(
+                  'height: 36px; padding: 0 12px; border-radius: 10px; background: #5B9BFF; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 10px 24px -12px rgba(91,155,255,0.8)',
+                )}
               >
-                <path d="M12 5v14M5 12h14"></path>
-              </svg>
-              Tạo group
-            </button>
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M12 5v14M5 12h14"></path>
+                </svg>
+                Tạo group
+              </button>
+            </div>
           </div>
           {v.showNewGroup && (
             <>
@@ -1194,6 +1207,11 @@ export function TasksContent({ v }: { v: TasksView }) {
                         </button>
                       </div>
                       <div style={css('display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px')}>
+                        <SortSelect
+                          value={v.lsort.value}
+                          options={v.lsort.options}
+                          onChange={v.lsort.onChange}
+                        />
                         <DateRangeFilter
                           from={v.lrc.from}
                           to={v.lrc.to}
@@ -1349,6 +1367,11 @@ export function TasksContent({ v }: { v: TasksView }) {
                         <span style={css('font-size: 11px; color: #8A93A2')}>{v.historyCount}</span>
                       </div>
                       <div style={css('display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px')}>
+                        <SortSelect
+                          value={v.hsort.value}
+                          options={v.hsort.options}
+                          onChange={v.hsort.onChange}
+                        />
                         <DateRangeFilter
                           from={v.hrc.from}
                           to={v.hrc.to}

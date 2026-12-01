@@ -6,6 +6,7 @@ import {
   buildTasksView,
   pickSelected,
   quickRanges,
+  sortTasks,
   type TasksActions,
   type TasksUi,
 } from './tasks.view';
@@ -287,12 +288,13 @@ describe('groups and tasks', () => {
 
     const collapsed = view({ collapsed: { g1: true }, taskPages: { g1: 1 } }).groups[0];
     expect(collapsed).toMatchObject({ open: false, expanded: 'false', toggleLabel: 'Mở Phòng Kỹ thuật' });
-    expect(collapsed?.tasks.map((item) => item.title)).toEqual(['C']);
+    expect(collapsed?.tasks.map((item) => item.title)).toEqual(['B']);
   });
 
   it('labels a task by its plan phase or by its status', () => {
     const v = view();
-    const [report, release, , done] = v.groups[0]?.tasks ?? [];
+    const [report, release] = v.groups[0]?.tasks ?? [];
+    const done = view({ taskPages: { g1: 1 } }).groups[0]?.tasks[0];
     expect(report).toMatchObject({
       due: '21/11',
       pct: '0%',
@@ -319,6 +321,7 @@ describe('groups and tasks', () => {
       log: '',
       editing: null,
       adding: null,
+      taskPages: { g1: 0, g2: 0 },
       histPage: 0,
       logPage: 0,
       logFrom: '',
@@ -326,6 +329,70 @@ describe('groups and tasks', () => {
       histFrom: '',
       histTo: '',
     });
+  });
+
+  it('sortTasks puts unfinished tasks first by due date, then finished ones', () => {
+    const tasks = board().groups[0]?.tasks ?? [];
+    expect(sortTasks(tasks, 'todo').map((t) => t.id)).toEqual(['t7', 't4', 'a', 'c', 'b']);
+    expect(sortTasks(tasks, 'added').map((t) => t.id)).toEqual(['t7', 't4', 'a', 'b', 'c']);
+  });
+
+  it('a group opens on the page of the selected task, until the user pages it', () => {
+    const v = view({ selected: 'b' });
+    expect(v.groups[0]?.tasks.map((t) => t.title)).toEqual(['B']);
+    expect(v.groups[0]?.pg.pages[1]?.current).toBe('page');
+    expect(view({ selected: 'b', taskPages: { g1: 0 } }).groups[0]?.tasks).toHaveLength(4);
+  });
+
+  it("picking freezes every group's page; adding lets the group follow the new task", () => {
+    const act = actions();
+    view({ selected: 'b' }, board(), act).groups[0]?.tasks[0]?.pick();
+    expect(act.set).toHaveBeenCalledWith(
+      expect.objectContaining({ selected: 'b', taskPages: { g1: 1, g2: 0 } }),
+    );
+
+    const adding = actions();
+    view(
+      { selected: 'b', addingTo: 'g1', newTask: 'D', taskPages: { g2: 0 } },
+      board(),
+      adding,
+    ).groups[0]?.addTask();
+    expect(adding.set).toHaveBeenCalledWith({ taskPages: { g2: 0 } });
+    expect(adding.addTask).toHaveBeenCalledWith('g1', 'D');
+  });
+
+  it('the task sort goes back to each group default page', () => {
+    const act = actions();
+    const v = view({}, board(), act);
+    expect(v.tsort.value).toBe('todo');
+    expect(v.tsort.options.map((o) => o.label)).toEqual(['Cần làm trước', 'Thứ tự thêm']);
+    v.tsort.onChange('added');
+    expect(act.set).toHaveBeenLastCalledWith({ taskSort: 'added', taskPages: {} });
+  });
+
+  it('sorts logs and versions and keeps the newest version marked', () => {
+    const act = actions();
+    const oldest = view({ histSort: 'asc' }, board(), act);
+    expect(oldest.history.map((entry) => entry.v)).toEqual(['v10', 'v11', 'v12', 'v13']);
+    expect(oldest.history.every((entry) => !entry.dotStyle.includes('box-shadow'))).toBe(true);
+    const last = view({ histSort: 'asc', histPage: 1 }).history;
+    expect(last.map((entry) => entry.v)).toEqual(['v14']);
+    expect(last[0]?.dotStyle).toContain('border:2px solid #5B9BFF;box-shadow');
+    oldest.hsort.onChange('desc');
+    expect(act.set).toHaveBeenLastCalledWith({ histSort: 'desc', histPage: 0 });
+    oldest.lsort.onChange('asc');
+    expect(act.set).toHaveBeenLastCalledWith({ logSort: 'asc', logPage: 0 });
+    const logs = view({ logSort: 'asc' }).logs.map((l) => l.date);
+    expect(logs).toEqual(
+      [...logs].sort((x, y) => x.slice(3).localeCompare(y.slice(3)) || x.localeCompare(y)),
+    );
+  });
+
+  it('shows the page of a freshly changed version, last when the oldest comes first', () => {
+    const act = actions();
+    const v = view({ histSort: 'asc', editing: 'i1', editText: 'đổi' }, board(), act);
+    v.saveEdit();
+    expect(act.set).toHaveBeenCalledWith({ editing: null, editText: '', histPage: Number.MAX_SAFE_INTEGER });
   });
 
   it('creates groups and tasks only with a name', () => {
