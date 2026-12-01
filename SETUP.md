@@ -201,9 +201,9 @@ npm run hooks:install
 Màn hình Agent & phase hiển thị các lần chạy của plugin AIDD. Nút "Giao cho agent" ở Tổng quan mở session Claude Code trong một repo của Workspace AIDD.
 
 1. Vào Module & cài đặt, mục "Plugin AIDD theo team".
-2. Bấm "+ Thêm team", chọn thư mục plugin của team.
+2. Bấm "+ Thêm team". Popup "Chọn thư mục" mở ngay trong trang: đi tới thư mục plugin của team (hoặc dán đường dẫn vào ô đường dẫn rồi bấm "Mở"), bấm "Chọn thư mục này".
 3. Bấm "Quét lại plugin" mỗi khi plugin thay đổi.
-4. Ở dòng "Workspace AIDD", bấm "Đổi thư mục" và chọn thư mục chứa các repo bạn làm việc (hoặc chính một repo).
+4. Ở dòng "Workspace AIDD", bấm "Đổi thư mục", chọn trong popup thư mục chứa các repo bạn làm việc (hoặc chính một repo).
 
 **Kiểm tra:** team hiện ra với danh sách agent của plugin, và dòng "Workspace AIDD" hiện số repo tìm thấy. Sau khi chạy một ticket bằng plugin, lần chạy và các phase hiện ở màn hình Agent & phase.
 

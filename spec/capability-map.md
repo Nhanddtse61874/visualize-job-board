@@ -29,6 +29,7 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | ~~Mục "Jira" ở menu trái không bao giờ là mục đang chọn~~ | Không còn là điểm lệch: từ 30/11/2026 design có màn Jira riêng (`Jira.dc.html`), mục "Jira" mở `/jira` và sáng ở đó | Bạn yêu cầu (22/11, 30/11/2026) |
 | Khung Trợ lý AI có hai tin nhắn, không cuộn | Cuộc trò chuyện cuộn trong khung (cao tối đa 460px), luôn hiện tin mới nhất | Hội thoại thật dài hơn design; bạn yêu cầu (22/11/2026) |
 | Agent & phase: một dòng ASSIST cho mỗi lần Trợ lý chạy | Câu hỏi chat của Trợ lý dùng chung một session trong ngày, nên là một dòng ASSIST cho mỗi session | Bạn yêu cầu (22/11/2026) |
+| "Đổi thư mục" và "+ Thêm team" chưa vẽ thứ mở ra (bản đầu dùng hộp thoại chọn thư mục của Windows) | Popup "Chọn thư mục" trong trang: ô đường dẫn, lên thư mục cha, ổ đĩa, thư mục con, tạo thư mục; đã vẽ vào `Settings.dc.html` ngày 01/12/2026 | KAN-19: hộp thoại Windows mở phía sau trình duyệt và giữ request tới khi đóng, bấm nhiều lần làm treo dashboard (bạn yêu cầu 01/12/2026, KAN-19) |
 
 ## Giả định chưa được xác nhận
 
