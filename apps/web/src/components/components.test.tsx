@@ -65,6 +65,24 @@ describe('SortSelect', () => {
   });
 });
 
+describe('SortSelect names', () => {
+  it('can carry a distinct accessible name that still contains the visible text', () => {
+    render(
+      <>
+        <SortSelect ariaLabel="Sắp xếp task" value="desc" options={DATE_ORDER_OPTIONS} onChange={vi.fn()} />
+        <SortSelect
+          ariaLabel="Sắp xếp nhật ký"
+          value="desc"
+          options={DATE_ORDER_OPTIONS}
+          onChange={vi.fn()}
+        />
+      </>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Sắp xếp task' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Sắp xếp nhật ký' })).toBeInTheDocument();
+  });
+});
+
 describe('PagerButtons', () => {
   it('moves between pages and stops at both ends', async () => {
     const user = userEvent.setup();
