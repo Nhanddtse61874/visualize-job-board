@@ -60,9 +60,9 @@ test.describe('demo data', () => {
     }
     const kpis = page.getByRole('region', { name: 'Chỉ số' });
     await expect(kpis.locator('> div')).toHaveText([
-      'Lần chạy đang mở7',
+      'Lần chạy đang mở6',
       'Phase đang chạy3',
-      'Chờ bạn xác nhận3',
+      'Chờ bạn xác nhận2',
       'Phase lỗi1',
       'Token hôm nay2.41M',
       'Chi phí hôm nay$15.52',
@@ -220,20 +220,33 @@ test.describe('demo data', () => {
     await expect(panel.getByRole('tab')).toHaveCount(0);
   });
 
-  test('a proposal of a dashboard agent waits for its own screen, not for "Duyệt kết quả"', async ({
-    page,
-  }) => {
-    await page.goto(`${demo.url}/agents`);
-    await runsSection(page).getByLabel('Tìm').fill('Giảm thời gian vào lobby');
-    await runRow(page, /PLAN · Giảm thời gian vào lobby dưới 1 giây/).click();
-    await expect(runRow(page, /PLAN · Giảm thời gian vào lobby/)).toContainText(
-      'Planner xong · chờ bạn duyệt',
-    );
+  test('a Planner proposal makes its run wait until the proposal is applied or dropped', async ({ page }) => {
+    await page.goto(`${flows.url}/tasks`);
+    await page
+      .getByLabel('Hôm nay bạn đã làm gì cho task này')
+      .fill('Xong lazy-load lịch sử ván, p50 còn 1,1s');
+    await page.getByRole('button', { name: 'Gửi cho session' }).click();
+    await expect(page.getByText('Đề xuất từ Planner')).toBeVisible();
+
+    await page.goto(`${flows.url}/agents`);
+    const row = runsSection(page).getByRole('button', {
+      name: /PLAN · Giảm thời gian vào lobby dưới 1 giây · đề xuất từ nhật ký 20\/11/,
+    });
+    await expect(row).toContainText('Planner xong · chờ bạn duyệt');
+    await row.click();
     await expect(flowSection(page).getByRole('button', { name: 'Phase Planner, Chờ bạn' })).toBeVisible();
     await expect(flowSection(page).getByText('Chờ bạn duyệt', { exact: true })).toBeVisible();
     const panel = sessionPanel(page);
     await expect(panel.getByText('Đề xuất của agent đang chờ bạn duyệt ở Việc cá nhân')).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Duyệt kết quả' })).toHaveCount(0);
+
+    // Dropping the proposal on its own screen finishes the run, and says so.
+    await page.goto(`${flows.url}/tasks`);
+    await page.getByRole('button', { name: 'Bỏ đề xuất' }).click();
+    await page.goto(`${flows.url}/agents`);
+    await expect(row).toContainText('Hoàn tất');
+    await row.click();
+    await expect(flowSection(page).getByText('Bạn đã bỏ đề xuất')).toBeVisible();
   });
 
   test('a finished agent waits for your review, and "Duyệt kết quả" marks it done', async ({ page }) => {
@@ -258,7 +271,7 @@ test.describe('demo data', () => {
     await expect(runRow(page, /PROJ-151/)).toContainText('Hoàn tất');
     await expect(panel.getByRole('button', { name: 'Duyệt kết quả' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Chỉ số' }).locator('> div').nth(2)).toHaveText(
-      'Chờ bạn xác nhận2',
+      'Chờ bạn xác nhận1',
     );
     await expect(timeline(page).getByRole('listitem').last()).toHaveText('✓END Chưa có PR.');
   });
