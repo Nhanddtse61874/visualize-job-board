@@ -34,7 +34,7 @@ Mọi thông số trong bảng dưới vẫn chỉnh được như trước, ch�
 - **Thư mục mới không được nằm trong thư mục cũ hoặc chứa thư mục cũ.**
 - **Tên team** lấy từ tên plugin: `aidd-game` → "Team Game". Agent đọc từ `agents/*.md` (frontmatter `name`, `model`, `description`).
 - **Trạng thái kết nối:** mỗi nguồn tự báo vào một sổ chung; nguồn chưa báo thì hiện nhãn của design.
-- **Chỉ nhận yêu cầu từ máy này:** server từ chối yêu cầu có `Origin` hoặc `Host` không phải localhost, để trang web khác không gọi được vào `127.0.0.1`.
+- **Chỉ nhận yêu cầu từ máy này:** server từ chối yêu cầu có `Origin` hoặc `Host` không phải của chính dashboard (xem `SPEC-foundation.md`, mục Server), để trang web khác không gọi được vào `127.0.0.1`.
 - **Chế độ demo:** database nằm trong bộ nhớ, không tạo gì trên đĩa, hiện đúng số liệu của design; các hành động đổi thư mục, thêm team, mở session không làm gì; popup chọn thư mục hiện cây thư mục mẫu của design, tạo thư mục không làm gì.
 
 ## Success Criteria
