@@ -132,14 +132,47 @@ describe('links that cannot be followed', () => {
     const target = temp.create();
     symlinkSync(target, path.join(dir, 'share'), 'junction');
     symlinkSync(target, path.join(dir, 'local'), 'junction');
-    const readlink = vi.fn(async (link: string) =>
-      path.basename(link) === 'share' ? '\\\\host\\share' : `\\\\?\\${target}`,
-    );
+    const readlink = vi.fn(async (link: string) => {
+      if (path.basename(link) === 'share') return '\\\\host\\share';
+      if (path.basename(link) === 'local') return `\\\\?\\${target}`;
+      throw Object.assign(new Error('not a link'), { code: 'EINVAL' }); // the target is a real folder
+    });
     const canOpenFolder = vi.fn(async () => true);
     const browser = new DiskFolderBrowser({ defaultDir: dir, fs: { readlink, canOpenFolder } });
     expect((await browser.list()).folders.map((folder) => folder.name)).toEqual(['local']);
     expect(canOpenFolder).toHaveBeenCalledTimes(1);
     expect(canOpenFolder).toHaveBeenCalledWith(path.join(dir, 'local'));
+  });
+
+  it('follows a link through several hops, and leaves it out when any hop is a network share', async () => {
+    const dir = temp.create();
+    const target = temp.create();
+    for (const name of ['direct', 'viaHop', 'viaNetwork', 'tooLong', 'broken']) {
+      symlinkSync(target, path.join(dir, name), 'junction');
+    }
+    const hops: Record<string, string> = {
+      [path.join(dir, 'direct')]: target,
+      [path.join(dir, 'viaHop')]: 'hop1', // relative: next to the link
+      [path.join(dir, 'hop1')]: path.join(dir, 'hop2'),
+      [path.join(dir, 'hop2')]: `\\\\?\\${target}`,
+      [path.join(dir, 'viaNetwork')]: 'netHop',
+      [path.join(dir, 'netHop')]: '\\\\host\\share',
+      [path.join(dir, 'tooLong')]: 'chain0',
+      [path.join(dir, 'broken')]: 'gone',
+    };
+    for (let index = 0; index < 9; index++) {
+      hops[path.join(dir, `chain${index}`)] = `chain${index + 1}`;
+    }
+    const readlink = vi.fn(async (link: string) => {
+      const next = hops[link];
+      if (next !== undefined) return next;
+      throw Object.assign(new Error('x'), { code: path.basename(link) === 'gone' ? 'ENOENT' : 'EINVAL' });
+    });
+    const browser = new DiskFolderBrowser({
+      defaultDir: dir,
+      fs: { readlink, canOpenFolder: async () => true },
+    });
+    expect((await browser.list()).folders.map((folder) => folder.name)).toEqual(['direct', 'viaHop']);
   });
 
   it('leaves out a link whose folder cannot be opened', async () => {

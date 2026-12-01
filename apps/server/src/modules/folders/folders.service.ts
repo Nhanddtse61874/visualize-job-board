@@ -51,6 +51,12 @@ function readError(error: unknown): FolderError {
   return new FolderError('Không mở được thư mục này');
 }
 
+/** The `\\?\` device prefix Windows puts before some link targets. */
+const DEVICE_PREFIX = /^[\\/]{2}\?[\\/]/;
+
+/** Links are followed at most this far before the entry is left out. */
+const MAX_LINK_HOPS = 8;
+
 /** The OS calls behind link entries and drives, replaceable in tests. */
 export interface DiskAccess {
   readlink(link: string): Promise<string>;
@@ -77,7 +83,7 @@ const REAL_DISK: DiskAccess = {
  */
 export function isNetworkTarget(target: string): boolean {
   if (/^[\\/]{2}\?[\\/]UNC[\\/]/i.test(target)) return true;
-  const local = target.replace(/^[\\/]{2}\?[\\/]/, '');
+  const local = target.replace(DEVICE_PREFIX, '');
   return /^[\\/]{2}/.test(local);
 }
 
@@ -169,15 +175,32 @@ export class DiskFolderBrowser implements FolderBrowser {
     if (entry.isFile()) return false;
     const full = path.join(dir, entry.name);
     try {
-      if (entry.isSymbolicLink()) {
-        const target = await withTimeout(this.disk.readlink(full), READ_TIMEOUT_MS);
-        if (isNetworkTarget(target)) return false;
-      }
+      if (entry.isSymbolicLink() && !(await this.staysOnThisMachine(full))) return false;
       // Legacy junctions of the home folder (Application Data, Cookies…) exist but refuse to open.
       return await withTimeout(this.disk.canOpenFolder(full), READ_TIMEOUT_MS);
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Follows a link hop by hop (a link may point at another link) and says whether the chain ends
+   * on this machine. A network target on any hop, a chain longer than MAX_LINK_HOPS or a read that
+   * fails other than "not a link" (the end of the chain) means no.
+   */
+  private async staysOnThisMachine(link: string): Promise<boolean> {
+    let current = link;
+    for (let hop = 0; hop < MAX_LINK_HOPS; hop++) {
+      let target: string;
+      try {
+        target = await withTimeout(this.disk.readlink(current), READ_TIMEOUT_MS);
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code === 'EINVAL'; // not a link: the chain ends here
+      }
+      if (isNetworkTarget(target)) return false;
+      current = path.resolve(path.dirname(current), target.replace(DEVICE_PREFIX, ''));
+    }
+    return false;
   }
 
   async create(parentInput: string, name: string): Promise<FolderListing> {
