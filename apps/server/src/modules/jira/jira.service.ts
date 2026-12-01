@@ -71,13 +71,21 @@ export class JiraService {
     const now = this.clock.now().getTime();
     if (this.projectCache && now - this.projectCache.at < PROJECT_TTL_MS) return this.projectCache.issues;
     if (!source?.listProjectIssues || !this.settings.getAll().on.jira) return this.projectCache?.issues ?? [];
-    try {
-      const issues = await source.listProjectIssues(this.projectKeys, { interactive: false });
-      this.projectCache = { at: now, issues };
-      return issues;
-    } catch {
-      return this.projectCache?.issues ?? [];
-    }
+    // Reads that arrive while one is running (several tabs, polling, aborted and repeated requests) share it.
+    const scope = this.projectKeys.join(',');
+    const running = this.projectReads.get(scope);
+    if (running) return running;
+    const read = (async (): Promise<JiraIssue[]> => {
+      try {
+        const issues = await source.listProjectIssues?.(this.projectKeys, { interactive: false });
+        this.projectCache = { at: now, issues: issues ?? [] };
+        return issues ?? [];
+      } catch {
+        return this.projectCache?.issues ?? [];
+      }
+    })().finally(() => this.projectReads.delete(scope));
+    this.projectReads.set(scope, read);
+    return read;
   }
 
   /** The description of a ticket as plain text, kept for ten minutes. */
@@ -88,16 +96,23 @@ export class JiraService {
     if (cached && now - cached.at < DESCRIPTION_TTL_MS) return cached.text;
     const { source } = this;
     if (!source?.getIssueDescription || !this.settings.getAll().on.jira) return null;
-    try {
-      const text = await source.getIssueDescription(key, { interactive: false });
-      this.descriptions.set(key, { at: now, text });
-      return text;
-    } catch (error) {
-      const known = error instanceof JiraSourceError;
-      throw Object.assign(new Error(known ? error.message : 'Không đọc được mô tả từ Jira'), {
-        statusCode: 502,
-      });
-    }
+    // Reads of the same ticket that arrive while one is running share it.
+    const running = this.descriptionReads.get(key);
+    if (running) return running;
+    const read = (async (): Promise<string | null> => {
+      try {
+        const text = await source.getIssueDescription?.(key, { interactive: false });
+        this.descriptions.set(key, { at: now, text: text ?? null });
+        return text ?? null;
+      } catch (error) {
+        const known = error instanceof JiraSourceError;
+        throw Object.assign(new Error(known ? error.message : 'Không đọc được mô tả từ Jira'), {
+          statusCode: 502,
+        });
+      }
+    })().finally(() => this.descriptionReads.delete(key));
+    this.descriptionReads.set(key, read);
+    return read;
   }
 
   /** Demo mode: the descriptions of the design, kept for good. */
@@ -109,6 +124,8 @@ export class JiraService {
 
   private projectCache: { at: number; issues: JiraIssue[] } | null = null;
   private readonly descriptions = new Map<string, { at: number; text: string | null }>();
+  private readonly projectReads = new Map<string, Promise<JiraIssue[]>>();
+  private readonly descriptionReads = new Map<string, Promise<string | null>>();
 
   /** Replaces the cached list; used for the sample data of demo mode. */
   replace(issues: JiraIssue[], syncedAt: Date): void {

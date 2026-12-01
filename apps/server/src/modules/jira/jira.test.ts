@@ -588,6 +588,67 @@ describe('JiraService', () => {
     expect((await get('proj-1')).statusCode).toBe(400);
   });
 
+  it('joins project reads that run at the same time, and reads again after a failure', async () => {
+    let release: (issues: JiraIssue[]) => void = () => undefined;
+    let fail = true;
+    const listProjectIssues = vi.fn(
+      () =>
+        new Promise<JiraIssue[]>((resolve, reject) => {
+          if (fail) release = () => reject(new Error('Jira không trả lời'));
+          else release = resolve;
+        }),
+    );
+    const app = await createApp({
+      config: { port: 4000, home: temp.create(), demo: false, jira: { projects: ['KAN'] } },
+      system: { openTerminal: async () => undefined },
+      jiraSource: { listMyIssues: async () => [], listProjectIssues },
+      openUrl: async () => undefined,
+    });
+    apps.push(app);
+
+    const calls = [app.jira.projectIssues(), app.jira.projectIssues(), app.jira.projectIssues()];
+    expect(listProjectIssues).toHaveBeenCalledTimes(1);
+    release([]);
+    expect(await Promise.all(calls)).toEqual([[], [], []]);
+
+    // The failed read left nothing behind: the next call asks Jira again and caches a success.
+    fail = false;
+    const retry = [app.jira.projectIssues(), app.jira.projectIssues()];
+    expect(listProjectIssues).toHaveBeenCalledTimes(2);
+    release([{ ...issue, key: 'KAN-9', mine: false }]);
+    expect((await Promise.all(retry)).map((list) => list?.map((entry) => entry.key))).toEqual([
+      ['KAN-9'],
+      ['KAN-9'],
+    ]);
+    await app.jira.projectIssues();
+    expect(listProjectIssues).toHaveBeenCalledTimes(2);
+  });
+
+  it('joins description reads of the same ticket, and reads again after a failure', async () => {
+    let release: (text: string) => void = () => undefined;
+    let fail = true;
+    const getIssueDescription = vi.fn(
+      () =>
+        new Promise<string>((resolve, reject) => {
+          if (fail) release = () => reject(new Error('x'));
+          else release = resolve;
+        }),
+    );
+    const app = await start({ jiraSource: { listMyIssues: async () => [], getIssueDescription } });
+
+    const first = [app.jira.description('PROJ-149'), app.jira.description('PROJ-149')];
+    expect(getIssueDescription).toHaveBeenCalledTimes(1);
+    release('x');
+    const settled = await Promise.allSettled(first);
+    expect(settled.map((entry) => entry.status)).toEqual(['rejected', 'rejected']);
+
+    fail = false;
+    const again = [app.jira.description('PROJ-149'), app.jira.description('PROJ-149')];
+    expect(getIssueDescription).toHaveBeenCalledTimes(2);
+    release('Mô tả');
+    expect(await Promise.all(again)).toEqual(['Mô tả', 'Mô tả']);
+  });
+
   it('rejects a sign-in callback that it did not start', async () => {
     const app = await start();
     const bad = await app.server.inject({
