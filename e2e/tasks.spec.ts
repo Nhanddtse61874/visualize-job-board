@@ -639,7 +639,7 @@ test.describe('long plans and "Nhập .md"', () => {
     );
     expect(edited).not.toBe(exported);
     const choose = (name: string, text: string) =>
-      page.getByLabel('Chọn file plan (.md)').setInputFiles(mdFile(name, text));
+      page.getByLabel('Nhập .md — chọn file plan').setInputFiles(mdFile(name, text));
 
     await choose('plan-lobby.md', edited);
     await expect(page.getByText('Phiên bản v15', { exact: true })).toBeVisible();
@@ -682,10 +682,17 @@ test.describe('long plans and "Nhập .md"', () => {
     await page.getByLabel('Tên task mới').fill('Viết blog kỹ thuật');
     await page.getByRole('button', { name: 'Thêm', exact: true }).click();
     await expect(planTitle(page)).toHaveText('Viết blog kỹ thuật');
-    const choose = (name: string, text: string) =>
-      page.getByLabel('Chọn file plan (.md)').setInputFiles(mdFile(name, text));
+    const choose = (name: string, text: string, label = 'Nhập .md — chọn file plan') =>
+      page.getByLabel(label).setInputFiles(mdFile(name, text));
 
-    await choose('plan-blog.md', BLOG_MD);
+    // The hidden file input shows where the keyboard is: its label gets an outline while it has focus.
+    const pick = page.getByLabel('+ Nhập plan có sẵn (.md) — chọn file plan');
+    const pickLabel = page.locator('label.dc-file').filter({ hasText: '+ Nhập plan có sẵn (.md)' });
+    await expect(pickLabel).toHaveCSS('outline-style', 'none');
+    await pick.focus();
+    await expect(pickLabel).toHaveCSS('outline-style', 'solid');
+    await expect(pickLabel).toHaveCSS('outline-color', 'rgb(127, 178, 255)');
+    await choose('plan-blog.md', BLOG_MD, '+ Nhập plan có sẵn (.md) — chọn file plan');
     await expect(page.getByText('Template · Purpose-driven')).toBeVisible();
     await expect(page.getByText('Phiên bản v1')).toBeVisible();
     await expect(page.getByText('Chia sẻ kinh nghiệm với cộng đồng')).toBeVisible();

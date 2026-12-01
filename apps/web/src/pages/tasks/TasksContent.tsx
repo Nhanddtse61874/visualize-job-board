@@ -410,6 +410,7 @@ export function TasksContent({ v }: { v: TasksView }) {
                     <>
                       <div style={css('display: flex; flex-wrap: wrap; gap: 8px')}>
                         <label
+                          className="dc-file"
                           title="Thay khung và vòng PDCA bằng nội dung file .md (vd. bản Xuất .md đã sửa) · tạo một phiên bản mới, hoàn tác được"
                           style={css(
                             'position: relative; height: 38px; padding: 0 14px; border-radius: 10px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; box-sizing: border-box',
@@ -433,7 +434,7 @@ export function TasksContent({ v }: { v: TasksView }) {
                             type="file"
                             accept=".md,.markdown,.txt"
                             onChange={v.importPlan}
-                            aria-label="Chọn file plan (.md)"
+                            aria-label="Nhập .md — chọn file plan"
                             style={css(
                               'position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden',
                             )}
@@ -722,6 +723,7 @@ export function TasksContent({ v }: { v: TasksView }) {
                         + Tạo plan theo template Problem-driven
                       </button>
                       <label
+                        className="dc-file"
                         title="Tạo plan từ file .md: bản Xuất .md của Dev Cockpit, hoặc file markdown có mục khung và danh sách việc"
                         style={css(
                           'position: relative; height: 36px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px solid #343A47; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; box-sizing: border-box',
@@ -732,7 +734,7 @@ export function TasksContent({ v }: { v: TasksView }) {
                           type="file"
                           accept=".md,.markdown,.txt"
                           onChange={v.importPlan}
-                          aria-label="Chọn file plan (.md)"
+                          aria-label="+ Nhập plan có sẵn (.md) — chọn file plan"
                           style={css(
                             'position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden',
                           )}

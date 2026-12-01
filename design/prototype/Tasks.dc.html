@@ -15,6 +15,7 @@ body{margin:0;background:#0E1014}
 .dc-nav::-webkit-scrollbar{width:6px}.dc-nav::-webkit-scrollbar-thumb{background:#343A47;border-radius:3px}
 a{color:#7FB2FF}a:hover{color:#A9CBFF}
 input::placeholder,textarea::placeholder{color:#8A93A2}
+.dc-file:focus-within{outline:2px solid #7FB2FF;outline-offset:2px}
 @keyframes dcpulse{0%{box-shadow:0 0 0 0 rgba(127,178,255,0.7)}100%{box-shadow:0 0 0 7px rgba(127,178,255,0)}}
 @keyframes dcpulsep{0%{box-shadow:0 0 0 0 rgba(179,166,255,0.7)}100%{box-shadow:0 0 0 7px rgba(179,166,255,0)}}
 @keyframes dcflow{to{stroke-dashoffset:-28}}
@@ -169,9 +170,9 @@ Tạo group</button>
 <h2 id="plan-title" style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">{{sel.title}}</h2>
 <sc-if value="{{sel.hasPlan}}" hint-placeholder-val="{{true}}">
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
-<label title="Thay khung và vòng PDCA bằng nội dung file .md (vd. bản Xuất .md đã sửa) · tạo một phiên bản mới, hoàn tác được" style="position: relative; height: 38px; padding: 0 14px; border-radius: 10px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; box-sizing: border-box">
+<label class="dc-file" title="Thay khung và vòng PDCA bằng nội dung file .md (vd. bản Xuất .md đã sửa) · tạo một phiên bản mới, hoàn tác được" style="position: relative; height: 38px; padding: 0 14px; border-radius: 10px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; box-sizing: border-box">
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12"></path></svg>
-Nhập .md<input type="file" accept=".md,.markdown,.txt" onChange="{{importPlan}}" aria-label="Chọn file plan (.md)" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden"></label>
+Nhập .md<input type="file" accept=".md,.markdown,.txt" onChange="{{importPlan}}" aria-label="Nhập .md — chọn file plan" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden"></label>
 <button type="button" onClick="{{toggleMd}}" style="height: 38px; padding: 0 14px; border-radius: 10px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer">
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3"></path></svg>
 {{mdButton}}</button>
@@ -245,7 +246,7 @@ Nhập .md<input type="file" accept=".md,.markdown,.txt" onChange="{{importPlan}
 <span style="flex: 1; min-width: 220px; font-size: 13px; color: #A0A8B6; line-height: 1.5">Việc này cần theo dõi lâu dài hoặc đo kết quả? Có thể thêm plan bất cứ lúc nào, không bắt buộc.</span>
 <button type="button" onClick="{{createPurpose}}" style="height: 36px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px solid #343A47; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Tạo plan theo template Purpose-driven</button>
 <button type="button" onClick="{{createProblem}}" style="height: 36px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px solid #343A47; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Tạo plan theo template Problem-driven</button>
-<label title="Tạo plan từ file .md: bản Xuất .md của Dev Cockpit, hoặc file markdown có mục khung và danh sách việc" style="position: relative; height: 36px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px solid #343A47; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; box-sizing: border-box">+ Nhập plan có sẵn (.md)<input type="file" accept=".md,.markdown,.txt" onChange="{{importPlan}}" aria-label="Chọn file plan (.md)" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden"></label>
+<label class="dc-file" title="Tạo plan từ file .md: bản Xuất .md của Dev Cockpit, hoặc file markdown có mục khung và danh sách việc" style="position: relative; height: 36px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px solid #343A47; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; box-sizing: border-box">+ Nhập plan có sẵn (.md)<input type="file" accept=".md,.markdown,.txt" onChange="{{importPlan}}" aria-label="+ Nhập plan có sẵn (.md) — chọn file plan" style="position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden"></label>
 </div>
 </div>
 </sc-if>
