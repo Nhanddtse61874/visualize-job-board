@@ -1,6 +1,7 @@
 export * from './api.js';
 export * from './assign.js';
 export * from './events.js';
+export * from './folders.js';
 export * from './integrations.js';
 export * from './jira.js';
 export * from './jira-board.js';

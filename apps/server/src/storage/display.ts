@@ -24,3 +24,8 @@ export function isInside(child: string, parent: string): boolean {
   const relative = path.relative(path.resolve(parent), path.resolve(child));
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 }
+
+/** True when both paths name the same folder (on Windows regardless of case and a trailing separator). */
+export function isSameFolder(a: string, b: string): boolean {
+  return path.relative(path.resolve(a), path.resolve(b)) === '';
+}
