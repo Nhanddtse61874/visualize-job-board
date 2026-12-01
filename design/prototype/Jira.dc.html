@@ -158,9 +158,20 @@ Module &amp; cài đặt</a>
 </div>
 </section>
 
-<section aria-labelledby="tree-title" style="background: #12141A; border: 1px solid #262A33; border-radius: 14px; overflow: hidden">
+<section aria-labelledby="tickets-title" style="background: #12141A; border: 1px solid #262A33; border-radius: 14px; overflow: hidden">
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px">
-<h2 id="tree-title" style="margin: 0; font-size: 16px; font-weight: 600">Ticket &amp; pipeline agent</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px">
+<h2 id="tickets-title" style="margin: 0; font-size: 16px; font-weight: 600">Ticket</h2>
+<div role="group" aria-label="Cách xem" style="display: flex; padding: 3px; border-radius: 10px; background: #0D0F13; border: 1px solid #262A33">
+<button type="button" onClick="{{pickList}}" aria-pressed="{{listOn}}" style="{{listStyle}}">Danh sách</button>
+<button type="button" onClick="{{pickBoard}}" aria-pressed="{{boardOn}}" style="{{boardStyle}}">Bảng</button>
+</div>
+</div>
+<span style="font-size: 12px; color: #8A93A2">{{viewHint}}</span>
+</div>
+
+<sc-if value="{{isList}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 10px 18px; border-top: 1px solid #232731">
 <div style="display: flex; gap: 14px; font-size: 12px; color: #A0A8B6; flex-wrap: wrap">
 <span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #5FD49C"></span>Xong</span>
 <span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #7FB2FF"></span>Đang chạy</span>
@@ -168,18 +179,35 @@ Module &amp; cài đặt</a>
 <span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #FF8F8F"></span>Lỗi</span>
 <span style="display: flex; align-items: center; gap: 6px"><span style="width: 8px; height: 8px; border-radius: 50%; box-sizing: border-box; border: 1.5px dashed #6B7280"></span>Chưa tới</span>
 </div>
+<sc-if value="{{canFoldAll}}" hint-placeholder-val="{{true}}">
+<button type="button" onClick="{{foldAll}}" style="height: 32px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer">{{foldAllLabel}}</button>
+</sc-if>
 </div>
 <ul style="list-style: none; margin: 0; padding: 0; border-top: 1px solid #232731">
 <sc-if value="{{treeEmpty}}" hint-placeholder-val="{{false}}">
 <li style="padding: 16px 18px; font-size: 13px; color: #8A93A2">Không có ticket nào khớp bộ lọc.</li>
 </sc-if>
-<sc-for list="{{tree}}" as="t" hint-placeholder-count="6">
+<sc-for list="{{tree}}" as="t" hint-placeholder-count="8">
 <li style="{{t.rowStyle}}">
 <span style="width: 28px; flex-shrink: 0; display: flex; justify-content: center">
 <sc-if value="{{t.canToggle}}" hint-placeholder-val="{{false}}">
 <button type="button" onClick="{{t.toggle}}" aria-expanded="{{t.expanded}}" aria-label="{{t.toggleLabel}}" style="width: 28px; height: 28px; border-radius: 8px; background: transparent; border: 1px solid #2A2F3A; color: #A0A8B6; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.chevron}}"></path></svg></button>
 </sc-if>
+<sc-if value="{{t.isChild}}" hint-placeholder-val="{{false}}">
+<span aria-hidden="true" style="width: 10px; height: 14px; margin-top: -14px; box-sizing: border-box; border-left: 1.5px solid #3A404D; border-bottom: 1.5px solid #3A404D; border-bottom-left-radius: 5px"></span>
+</sc-if>
 </span>
+<sc-if value="{{t.ghost}}" hint-placeholder-val="{{false}}">
+<span style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="display: flex; align-items: center; gap: 8px; min-width: 0">
+<span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF; flex-shrink: 0">{{t.key}}</span>
+<span style="font-size: 13px; font-weight: 500; color: #A0A8B6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{t.title}}</span>
+</span>
+<span style="font-size: 12px; color: #8A93A2">{{t.ghostNote}}</span>
+</span>
+<a href="{{t.url}}" aria-label="{{t.linkLabel}}" style="flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font-size: 12px; font-weight: 500; text-decoration: none">Mở trong Jira <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6 M15 3h6v6 M10 14L21 3"></path></svg></a>
+</sc-if>
+<sc-if value="{{t.real}}" hint-placeholder-val="{{true}}">
 <button type="button" onClick="{{t.open}}" style="{{t.mainStyle}}">
 <span style="display: flex; align-items: center; gap: 8px; min-width: 0">
 <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF; flex-shrink: 0">{{t.key}}</span>
@@ -191,6 +219,9 @@ Module &amp; cài đặt</a>
 <span>{{t.status}}</span>
 <span>{{t.who}}</span>
 <span style="{{t.dueStyle}}">{{t.dueText}}</span>
+<sc-if value="{{t.hasKids}}" hint-placeholder-val="{{false}}">
+<span style="display: inline-flex; align-items: center; gap: 6px"><span aria-hidden="true" style="display: flex; gap: 2px; width: 96px; height: 6px; flex-shrink: 0"><sc-for list="{{t.kidSegs}}" as="g" hint-placeholder-count="3"><span title="{{g.tip}}" style="{{g.style}}"></span></sc-for></span>{{t.kidsInfo}}</span>
+</sc-if>
 </span>
 </button>
 <span style="flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px">
@@ -204,9 +235,53 @@ Module &amp; cài đặt</a>
 <button type="button" onClick="{{p.open}}" title="{{p.tip}}" style="{{p.style}}"><span style="{{p.dotStyle}}"></span>{{p.name}}<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A0A8B6">{{p.meta}}</span></button>
 </sc-for>
 </span>
+</sc-if>
 </li>
 </sc-for>
 </ul>
+</sc-if>
+
+<sc-if value="{{isBoard}}" hint-placeholder-val="{{false}}">
+<sc-if value="{{boardEmpty}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; padding: 16px 18px; font-size: 13px; color: #8A93A2; border-top: 1px solid #232731">Không có ticket nào khớp bộ lọc.</p>
+</sc-if>
+<div style="overflow-x: auto; border-top: 1px solid #232731; background-color: #0D0F13; background-image: radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1.3px); background-size: 22px 22px">
+<div style="display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 14px; min-width: 940px; padding: 16px; box-sizing: border-box">
+<sc-for list="{{cols}}" as="col" hint-placeholder-count="4">
+<div style="background: rgba(255,255,255,0.018); border: 1px solid rgba(255,255,255,0.05); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #8A93A2"><span>{{col.name}}</span><span style="font-family: 'JetBrains Mono', monospace; padding: 1px 8px; border-radius: 999px; background: #1E222C; color: #C9CED8">{{col.count}}</span></div>
+<sc-for list="{{col.cards}}" as="c" hint-placeholder-count="4">
+<div style="{{c.cardStyle}}">
+<sc-if value="{{c.isChild}}" hint-placeholder-val="{{false}}">
+<div style="font-size: 11px; color: #8A93A2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.parentLine}}</div>
+</sc-if>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
+<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 4px; background: #2B6FD6; display: inline-flex; align-items: center; justify-content: center"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span><button type="button" onClick="{{c.open}}" style="padding: 0; background: transparent; border: 0; cursor: pointer; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{c.key}}</button><span style="{{c.typeStyle}}">{{c.type}}</span></span>
+<span style="{{c.prioStyle}}">{{c.prio}}</span>
+</div>
+<div style="font-size: 13px; line-height: 1.4">{{c.title}}</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<span style="{{c.avatarStyle}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.icon}}"></path></svg></span>
+<span style="{{c.agentTextStyle}}">{{c.agent}}</span>
+<span style="{{c.dotStyle}}"></span>
+</div>
+<sc-if value="{{c.hasAssign}}" hint-placeholder-val="{{false}}">
+<a href="Assign.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font-size: 12px; font-weight: 500; text-decoration: none"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6 M8 6l-6 6 6 6"></path></svg>{{c.assign}}</a>
+</sc-if>
+<sc-if value="{{c.hasKids}}" hint-placeholder-val="{{false}}">
+<div style="border-top: 1px solid #2A2F3A; padding-top: 8px; display: flex; align-items: center; gap: 8px">
+<span style="font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2">SUB-TASK</span>
+<span aria-hidden="true" style="flex: 1; min-width: 0; display: flex; gap: 2px; height: 6px"><sc-for list="{{c.kidSegs}}" as="g" hint-placeholder-count="3"><span title="{{g.tip}}" style="{{g.style}}"></span></sc-for></span>
+<span style="font-size: 11px; font-family: 'JetBrains Mono', monospace; color: #A0A8B6">{{c.kidsInfo}}</span>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
 </section>
 
 <section aria-labelledby="due-title" style="background: linear-gradient(180deg, #171A22 0%, #14161D 100%); border: 1px solid #262A33; border-radius: 14px; padding: 18px 20px; box-shadow: 0 16px 40px -30px rgba(0,0,0,0.9)">
@@ -233,53 +308,6 @@ Module &amp; cài đặt</a>
 <sc-for list="{{noDue}}" as="c" hint-placeholder-count="2">
 <button type="button" onClick="{{c.open}}" title="{{c.tip}}" style="{{c.style}}">{{c.key}}</button>
 </sc-for>
-</div>
-</section>
-
-<section aria-labelledby="board-title" style="background: #12141A; border: 1px solid #262A33; border-radius: 14px; overflow: hidden">
-<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px">
-<h2 id="board-title" style="margin: 0; font-size: 16px; font-weight: 600">Bảng</h2>
-<span style="font-size: 12px; color: #8A93A2">Cột theo trạng thái Jira · ticket lớn gom sub-task bên trong · cột Done giữ 14 ngày</span>
-</div>
-<div style="overflow-x: auto; border-top: 1px solid #232731; background-color: #0D0F13; background-image: radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1.3px); background-size: 22px 22px">
-<div style="display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 14px; min-width: 940px; padding: 16px; box-sizing: border-box">
-<sc-for list="{{cols}}" as="col" hint-placeholder-count="4">
-<div style="background: rgba(255,255,255,0.018); border: 1px solid rgba(255,255,255,0.05); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
-<div style="display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #8A93A2"><span>{{col.name}}</span><span style="font-family: 'JetBrains Mono', monospace; padding: 1px 8px; border-radius: 999px; background: #1E222C; color: #C9CED8">{{col.count}}</span></div>
-<sc-for list="{{col.cards}}" as="c" hint-placeholder-count="3">
-<div style="{{c.cardStyle}}">
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px">
-<span style="display: flex; align-items: center; gap: 6px"><span style="width: 14px; height: 14px; border-radius: 4px; background: #2B6FD6; display: inline-flex; align-items: center; justify-content: center"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"></path></svg></span><button type="button" onClick="{{c.open}}" style="padding: 0; background: transparent; border: 0; cursor: pointer; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{c.key}}</button><span style="{{c.typeStyle}}">{{c.type}}</span></span>
-<span style="{{c.prioStyle}}">{{c.prio}}</span>
-</div>
-<div style="font-size: 13px; line-height: 1.4">{{c.title}}</div>
-<div style="display: flex; align-items: center; gap: 8px">
-<span style="{{c.avatarStyle}}"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{c.icon}}"></path></svg></span>
-<span style="{{c.agentTextStyle}}">{{c.agent}}</span>
-<span style="{{c.dotStyle}}"></span>
-</div>
-<sc-if value="{{c.hasAssign}}" hint-placeholder-val="{{false}}">
-<a href="Assign.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font-size: 12px; font-weight: 500; text-decoration: none"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 18l6-6-6-6 M8 6l-6 6 6 6"></path></svg>{{c.assign}}</a>
-</sc-if>
-<sc-if value="{{c.hasSubs}}" hint-placeholder-val="{{false}}">
-<div style="border-top: 1px solid #2A2F3A; padding-top: 8px; display: flex; flex-direction: column; gap: 4px">
-<div style="display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2"><span>SUB-TASK</span><span style="font-family: 'JetBrains Mono', monospace">{{c.subInfo}}</span></div>
-<sc-for list="{{c.subs}}" as="sb" hint-placeholder-count="3">
-<button type="button" onClick="{{sb.open}}" style="display: flex; gap: 8px; align-items: flex-start; padding: 5px 6px; margin: 0 -6px; border-radius: 8px; background: transparent; border: 0; text-align: left; font: inherit; color: #C9CED8; cursor: pointer">
-<span style="padding-top: 5px; display: flex"><span style="{{sb.dotStyle}}"></span></span>
-<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
-<span style="font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis"><span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9CC2FF">{{sb.key}}</span> {{sb.title}}</span>
-<span style="{{sb.agentStyle}}">{{sb.agent}}</span>
-</span>
-</button>
-</sc-for>
-</div>
-</sc-if>
-</div>
-</sc-for>
-</div>
-</sc-for>
-</div>
 </div>
 </section>
 
@@ -362,9 +390,8 @@ Module &amp; cài đặt</a>
 <div style="padding: 6px 10px 8px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2">ĐI TỚI MỤC</div>
 <a href="#sec-filter" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #C9CED8"></span>Bộ lọc</a>
 <a href="#charts-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #5FD49C"></span>Biểu đồ</a>
-<a href="#tree-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #7FB2FF"></span>Ticket &amp; pipeline agent</a>
+<a href="#tickets-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #7FB2FF"></span>Ticket</a>
 <a href="#due-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #F2B33D"></span>Dòng thời gian theo hạn</a>
-<a href="#board-title" onClick="{{closeNav}}" style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 10px; border-radius: 9px; color: #E7E9EE; text-decoration: none; font-size: 13px"><span style="width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: #9CC2FF"></span>Bảng</a>
 </nav>
 </sc-if>
 <button type="button" onClick="{{toggleNav}}" aria-label="Đi tới mục trên trang" aria-expanded="{{navExpanded}}" style="width: 52px; height: 52px; border-radius: 16px; background: #5B9BFF; border: 0; color: #0B0D11; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 14px 30px -10px rgba(91,155,255,0.85)">
@@ -378,7 +405,7 @@ Module &amp; cài đặt</a>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
-    this.state = { navOpen: false, scope: 'mine', who: '', type: '', prio: '', agent: '', due: '', q: '', sel: 'PROJ-149', collapsed: {} };
+    this.state = { navOpen: false, scope: 'mine', who: '', type: '', prio: '', agent: '', due: '', q: '', sel: 'PROJ-149', collapsed: {}, view: 'list' };
   }
   renderVals() {
     var self = this;
@@ -452,7 +479,10 @@ class Component extends DCLogic {
 
     var byKey = {};
     ALL.forEach(function (t) { byKey[t.key] = t; });
-    var inScope = ALL.filter(function (t) { return st.scope === 'project' ? (!st.who || t.who === st.who) : t.mine; });
+    var scoped = ALL.filter(function (t) { return st.scope === 'project' || t.mine; });
+    var scopedKeys = {};
+    scoped.forEach(function (t) { scopedKeys[t.key] = true; });
+    var inScope = scoped.filter(function (t) { return st.scope !== 'project' || !st.who || t.who === st.who; });
     function dueBucket(t) {
       if (!t.due) return 'none';
       if (t.cat !== 'done' && t.due < TODAY) return 'overdue';
@@ -558,27 +588,72 @@ class Component extends DCLogic {
         };
       });
     }
-    function rowOf(t, child, hasKids) {
-      var expanded = hasKids && !st.collapsed[t.key];
-      var selected = st.sel === t.key;
+    // Progress of a parent: every sub-task of the scope, one segment each, whatever the filters.
+    function progressOf(key) {
+      var kids = scoped.filter(function (c) { return c.parent === key; });
       return {
-        key: t.key, title: t.title, type: t.type, prio: t.prio, status: t.status, who: t.who === 'Bạn' ? 'Bạn' : t.who,
-        dueText: dueText(t), dueStyle: dueStyle(t), agent: t.agent, noRun: !t.run, phases: phasesOf(t),
-        canToggle: hasKids, expanded: expanded ? 'true' : 'false', toggleLabel: (expanded ? 'Gập ' : 'Mở ') + 'sub-task của ' + t.key,
-        chevron: expanded ? I.down : I.right,
-        toggle: function () { var c = Object.assign({}, st.collapsed); c[t.key] = !c[t.key]; self.setState({ collapsed: c }); },
-        open: pick(t.key),
-        typeStyle: typeStyle, prioStyle: prioStyle(t.prio),
-        rowStyle: 'display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 18px 10px ' + (child ? '46px' : '18px') + ';border-bottom:1px solid #1E222B;' + (selected ? 'background:rgba(91,155,255,0.08);box-shadow:inset 3px 0 0 #5B9BFF' : child ? 'background:#101217' : ''),
-        mainStyle: 'flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:left;padding:4px 6px;margin:-4px -6px;border-radius:8px;background:transparent;border:0;font:inherit;color:#E7E9EE;cursor:pointer'
+        n: kids.length,
+        done: kids.filter(function (x) { return x.s === 'done'; }).length,
+        segs: kids.map(function (x) { return { tip: x.key + ' · ' + x.agent, style: 'flex:1;min-width:2px;height:100%;border-radius:999px;background:' + S[x.s].bar }; })
       };
     }
-    var tree = [];
-    visible.filter(function (t) { return !t.parent || !visibleKeys[t.parent]; }).forEach(function (t) {
-      var kids = visible.filter(function (c) { return c.parent === t.key; });
-      tree.push(rowOf(t, false, kids.length > 0));
-      if (kids.length && !st.collapsed[t.key]) kids.forEach(function (c) { tree.push(rowOf(c, true, false)); });
-    });
+    function foldOf(key, foldable) {
+      var expanded = foldable && !st.collapsed[key];
+      return {
+        canToggle: foldable, expanded: expanded ? 'true' : 'false', toggleLabel: (expanded ? 'Gập ' : 'Mở ') + 'sub-task của ' + key,
+        chevron: expanded ? I.down : I.right,
+        toggle: function () { var c = Object.assign({}, st.collapsed); c[key] = !c[key]; self.setState({ collapsed: c }); }
+      };
+    }
+    function rowOf(t, depth, foldable) {
+      var selected = st.sel === t.key;
+      var pr = progressOf(t.key);
+      return Object.assign(foldOf(t.key, foldable), {
+        ghost: false, real: true, isChild: depth > 0,
+        key: t.key, title: t.title, type: t.type, prio: t.prio, status: t.status, who: t.who,
+        dueText: dueText(t), dueStyle: dueStyle(t), agent: t.agent, noRun: !t.run, phases: phasesOf(t),
+        hasKids: pr.n > 0, kidsInfo: pr.done + '/' + pr.n + ' sub-task xong', kidSegs: pr.segs,
+        open: pick(t.key), typeStyle: typeStyle, prioStyle: prioStyle(t.prio),
+        rowStyle: 'display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 18px 10px ' + (18 + 28 * depth) + 'px;border-bottom:1px solid #1E222B;' + (selected ? 'background:rgba(91,155,255,0.08);box-shadow:inset 3px 0 0 #5B9BFF' : depth ? 'background:#101217' : ''),
+        mainStyle: 'flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:left;padding:4px 6px;margin:-4px -6px;border-radius:8px;background:transparent;border:0;font:inherit;color:#E7E9EE;cursor:pointer'
+      });
+    }
+    // Context row: the parent of a shown sub-task, itself not shown (filtered out, or outside the scope).
+    function ghostOf(key, sample) {
+      var p = byKey[key];
+      return Object.assign(foldOf(key, true), {
+        ghost: true, real: false, isChild: false, key: key,
+        title: p ? p.title : (sample.parentTitle || ''),
+        ghostNote: scopedKeys[key] ? 'Ticket cha · không khớp bộ lọc' : 'Ticket cha · ngoài phạm vi đang xem',
+        url: 'https://acme.atlassian.net/browse/' + key, linkLabel: 'Mở ' + key + ' trong Jira',
+        rowStyle: 'display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:8px 18px;border-bottom:1px solid #1E222B;background:#0D0F13'
+      });
+    }
+    // Reading order: roots in Jira's order, each followed by its sub-tasks. folds=false also walks folded parents (the board).
+    function walk(folds) {
+      var out = [], seen = {}, ghosts = {};
+      function kidsOf(key) { return visible.filter(function (c) { return c.parent === key; }); }
+      function visit(t, depth) {
+        if (seen[t.key]) return;
+        seen[t.key] = true;
+        var kids = kidsOf(t.key);
+        out.push({ t: t, depth: depth, foldable: kids.length > 0 });
+        if (!folds || !st.collapsed[t.key]) kids.forEach(function (c) { visit(c, depth + 1); });
+      }
+      visible.forEach(function (t) {
+        if (t.parent && visibleKeys[t.parent]) return;
+        if (!t.parent) { visit(t, 0); return; }
+        if (ghosts[t.parent]) return;
+        ghosts[t.parent] = true;
+        out.push({ ghost: t.parent, sample: t });
+        if (!folds || !st.collapsed[t.parent]) kidsOf(t.parent).forEach(function (c) { visit(c, 1); });
+      });
+      return out;
+    }
+    var tree = walk(true).map(function (e) { return e.ghost ? ghostOf(e.ghost, e.sample) : rowOf(e.t, e.depth, e.foldable); });
+    var foldKeys = [];
+    visible.forEach(function (t) { if (t.parent && foldKeys.indexOf(t.parent) < 0) foldKeys.push(t.parent); });
+    var allFolded = foldKeys.length > 0 && foldKeys.every(function (k) { return st.collapsed[k]; });
 
     // Due timeline: 13/11 → 04/12
     function chip(t) {
@@ -605,22 +680,21 @@ class Component extends DCLogic {
     }
     var noDueList = open.filter(function (t) { return !t.due; });
 
-    // Board
+    // Board: every ticket in the column of its own status, in the order of the list.
     var colsDef = [['TO DO', 'To Do'], ['IN PROGRESS', 'In Progress'], ['IN REVIEW', 'In Review'], ['DONE', 'Done']];
+    var boardOrder = walk(false).filter(function (e) { return !e.ghost; }).map(function (e) { return e.t; });
     var cols = colsDef.map(function (cd) {
-      var parents = visible.filter(function (t) { return t.status === cd[1] && t.type !== 'Sub-task'; });
-      var subCount = 0;
-      var cards = parents.map(function (t) {
-        var subs = ALL.filter(function (c) { return c.parent === t.key && visibleKeys[c.key]; });
-        subCount += subs.length;
+      var cards = boardOrder.filter(function (t) { return t.status === cd[1]; }).map(function (t) {
         var a = assignLabel(t);
         var s = t.s;
+        var pr = progressOf(t.key);
+        var pt = t.parent ? (byKey[t.parent] ? byKey[t.parent].title : (t.parentTitle || '')) : '';
         return {
           key: t.key, title: t.title, prio: t.prio, type: t.type, agent: t.agent, open: pick(t.key),
           icon: s === 'idle' ? I.dash : s === 'you' ? I.user : s === 'done' ? I.check : I.layers,
-          assign: a, hasAssign: a !== '', hasSubs: subs.length > 0,
-          subInfo: subs.filter(function (x) { return x.s === 'done'; }).length + '/' + subs.length + ' xong',
-          subs: subs.map(function (x) { return { key: x.key, title: x.title, agent: x.agent, open: pick(x.key), dotStyle: dot(x.s, 6), agentStyle: 'font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + S[x.s].c }; }),
+          assign: a, hasAssign: a !== '',
+          isChild: !!t.parent, parentLine: t.parent ? 'Thuộc ' + t.parent + (pt ? ' · ' + pt : '') : '',
+          hasKids: pr.n > 0, kidsInfo: pr.done + '/' + pr.n + ' xong', kidSegs: pr.segs,
           typeStyle: typeStyle, prioStyle: prioStyle(t.prio),
           avatarStyle: 'width:20px;height:20px;border-radius:50%;flex-shrink:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:' + S[s].c + ';background:' + hexA(S[s].bar, 0.14) + ';border:1.5px solid ' + hexA(S[s].bar, 0.5),
           agentTextStyle: 'flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + S[s].c,
@@ -628,7 +702,8 @@ class Component extends DCLogic {
           cardStyle: 'background:linear-gradient(180deg,#1E222C 0%,#181B23 100%);border:1px solid #2A2F3A;border-top:3px solid ' + S[s].bar + ';border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:9px;box-shadow:0 10px 24px -18px rgba(0,0,0,0.95)' + (st.sel === t.key ? ';outline:2px solid #5B9BFF;outline-offset:2px' : '')
         };
       });
-      return { name: cd[0], count: subCount ? cards.length + ' · ' + subCount + ' sub' : String(cards.length), cards: cards };
+      var subs = cards.filter(function (c) { return c.isChild; }).length;
+      return { name: cd[0], count: subs ? (cards.length - subs) + ' · ' + subs + ' sub' : String(cards.length), cards: cards };
     });
 
     // Detail panel
@@ -643,7 +718,7 @@ class Component extends DCLogic {
         typeStyle: typeStyle, prioStyle: prioStyle(t0.prio), assign: a0, hasAssign: a0 !== '',
         facts: [
           ['Trạng thái', t0.status], ['Người được giao', t0.who], ['Hạn', t0.due ? dm(t0.due) + (dueBucket(t0) === 'overdue' ? ' · quá hạn' : dueBucket(t0) === 'today' ? ' · hôm nay' : '') : 'Chưa có hạn'],
-          ['Sprint', t0.cat === 'done' ? '—' : 'Sprint 23'], ['Ticket cha', t0.parent || '—'], ['Agent', t0.agent]
+          ['Sprint', t0.cat === 'done' ? '—' : 'Sprint 23'], ['Ticket cha', t0.parent ? t0.parent + (byKey[t0.parent] ? ' · ' + byKey[t0.parent].title : '') : '—'], ['Agent', t0.agent]
         ].map(function (f) { return { k: f[0], v: f[1], style: 'margin:0;color:' + (f[0] === 'Agent' ? S[t0.s].c : f[0] === 'Hạn' && dueBucket(t0) === 'overdue' ? '#FF8F8F' : '#E7E9EE') }; }),
         desc: DESC[t0.key] || 'Ticket không có mô tả.',
         hasSubs: kids.length > 0,
@@ -683,6 +758,14 @@ class Component extends DCLogic {
       clearFilter: function () { self.setState({ who: '', type: '', prio: '', agent: '', due: '', q: '' }); },
       kpis: kpis, bars: bars, doneDays: doneDays,
       tree: tree, treeEmpty: tree.length === 0,
+      isList: st.view !== 'board', isBoard: st.view === 'board',
+      listOn: st.view !== 'board' ? 'true' : 'false', boardOn: st.view === 'board' ? 'true' : 'false',
+      listStyle: seg(st.view !== 'board'), boardStyle: seg(st.view === 'board'),
+      pickList: function () { self.setState({ view: 'list' }); }, pickBoard: function () { self.setState({ view: 'board' }); },
+      viewHint: st.view === 'board' ? 'Cột theo trạng thái Jira · mỗi ticket và sub-task nằm ở cột của chính nó · cột Done giữ 14 ngày' : 'Ticket cha → sub-task · bên phải là pipeline agent của lần chạy gần nhất',
+      canFoldAll: foldKeys.length > 0, foldAllLabel: allFolded ? 'Mở tất cả' : 'Gập tất cả',
+      foldAll: function () { var c = {}; if (!allFolded) foldKeys.forEach(function (k) { c[k] = true; }); self.setState({ collapsed: c }); },
+      boardEmpty: boardOrder.length === 0,
       days: days, noDue: noDueList.map(chip).map(function (c) { return Object.assign({}, c, { style: c.style.replace('width:100%', 'width:auto') }); }), noDueCount: String(noDueList.length),
       cols: cols,
       hasSel: !!sel, sel: sel || { facts: [], subs: [], runs: [] },
