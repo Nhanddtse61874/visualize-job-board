@@ -872,7 +872,7 @@ class Component extends DCLogic {
       return {
         v: h.v, time: h.time, who: h.who, label: h.label, canUndo: h === plan.history[0] && !!h.snap,
         whoStyle: 'font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;' + (isSession ? 'color:#C9B8FF;background:rgba(155,140,255,0.15)' : 'color:#9CC2FF;background:rgba(91,155,255,0.15)'),
-        dotStyle: 'position:relative;z-index:1;width:12px;height:12px;margin-top:2px;border-radius:50%;flex-shrink:0;box-sizing:border-box;background:#12141A;border:2px solid ' + (top ? '#5B9BFF' : '#4A5160') + (i === 0 ? ';box-shadow:0 0 0 3px rgba(91,155,255,0.2)' : '')
+        dotStyle: 'position:relative;z-index:1;width:12px;height:12px;margin-top:2px;border-radius:50%;flex-shrink:0;box-sizing:border-box;background:#12141A;border:2px solid ' + (top ? '#5B9BFF' : '#4A5160') + (top ? ';box-shadow:0 0 0 3px rgba(91,155,255,0.2)' : '')
       };
     }) : [];
 
