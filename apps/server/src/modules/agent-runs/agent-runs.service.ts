@@ -202,7 +202,7 @@ export class AgentRunsService {
     if (phase.st !== 'waiting') throw new AgentRunError('Phase này không chờ bạn duyệt', 400);
     if (run.plugin === OWN_PLUGIN)
       throw new AgentRunError('Đề xuất của agent này được duyệt ở màn Việc cá nhân hoặc Grade', 400);
-    if (phaseIndex !== run.phases.length - 1 || run.handoffs[phaseIndex]?.st === 'waiting')
+    if (run.handoffs[phaseIndex]?.st === 'waiting')
       throw new AgentRunError('AIDD đang chờ bạn xác nhận trong session, mở session để xác nhận', 400);
     const subject = this.deps.demo ? demoReviewSubject(runId, phaseIndex) : phase.sessionId;
     if (!subject) throw new AgentRunError('Phase này chưa có session', 400);

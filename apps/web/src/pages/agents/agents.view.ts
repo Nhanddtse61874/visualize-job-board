@@ -435,7 +435,7 @@ function buildDetail(
     if (p.st === 'failed') {
       add(p.startedAt, '', role.name, '#FF8F8F', `báo lỗi: ${p.error || p.out[0] || 'xem session'}.`);
     }
-    if (p.st === 'waiting' && i === P - 1) {
+    if (p.st === 'waiting' && R.handoffs[i]?.st !== 'waiting') {
       add(
         null,
         'bây giờ',
@@ -543,7 +543,7 @@ function buildDetail(
     canApprove: !!(outH && outH.st === 'waiting'),
     approve: approveAt(pi),
     // The proposals of the dashboard's own agents are reviewed on their own screens.
-    canReview: p0.st === 'waiting' && pi === P - 1 && R.plugin !== OWN_PLUGIN,
+    canReview: p0.st === 'waiting' && outH?.st !== 'waiting' && R.plugin !== OWN_PLUGIN,
     review: () => actions.approve(R.id, pi),
     proposalIn:
       p0.st === 'waiting' && R.plugin === OWN_PLUGIN ? (R.key === 'PLAN' ? 'Việc cá nhân' : 'Grade') : '',

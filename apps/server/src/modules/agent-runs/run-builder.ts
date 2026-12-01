@@ -135,15 +135,35 @@ function subtaskSummary(agentKeys: readonly string[], manualKeys: readonly strin
   return `${all.length} sub-task Jira: ${names.join(', ')}`;
 }
 
-/** Another phase of the run started or was resumed after this session last stopped: the work moved on, or came back. */
-function movedOnAfter(session: SessionInfo, sessions: readonly (SessionInfo | null)[]): boolean {
+/**
+ * `other` ran a turn after `session` last stopped: it works now, it started later or it stopped later. A
+ * session that was only resumed to be looked at (a read-only `claude --resume`) did not.
+ */
+function ranAfter(session: SessionInfo, other: SessionInfo): boolean {
+  if (other.id === session.id) return false;
   const stop = Date.parse(stopOf(session));
-  return sessions.some(
-    (other) =>
-      other !== null &&
-      other.id !== session.id &&
-      [other.startedAt, ...other.resumes].some((at) => Date.parse(at) > stop),
-  );
+  return other.turn === 'running' || Date.parse(other.startedAt) > stop || Date.parse(stopOf(other)) > stop;
+}
+
+/** The latest moment a session did something: now while it works, else its start or last stop. */
+function activityOf(session: SessionInfo): number {
+  if (session.turn === 'running') return Number.POSITIVE_INFINITY;
+  return Math.max(Date.parse(session.startedAt), Date.parse(stopOf(session)));
+}
+
+/** Index of the phase whose session stopped last: the one whose result the user has to look at. */
+function latestStoppedIndex(sessions: readonly (SessionInfo | null)[]): number {
+  let latest = -1;
+  let latestStop = Number.NEGATIVE_INFINITY;
+  sessions.forEach((session, index) => {
+    if (!session || session.turn !== 'stopped') return;
+    const stop = Date.parse(stopOf(session));
+    if (stop >= latestStop) {
+      latest = index;
+      latestStop = stop;
+    }
+  });
+  return latest;
 }
 
 function firstLine(text: string | null): string | null {
@@ -171,6 +191,14 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
     const list = byWork.get(entry.identity.work) ?? [];
     list.push(entry);
     byWork.set(entry.identity.work, list);
+  }
+  // When each piece of work last did something, whether through a team's agent or a plain Claude Code
+  // session named after the ticket ("Giao cho agent").
+  const activityOfWork = new Map<string, number>();
+  for (const session of input.sessions) {
+    const work = identifySession(session)?.work ?? namedWorkOf(session);
+    if (!work) continue;
+    activityOfWork.set(work, Math.max(activityOfWork.get(work) ?? 0, activityOf(session)));
   }
   const issueOf = new Map(issues.map((issue) => [issue.key, issue]));
   const childrenOf = (key: string): JiraIssue[] => issues.filter((issue) => issue.parentKey === key);
@@ -203,7 +231,8 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
     shape: RunShape,
     teamIndex: number,
     parent: string | null,
-    subtasks: { agents: string[]; manual: string[]; started: boolean },
+    // `activeAfter`: a sub-task of a parent ticket did something after the given moment.
+    subtasks: { agents: string[]; manual: string[]; activeAfter: (stopMs: number) => boolean },
     fallbackDate: string,
   ): AgentRun {
     const team = teams[teamIndex] as Team;
@@ -223,6 +252,7 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
     const { rounds, loops } = detectRounds(
       sessions.map((session) => ({ startedAt: session?.startedAt ?? null, resumes: session?.resumes ?? [] })),
     );
+    const tip = latestStoppedIndex(sessions);
     const files = assignHandoffFiles(
       key,
       input.planningFiles(key),
@@ -231,17 +261,26 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
 
     const phases: AgentPhase[] = agents.map((agent, index) => {
       const session = sessions[index] ?? null;
-      const laterStarted = sessions.slice(index + 1).some((later) => later !== null);
+      const later = sessions.slice(index + 1);
+      // A later phase counts as started only when it ran after this one stopped.
+      const laterStarted = session
+        ? later.some((other) => other !== null && ranAfter(session, other))
+        : later.some((other) => other !== null);
       const last = index === agents.length - 1;
-      const accepted =
-        session === null
-          ? true
-          : last
-            ? closedOut ||
-              (shape === 'parent' && subtasks.started) ||
-              movedOnAfter(session, sessions) ||
-              sessionAccepted(session, input.reviews)
-            : !waitsForUser(session); // A7: AIDD asks the user in this session before handing over
+      let accepted = true;
+      if (session && index === tip) {
+        const workMovedOn = sessions.some((other) => other !== null && ranAfter(session, other));
+        const reviewed = (): boolean =>
+          closedOut ||
+          (shape === 'parent' && subtasks.activeAfter(Date.parse(stopOf(session)))) ||
+          sessionAccepted(session, input.reviews);
+        // The phase that stopped last has its result reviewed. A phase that hands over to one that has not
+        // run yet only waits while AIDD asks the user in its session (A7); one with later phases that ran
+        // before it (the work was sent back to it) waits like the last phase.
+        accepted =
+          workMovedOn ||
+          (last || later.some((other) => other !== null) ? reviewed() : !waitsForUser(session));
+      }
       const st = phaseStateOf(session, laterStarted, accepted);
       const kind = roleKindOf(agent.name);
       const out = [...(files[index] ?? [])];
@@ -333,7 +372,11 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
       'parent',
       teamIndex,
       null,
-      { agents: agentKeys, manual: manualKeys, started: children.some((child) => byWork.has(child.key)) },
+      {
+        agents: agentKeys,
+        manual: manualKeys,
+        activeAfter: (stopMs) => children.some((child) => (activityOfWork.get(child.key) ?? 0) > stopMs),
+      },
       input.today,
     );
     runs.push(lead);
@@ -344,7 +387,7 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
           'subtask',
           teamIndex,
           parentKey,
-          { agents: [], manual: [], started: false },
+          { agents: [], manual: [], activeAfter: () => false },
           lead.date,
         ),
       );
@@ -354,7 +397,14 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
     const teamIndex = teamOf([key]);
     if (teamIndex !== null) {
       runs.push(
-        buildRun(key, 'single', teamIndex, null, { agents: [], manual: [], started: false }, input.today),
+        buildRun(
+          key,
+          'single',
+          teamIndex,
+          null,
+          { agents: [], manual: [], activeAfter: () => false },
+          input.today,
+        ),
       );
     }
   }

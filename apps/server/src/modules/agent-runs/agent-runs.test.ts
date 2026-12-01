@@ -362,20 +362,51 @@ describe('buildAiddRuns', () => {
     expect(states(run)[3]).toBe('done');
   });
 
-  it('is done at the last phase once the work moves on, and waits when the other phase is older', () => {
-    const develop = session('PROJ-150 · Develop', at(20, 9, 0), {
-      turn: 'running',
-      resumes: [at(20, 9, 40)],
-    });
-    const early = session('PROJ-150 · QA', at(20, 9, 20), { stoppedAt: at(20, 9, 30) });
-    expect(states(runOf(build([develop, early]), 'PROJ-150'))).toEqual([
+  it('is done at the last phase once another phase works on, and stays waiting after a resume only to look', () => {
+    const working = session('PROJ-150 · Develop', at(20, 9, 0), { turn: 'running' });
+    const qa = session('PROJ-150 · QA', at(20, 9, 20), { stoppedAt: at(20, 9, 30) });
+    expect(states(runOf(build([working, qa]), 'PROJ-150'))).toEqual([
       'skipped',
       'skipped',
       'running',
       'done',
     ]);
-    const late = session('PROJ-150 · QA', at(20, 9, 20), { stoppedAt: at(20, 9, 50) });
-    expect(states(runOf(build([develop, late]), 'PROJ-150'))[3]).toBe('waiting');
+
+    // The user only opened Develop with "Mở session": it resumed, but ran no turn after QA stopped.
+    const looked = session('PROJ-150 · Develop', at(20, 9, 0), {
+      stoppedAt: at(20, 9, 25),
+      resumes: [at(20, 9, 40)],
+    });
+    expect(states(runOf(build([looked, qa]), 'PROJ-150'))).toEqual(['skipped', 'skipped', 'done', 'waiting']);
+  });
+
+  it('waits at the phase that stopped last after QA sent the work back to Develop', () => {
+    const develop = session('PROJ-150 · Develop', at(20, 9, 0), { stoppedAt: at(20, 9, 50) });
+    const qa = session('PROJ-150 · QA', at(20, 9, 20), { stoppedAt: at(20, 9, 30) });
+    const run = runOf(build([develop, qa]), 'PROJ-150');
+    expect(states(run)).toEqual(['skipped', 'skipped', 'waiting', 'done']);
+    expect(runStateOf(run)).toBe('waiting');
+    expect(currentPhaseLabel(run)).toBe('Develop xong · chờ bạn duyệt');
+    expect(run.handoffs.map((handoff) => handoff.st)).toEqual(['skip', 'skip', 'done']);
+
+    const approved: Reviews = { approvals: new Map([[develop.id, at(20, 9, 55)]]), since: null };
+    expect(states(runOf(build([develop, qa], approved), 'PROJ-150'))).toEqual([
+      'skipped',
+      'skipped',
+      'done',
+      'done',
+    ]);
+    expect(activePhasesOf(build([develop, qa])).filter((phase) => phase.key === 'PROJ-150')).toMatchObject([
+      { status: 'waiting', next: null, agent: 'Develop' },
+    ]);
+  });
+
+  it('counts a plain "Giao cho agent" session of a sub-task as the work of a Team Lead moving on', () => {
+    const lead = session('PROJ-140 · Team Lead', at(20, 7, 55), { stoppedAt: at(20, 8, 11) });
+    const after = session('PROJ-142', at(20, 9, 0));
+    expect(states(runOf(build([lead, after]), 'PROJ-140'))).toEqual(['done']);
+    const before = session('PROJ-142', at(20, 7, 0), { stoppedAt: at(20, 7, 30) });
+    expect(states(runOf(build([lead, before]), 'PROJ-140'))).toEqual(['waiting']);
   });
 
   it('keeps a Team Lead waiting until a sub-task starts or the user approves', () => {

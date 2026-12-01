@@ -560,7 +560,7 @@ class Component extends DCLogic {
       if (p.st !== 'pending' && p.st !== 'skipped' && p.start) events.push({ t: p.start, who: role.name, c: role.c, text: 'bắt đầu session “' + JOB + ' · ' + role.name + '” để ' + role.task + '.' });
       if (p.st === 'skipped') events.push({ t: '—', who: role.name, c: '#6B7385', text: 'được bỏ qua theo cấu hình team cho loại ' + R.type + '.' });
       if (p.st === 'failed') events.push({ t: p.start, who: role.name, c: '#FF8F8F', text: 'báo lỗi: ' + (p.out[0] || 'xem session') + '.' });
-      if (p.st === 'waiting' && i === P - 1) events.push({ t: 'bây giờ', who: role.name, c: '#F2B33D', text: 'đã xong, chờ bạn duyệt kết quả' + (p.out.length ? ': ' + p.out.join(', ') : '') + '.' });
+      if (p.st === 'waiting' && !(R.handoffs[i] && R.handoffs[i].st === 'waiting')) events.push({ t: 'bây giờ', who: role.name, c: '#F2B33D', text: 'đã xong, chờ bạn duyệt kết quả' + (p.out.length ? ': ' + p.out.join(', ') : '') + '.' });
       var h = R.handoffs[i];
       var fi = i; while (fi > 0 && R.phases[fi].st === 'skipped') fi--; var fr = ROLE[R.phases[fi].role];
       if (h && h.st === 'done' && h.at) events.push({ t: h.at, who: fr.name, c: fr.c, text: 'bàn giao ' + h.files.join(', ') + ' cho ' + ROLE[R.phases[i + 1].role].name + '.' });
@@ -614,7 +614,7 @@ class Component extends DCLogic {
       inputs: pi === 0 ? (up ? ['Jira ' + R.key, R.parent + '/requirement.md', R.parent + '/tasks.md'] : ['Jira ' + R.key]) : ((R.handoffs[pi - 1] && R.handoffs[pi - 1].files.length) ? R.handoffs[pi - 1].files : ['—']),
       outputs: p0.out.length ? p0.out : ['—'],
       canApprove: !!(outH && outH.st === 'waiting'), approve: approveAt(pi),
-      canReview: p0.st === 'waiting' && pi === P - 1 && R.plugin !== 'dev-cockpit',
+      canReview: p0.st === 'waiting' && !(outH && outH.st === 'waiting') && R.plugin !== 'dev-cockpit',
       proposalIn: p0.st === 'waiting' && R.plugin === 'dev-cockpit' ? (R.key === 'PLAN' ? 'Việc cá nhân' : 'Grade') : '',
       review: function () { var rs = clone(self.state.runs); rs.filter(function (x) { return x.id === R.id; })[0].phases[pi].st = 'done'; self.setState({ runs: rs }); },
       info: [{ k: 'Team · plugin', v: R.team + ' · ' + R.plugin }, { k: 'Agent', v: role0.name }, { k: 'Model', v: role0.model + ' (theo plugin)' }, { k: 'Session', v: JOB + ' · ' + role0.name }, { k: 'Số lượt chạy', v: (p0.rounds || 1) + ((p0.rounds || 1) > 1 ? ' · dùng lại session cũ, không tạo mới' : '') }, { k: 'Bắt đầu', v: p0.start || '—' }, { k: 'Thư mục bàn giao', v: '.planning/' + R.key + '/' }, { k: 'Nhiệm vụ', v: role0.task }]
