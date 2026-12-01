@@ -1346,12 +1346,17 @@ describe('review and "Nhắn cho agent"', () => {
         url: '/hooks/claude',
         payload: { session_id: SESSION, hook_event_name: name, cwd: workDir, ...extra },
       });
+    let answered = 0;
     const workDir = temp.create();
     const started = await start({
       messenger: {
         send: async () => {
           vi.setSystemTime(new Date(2026, 10, 20, 9, 40));
-          await hooksOfTurn(hook);
+          try {
+            await hooksOfTurn(hook);
+          } finally {
+            answered += 1;
+          }
         },
       },
     });
@@ -1374,18 +1379,18 @@ describe('review and "Nhắn cho agent"', () => {
         ?.st;
     expect(await stateNow()).toBe('done');
     const send = async () => {
+      const turns = answered + 1;
       const response = await (app as App).server.inject({
         method: 'POST',
         url: '/api/agent-runs/session%3AKAN-4/phases/0/messages',
         payload: { text: 'sửa thêm' },
       });
       expect(response.statusCode).toBe(200);
-      await vi.waitFor(async () => {
-        const pending = ((response.json() as SessionChatMessage[]).length, await stateNow());
-        expect(pending).not.toBe('running');
-      });
+      // The answer (or the failure) has been taken in once the messenger is done with the turn.
+      await vi.waitFor(() => expect(answered).toBe(turns));
+      await new Promise((resolve) => setImmediate(resolve));
     };
-    return { stateNow, send };
+    return { app: app as App, stateNow, send };
   }
 
   it('asks for review again after a message, although the headless resume ends the session as "other"', async () => {
@@ -1404,6 +1409,18 @@ describe('review and "Nhắn cho agent"', () => {
     const { stateNow, send } = await startMessaging(async () => undefined);
     await send();
     expect(await stateNow()).toBe('waiting');
+  });
+
+  it('does not ask for review again when the message could not be delivered', async () => {
+    const { app, stateNow, send } = await startMessaging(async () => {
+      throw new Error('Chưa đăng nhập Claude Code');
+    });
+    const announced = () => app.notifications.state().items.length;
+    const before = announced();
+    await send();
+    expect(await stateNow()).toBe('done');
+    // The stop of the first turn was announced once; the failed message adds nothing.
+    expect(announced()).toBe(before);
   });
 
   it('takes the session as accepted when the user really closes it', async () => {

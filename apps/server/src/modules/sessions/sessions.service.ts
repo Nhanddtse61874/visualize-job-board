@@ -579,27 +579,32 @@ export class SessionsService {
    * already shows the message.
    */
   /**
-   * A turn the dashboard started itself ("Nhắn cho agent"). Its hooks may not reach the dashboard, so the
-   * turn is recorded here too: it opens when the message is sent and stops, with a new stop time, when
-   * the agent has answered. A stop already reported by a hook is kept.
+   * The agent answered a message of the dashboard ("Nhắn cho agent"). That is a turn of its own, so the
+   * session stops again with a new stop time and its result asks for review again, even when the hooks of
+   * that turn never reached the dashboard. A stop a hook reported after the message was sent is kept; a
+   * message that was not delivered changes nothing.
    */
-  private markTurn(id: string, turn: 'running' | 'stopped'): void {
+  private markAnswered(id: string, sentAt: string): void {
     const row = this.row(id);
     if (!row) return;
     const at = this.deps.clock.now().toISOString();
-    if (turn === 'running') {
-      row.turn = 'running';
-      row.notification = null;
-      row.error = null;
-      row.ended = 0;
-      row.end_reason = null;
-    } else if (row.turn === 'running') {
+    const hooked = row.stopped_at !== null && row.stopped_at >= sentAt && row.turn === 'stopped';
+    if (!hooked) {
       row.turn = 'stopped';
       row.stopped_at = at;
     }
     row.updated_at = at;
     this.save(row);
     this.changed();
+  }
+
+  /** Runs a step after a message turn; the server may be shutting down by then, which is not worth a failure. */
+  private finishTurn(step: () => unknown): void {
+    try {
+      step();
+    } catch {
+      // Nothing left to tell.
+    }
   }
 
   send(id: string, text: string): SessionChatMessage[] {
@@ -613,12 +618,14 @@ export class SessionsService {
     this.requireTranscript(row);
 
     this.pending.set(id, { text: message, error: null });
-    // The message starts a turn of its own: the session works again, and when it stops its result is new.
-    this.markTurn(id, 'running');
+    const sentAt = this.deps.clock.now().toISOString();
     void messenger
       .send({ sessionId: row.id, cwd, text: message })
       .then(
-        () => this.pending.delete(id),
+        () => {
+          this.pending.delete(id);
+          this.finishTurn(() => this.markAnswered(id, sentAt));
+        },
         (error: unknown) => {
           const reason = error instanceof Error && error.message ? error.message : 'lỗi không rõ';
           this.pending.set(id, {
@@ -629,7 +636,6 @@ export class SessionsService {
       )
       .then(() => {
         try {
-          this.markTurn(id, 'stopped');
           if (this.reading) this.refreshFromTranscript(id);
           this.changed();
         } catch {

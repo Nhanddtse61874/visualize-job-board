@@ -483,6 +483,31 @@ describe('opening a session and sending a message', () => {
     expect(response.json().error.message).toBe('Không gửi được tin nhắn ở chế độ này');
   });
 
+  it('keeps the stop time when a message is not delivered, and takes a new one when it is answered', async () => {
+    const fake = fakeMessenger();
+    const { app } = await withSession(fake.messenger);
+    const stoppedAt = app.sessions.get(ID)?.stoppedAt;
+    expect(stoppedAt).not.toBeNull();
+    const send = () =>
+      app.server.inject({
+        method: 'POST',
+        url: `/api/sessions/${ID}/messages`,
+        payload: { text: 'sửa thêm' },
+      });
+
+    await send();
+    await fake.finish(new Error('Chưa đăng nhập Claude Code'));
+    // No turn took place: the session is as it was.
+    expect(app.sessions.get(ID)).toMatchObject({ turn: 'stopped', stoppedAt });
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await send();
+    await fake.finish();
+    const answered = app.sessions.get(ID);
+    expect(answered?.turn).toBe('stopped');
+    expect(Date.parse(answered?.stoppedAt ?? '')).toBeGreaterThan(Date.parse(stoppedAt ?? ''));
+  });
+
   it('rejects an empty or oversized message', async () => {
     const fake = fakeMessenger();
     const { app } = await withSession(fake.messenger);
