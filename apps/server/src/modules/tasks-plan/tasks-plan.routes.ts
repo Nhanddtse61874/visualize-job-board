@@ -1,4 +1,10 @@
-import { GROUP_KINDS, PDCA_PHASES, PLAN_IMPORT_MAX_CHARS, PLAN_TEMPLATES, TASK_STATUSES } from '@dev-cockpit/shared';
+import {
+  GROUP_KINDS,
+  PDCA_PHASES,
+  PLAN_IMPORT_MAX_CHARS,
+  PLAN_TEMPLATES,
+  TASK_STATUSES,
+} from '@dev-cockpit/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { TasksPlanService } from './tasks-plan.service.js';

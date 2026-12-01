@@ -184,6 +184,7 @@ export function TasksContent({ v }: { v: TasksView }) {
                   </span>
                   <div style={css('flex: 1; min-width: 0')}>
                     <div
+                      title={g.name}
                       style={css(
                         'font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
                       )}
@@ -233,6 +234,7 @@ export function TasksContent({ v }: { v: TasksView }) {
                             <span style={css('display: flex; align-items: center; gap: 8px')}>
                               <span style={css(t.dotStyle)}></span>
                               <span
+                                title={t.title}
                                 style={css(
                                   'flex: 1; min-width: 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
                                 )}
@@ -406,28 +408,60 @@ export function TasksContent({ v }: { v: TasksView }) {
                   </h2>
                   {v.sel.hasPlan && (
                     <>
-                      <button
-                        type="button"
-                        onClick={v.toggleMd}
-                        style={css(
-                          'height: 38px; padding: 0 14px; border-radius: 10px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer',
-                        )}
-                      >
-                        <svg
-                          width="14"
-                          height="14"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
+                      <div style={css('display: flex; flex-wrap: wrap; gap: 8px')}>
+                        <label
+                          title="Thay khung và vòng PDCA bằng nội dung file .md (vd. bản Xuất .md đã sửa) · tạo một phiên bản mới, hoàn tác được"
+                          style={css(
+                            'position: relative; height: 38px; padding: 0 14px; border-radius: 10px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer; box-sizing: border-box',
+                          )}
                         >
-                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3"></path>
-                        </svg>
-                        {v.mdButton}
-                      </button>
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M17 8l-5-5-5 5 M12 3v12"></path>
+                          </svg>
+                          Nhập .md
+                          <input
+                            type="file"
+                            accept=".md,.markdown,.txt"
+                            onChange={v.importPlan}
+                            aria-label="Chọn file plan (.md)"
+                            style={css(
+                              'position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden',
+                            )}
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={v.toggleMd}
+                          style={css(
+                            'height: 38px; padding: 0 14px; border-radius: 10px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; cursor: pointer',
+                          )}
+                        >
+                          <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4 M7 10l5 5 5-5 M12 15V3"></path>
+                          </svg>
+                          {v.mdButton}
+                        </button>
+                      </div>
                     </>
                   )}
                 </div>
@@ -475,6 +509,27 @@ export function TasksContent({ v }: { v: TasksView }) {
                   </>
                 )}
               </div>
+              {v.importNote.show && (
+                <>
+                  <div
+                    role="alert"
+                    style={css(
+                      'display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.45); font-size: 12px; color: #F2D08A',
+                    )}
+                  >
+                    <span style={css('flex: 1; min-width: 200px')}>⚠ {v.importNote.text}</span>
+                    <button
+                      type="button"
+                      onClick={v.importNote.close}
+                      style={css(
+                        'height: 32px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid rgba(242,179,61,0.45); color: #F2D08A; font: inherit; font-size: 12px; cursor: pointer',
+                      )}
+                    >
+                      Đóng
+                    </button>
+                  </div>
+                </>
+              )}
               {v.showMdPanel && (
                 <>
                   <div
@@ -666,6 +721,23 @@ export function TasksContent({ v }: { v: TasksView }) {
                       >
                         + Tạo plan theo template Problem-driven
                       </button>
+                      <label
+                        title="Tạo plan từ file .md: bản Xuất .md của Dev Cockpit, hoặc file markdown có mục khung và danh sách việc"
+                        style={css(
+                          'position: relative; height: 36px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px solid #343A47; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer; display: inline-flex; align-items: center; box-sizing: border-box',
+                        )}
+                      >
+                        + Nhập plan có sẵn (.md)
+                        <input
+                          type="file"
+                          accept=".md,.markdown,.txt"
+                          onChange={v.importPlan}
+                          aria-label="Chọn file plan (.md)"
+                          style={css(
+                            'position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden',
+                          )}
+                        />
+                      </label>
                     </div>
                   </div>
                 </>
@@ -696,6 +768,21 @@ export function TasksContent({ v }: { v: TasksView }) {
                           {f.isText && (
                             <>
                               <div style={css(f.textStyle)}>{f.text}</div>
+                            </>
+                          )}
+                          {f.isBullets && (
+                            <>
+                              <ul
+                                style={css(
+                                  'margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; color: #E7E9EE',
+                                )}
+                              >
+                                {f.bullets.map((bl, i7b) => (
+                                  <Fragment key={i7b}>
+                                    <li>{bl}</li>
+                                  </Fragment>
+                                ))}
+                              </ul>
                             </>
                           )}
                           {f.isList && (
@@ -764,7 +851,7 @@ export function TasksContent({ v }: { v: TasksView }) {
                       >
                         <div
                           style={css(
-                            'display: grid; grid-template-columns: repeat(4, 164px); column-gap: 32px; padding: 0 6px; align-items: start',
+                            'display: grid; grid-template-columns: repeat(4, 164px); column-gap: 32px; padding: 0 6px; align-items: stretch',
                           )}
                         >
                           {v.pdca.map((ph, i8) => (
@@ -847,15 +934,22 @@ export function TasksContent({ v }: { v: TasksView }) {
                                               type="button"
                                               onClick={it.edit}
                                               aria-label={it.editAria}
+                                              title={it.text}
                                               style={css(it.textStyle)}
                                             >
-                                              {it.text}
+                                              <span
+                                                style={css(
+                                                  'display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere',
+                                                )}
+                                              >
+                                                {it.text}
+                                              </span>
                                               {it.isNew && (
                                                 <>
                                                   {' '}
                                                   <span
                                                     style={css(
-                                                      'font-size: 9px; font-weight: 700; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 4px; background: rgba(91,155,255,0.2); color: #9CC2FF',
+                                                      'display: inline-block; margin-top: 3px; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; padding: 1px 5px; border-radius: 4px; background: rgba(91,155,255,0.2); color: #9CC2FF',
                                                     )}
                                                   >
                                                     MỚI
@@ -881,7 +975,11 @@ export function TasksContent({ v }: { v: TasksView }) {
                                 </ul>
                                 {ph.isAdding && (
                                   <>
-                                    <span style={css('display: flex; flex-direction: column; gap: 6px')}>
+                                    <span
+                                      style={css(
+                                        'margin-top: auto; display: flex; flex-direction: column; gap: 6px',
+                                      )}
+                                    >
                                       <input
                                         type="text"
                                         value={v.addText}
@@ -921,7 +1019,7 @@ export function TasksContent({ v }: { v: TasksView }) {
                                       type="button"
                                       onClick={ph.startAdd}
                                       style={css(
-                                        'height: 30px; border-radius: 8px; background: transparent; border: 1px dashed #343A47; color: #8A93A2; font: inherit; font-size: 12px; cursor: pointer',
+                                        'margin-top: auto; height: 30px; border-radius: 8px; background: transparent; border: 1px dashed #343A47; color: #8A93A2; font: inherit; font-size: 12px; cursor: pointer',
                                       )}
                                     >
                                       + Thêm mục
@@ -1261,7 +1359,7 @@ export function TasksContent({ v }: { v: TasksView }) {
                               >
                                 <div
                                   style={css(
-                                    'align-self: flex-start; max-width: 100%; background: #23324D; border-radius: 12px 12px 12px 4px; padding: 9px 12px; font-size: 13px; line-height: 1.5',
+                                    'align-self: flex-start; max-width: 100%; background: #23324D; border-radius: 12px 12px 12px 4px; padding: 9px 12px; font-size: 13px; line-height: 1.5; white-space: pre-line',
                                   )}
                                 >
                                   {lg.text}

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { FRAME_EMPTY_TEXT, frameLines, planLines, planMarkdown, type PlanFields, type Task } from './tasks.js';
+import {
+  FRAME_EMPTY_TEXT,
+  frameLines,
+  planLines,
+  planMarkdown,
+  type PlanFields,
+  type Task,
+} from './tasks.js';
 
 describe('planLines', () => {
   it('splits a text into ideas, one per line, without bullets or numbers', () => {

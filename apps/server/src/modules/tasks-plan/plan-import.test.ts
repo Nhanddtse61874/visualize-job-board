@@ -33,7 +33,9 @@ function taskOf(template: PlanTemplate, fields: PlanFields, pdca: Pdca): Task {
       logs: [
         { id: 'l1', date: '2026-11-19', text: 'Dòng 1\nDòng 2', by: null, changes: ['+ Do: thêm cache'] },
       ],
-      history: [{ version: 1, at: '2026-11-18T10:00:00.000Z', who: 'Bạn', label: 'Khởi tạo', canUndo: false }],
+      history: [
+        { version: 1, at: '2026-11-18T10:00:00.000Z', who: 'Bạn', label: 'Khởi tạo', canUndo: false },
+      ],
       proposal: null,
       updating: false,
     },
@@ -83,9 +85,7 @@ describe('parsePlanMarkdown', () => {
   });
 
   it('reads the empty-section text as empty and strips bullets and numbers', () => {
-    const imported = parsePlanMarkdown(
-      `## Vấn đề\n${FRAME_EMPTY_TEXT}\n## Nguyên nhân gốc\n1. A\n2) B\n- C`,
-    );
+    const imported = parsePlanMarkdown(`## Vấn đề\n${FRAME_EMPTY_TEXT}\n## Nguyên nhân gốc\n1. A\n2) B\n- C`);
     expect(imported.sections.map((section) => [section.key, section.lines])).toEqual([
       ['problem', []],
       ['causes', ['A', 'B', 'C']],
@@ -137,7 +137,9 @@ describe('parsePlanMarkdown', () => {
 
   it('takes template, cycle and phase from the header line, else from the headings', () => {
     expect(
-      parsePlanMarkdown('> Group: G · Template: Purpose-driven + PDCA · Chu kỳ 3 · Pha: Check · Hạn: — · Phiên bản v9'),
+      parsePlanMarkdown(
+        '> Group: G · Template: Purpose-driven + PDCA · Chu kỳ 3 · Pha: Check · Hạn: — · Phiên bản v9',
+      ),
     ).toMatchObject({ template: 'purpose', cycle: 3, phase: 'C' });
     expect(parsePlanMarkdown('## Ai được lợi\nX').template).toBe('purpose');
     expect(parsePlanMarkdown('## PDCA · Chu kỳ 4\n### Do\n- a').cycle).toBe(4);
@@ -156,9 +158,7 @@ describe('parsePlanMarkdown', () => {
   });
 
   it('reads Windows line ends, a byte order mark and decomposed accents', () => {
-    const imported = parsePlanMarkdown(
-      `﻿## Vấn đề\r\nA\r\n## ${'Mục tiêu cải thiện'.normalize('NFD')}\r\nB`,
-    );
+    const imported = parsePlanMarkdown(`﻿## Vấn đề\r\nA\r\n## ${'Mục tiêu cải thiện'.normalize('NFD')}\r\nB`);
     expect(imported.sections.map((section) => [section.key, section.lines])).toEqual([
       ['problem', ['A']],
       ['target', ['B']],

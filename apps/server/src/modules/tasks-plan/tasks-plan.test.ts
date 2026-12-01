@@ -913,7 +913,9 @@ describe('"Nhập .md"', () => {
     const plan = (await task(id)).plan;
     expect(plan).toMatchObject({ version: 2, proposal: null });
     expect(plan?.logs).toHaveLength(1);
-    expect(app.ownRuns.list().map((run) => [run.status, run.end])).toEqual([['done', 'Đề xuất đã được thay']]);
+    expect(app.ownRuns.list().map((run) => [run.status, run.end])).toEqual([
+      ['done', 'Đề xuất đã được thay'],
+    ]);
     expect(app.ownRuns.waiting('plan')).toEqual([]);
   });
 

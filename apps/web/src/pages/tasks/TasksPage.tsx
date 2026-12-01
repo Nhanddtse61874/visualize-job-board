@@ -1,8 +1,14 @@
-import type { ProposalDraft, TasksBoard, TasksCreated } from '@dev-cockpit/shared';
+import {
+  PLAN_IMPORT_MAX_CHARS,
+  type ProposalDraft,
+  type TasksBoard,
+  type TasksCreated,
+} from '@dev-cockpit/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppInfo } from '../../app/AppInfo';
-import { api } from '../../lib/api';
+import { ApiError, api } from '../../lib/api';
 import { useEvent } from '../../lib/realtime';
+import { pageShowingNewest } from '../../lib/sort';
 import { useResource } from '../../lib/use-resource';
 import { TasksContent } from './TasksContent';
 import { LatestSaver } from './latest-saver';
@@ -104,6 +110,34 @@ export function TasksPage() {
       setCheck: (taskId, checkId, done) =>
         run(api.patch<TasksBoard>(taskUrl(taskId, `/checks/${encodeURIComponent(checkId)}`), { done })),
       createPlan: (taskId, template) => run(api.post<TasksBoard>(taskUrl(taskId, '/plan'), { template })),
+      importPlan: (taskId, file) => {
+        if (file.size > PLAN_IMPORT_MAX_CHARS) {
+          set({ importNote: { taskId, text: 'File lớn hơn 200 KB, không phải file plan' } });
+          return;
+        }
+        set({ importNote: null });
+        file
+          .text()
+          .then((content) =>
+            api.post<TasksBoard>(taskUrl(taskId, '/plan/import'), { name: file.name, content }),
+          )
+          .then((next) => {
+            // The file replaced the plan: a draft of the proposal that was waiting for it no longer applies.
+            proposals.drop(taskId);
+            accept(next);
+            setUi((current) => ({
+              ...current,
+              editing: null,
+              adding: null,
+              histPage: pageShowingNewest(current.histSort),
+            }));
+          })
+          .catch((error: unknown) =>
+            set({
+              importNote: { taskId, text: error instanceof ApiError ? error.message : 'Không đọc được file' },
+            }),
+          );
+      },
       addItem: (taskId, phase, text) =>
         run(api.post<TasksBoard>(taskUrl(taskId, '/plan/items'), { phase, text })),
       editItem: (taskId, itemId, text) =>

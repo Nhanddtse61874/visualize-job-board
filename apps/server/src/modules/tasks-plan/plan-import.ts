@@ -77,10 +77,7 @@ const ITEM = /^(?:[-*+•]|\d{1,3}[.)])\s+(?:\[([ xX])\]\s+)?(.+)$/;
 const ACTIVE = /\s*_?\(đang làm\)_?$/i;
 
 type Place =
-  | { kind: 'loose' }
-  | { kind: 'skip' }
-  | { kind: 'frame'; id: string }
-  | { kind: 'phase'; phase: PdcaPhase };
+  { kind: 'loose' } | { kind: 'skip' } | { kind: 'frame'; id: string } | { kind: 'phase'; phase: PdcaPhase };
 
 /**
  * Reads a plan written as markdown: what "Xuất .md" writes, or any file with frame headings and task
@@ -148,7 +145,10 @@ export function parsePlanMarkdown(markdown: string): ImportedPlan {
   }
 
   for (const section of sections.values()) {
-    result.sections.push({ ...section, lines: planLines(section.lines.join('\n').slice(0, MAX_FRAME_CHARS)) });
+    result.sections.push({
+      ...section,
+      lines: planLines(section.lines.join('\n').slice(0, MAX_FRAME_CHARS)),
+    });
   }
   if (sawPhase || loose.length) {
     result.pdca = {

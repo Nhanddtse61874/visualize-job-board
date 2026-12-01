@@ -1,4 +1,5 @@
 import type { PdcaItem, PlanProposal, Task, TaskGroup, TaskPlan, TasksBoard } from '@dev-cockpit/shared';
+import type { ChangeEvent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   EMPTY_TEXT,
@@ -137,6 +138,7 @@ function actions(): TasksActions {
     addCheck: vi.fn(),
     setCheck: vi.fn(),
     createPlan: vi.fn(),
+    importPlan: vi.fn(),
     addItem: vi.fn(),
     editItem: vi.fn(),
     cycleItem: vi.fn(),
@@ -317,6 +319,7 @@ describe('groups and tasks', () => {
     view({}, board(), act).groups[0]?.tasks[0]?.pick();
     expect(act.set).toHaveBeenCalledWith({
       selected: 't7',
+      importNote: null,
       showMd: false,
       log: '',
       editing: null,
@@ -480,6 +483,39 @@ describe('plan', () => {
     ]);
     expect(purpose.tplChip).toMatchObject({ label: 'Purpose-driven' });
     expect(purpose.tplChip.style).toContain('color:#9CC2FF');
+  });
+
+  it('shows a section with several ideas as a bullet list and cleans bullets and numbers', () => {
+    const frame = view(
+      {},
+      board(
+        lobbyPlan({
+          fields: {
+            problem: 'Một ý',
+            current: '- p50 2,8s\n- p95 5,1s\n\n',
+            causes: ['1. Tải lịch sử', '2) 6 request'],
+            target: '',
+          },
+        }),
+      ),
+    ).frame;
+    expect(frame[0]).toMatchObject({ isText: true, isBullets: false, text: 'Một ý' });
+    expect(frame[1]).toMatchObject({ isText: false, isBullets: true, bullets: ['p50 2,8s', 'p95 5,1s'] });
+    expect(frame[2]).toMatchObject({ isList: true, isBullets: false, list: ['Tải lịch sử', '6 request'] });
+    expect(frame[3]).toMatchObject({
+      isText: true,
+      text: 'Chưa có · nhập nhật ký để session đề xuất nội dung',
+    });
+    expect(frame[3]?.textStyle).toContain('font-style:italic');
+  });
+
+  it('puts every PDCA item in a box of its own', () => {
+    const items = view().pdca[0]?.items ?? [];
+    expect(items[0]?.rowStyle).toContain('background:#161920;border:1px solid #2A2F3A');
+    expect(items[0]?.rowStyle).toContain('padding:5px 6px');
+    const fresh = view().pdca[1]?.items[1];
+    expect(fresh?.rowStyle).toContain('background:rgba(91,155,255,0.08)');
+    expect(fresh?.text).toBe('Thêm cache vai trò');
   });
 
   it('draws the four phases around the current one', () => {
@@ -792,5 +828,37 @@ describe('proposal', () => {
       board(lobbyPlan({ proposal: proposal() })),
     );
     expect(other.prop.rows).toHaveLength(4);
+  });
+});
+
+describe('"Nhập .md"', () => {
+  const chosen = (files: File[]) => {
+    const input = { files, value: 'C:\\fakepath\\plan.md' };
+    return { input, event: { target: input } as unknown as ChangeEvent<HTMLInputElement> };
+  };
+
+  it('sends the chosen file for the selected task and lets the same file be chosen again', () => {
+    const act = actions();
+    const file = new File(['# x'], 'plan.md', { type: 'text/markdown' });
+    const first = chosen([file]);
+    view({}, board(), act).importPlan(first.event);
+    expect(act.importPlan).toHaveBeenCalledWith('t3', file);
+    expect(first.input.value).toBe('');
+
+    view({ selected: 't7' }, board(), act).importPlan(chosen([file]).event);
+    expect(act.importPlan).toHaveBeenLastCalledWith('t7', file);
+
+    const none = chosen([]);
+    view({}, board(), act).importPlan(none.event);
+    expect(act.importPlan).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the import message of the selected task only, and closes it', () => {
+    const act = actions();
+    const note = { taskId: 't3', text: 'Lỗi' };
+    expect(view({ importNote: note }, board(), act).importNote).toMatchObject({ show: true, text: 'Lỗi' });
+    expect(view({ selected: 't7', importNote: note }).importNote.show).toBe(false);
+    view({ importNote: note }, board(), act).importNote.close();
+    expect(act.set).toHaveBeenCalledWith({ importNote: null });
   });
 });

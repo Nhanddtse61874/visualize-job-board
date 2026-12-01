@@ -1,3 +1,4 @@
+import type { ChangeEvent } from 'react';
 import {
   FRAME_EMPTY_TEXT,
   FRAME_SECTIONS,
@@ -7,6 +8,7 @@ import {
   formatDayMonth,
   formatDayMonthTime,
   formatDue,
+  frameLines,
   periodOf,
   planExportName,
   planMarkdown,
@@ -95,6 +97,8 @@ export interface TasksUi {
   checkText: string;
   /** The note being typed, ahead of what the server has stored. */
   note: { taskId: string; text: string } | null;
+  /** Why "Nhập .md" refused a file, for the task it was chosen for. */
+  importNote: { taskId: string; text: string } | null;
   /** The user's edits to a proposal, ahead of what the server has stored. */
   draft: ({ proposalId: string } & ProposalDraft) | null;
 }
@@ -125,6 +129,7 @@ export const INITIAL_TASKS_UI: TasksUi = {
   histTo: '',
   checkText: '',
   note: null,
+  importNote: null,
   draft: null,
 };
 
@@ -138,6 +143,8 @@ export interface TasksActions {
   addCheck(taskId: string, text: string): void;
   setCheck(taskId: string, checkId: string, done: boolean): void;
   createPlan(taskId: string, template: PlanTemplate): void;
+  /** "Nhập .md": sends the chosen file for the plan of a task. */
+  importPlan(taskId: string, file: File): void;
   addItem(taskId: string, phase: PdcaPhase, text: string): void;
   editItem(taskId: string, itemId: string, text: string): void;
   cycleItem(taskId: string, itemId: string): void;
@@ -386,6 +393,7 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
           pick: () =>
             actions.set({
               selected: t.id,
+              importNote: null,
               showMd: false,
               log: '',
               editing: null,
@@ -421,18 +429,20 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
 
   const frame = plan
     ? FRAME_SECTIONS[plan.template].map((section, i) => {
-        const value = plan.fields[section.key];
+        const ideas = frameLines(plan.fields[section.key]);
         const color = FRAME_COLORS[plan.template][i] ?? '#7FB2FF';
-        const list = section.list && Array.isArray(value) && value.length ? value : null;
-        const text = !section.list && typeof value === 'string' && value ? value : null;
-        const has = list !== null || text !== null;
+        const has = ideas.length > 0;
+        const isList = section.list && has;
+        const isBullets = !section.list && ideas.length > 1;
         return {
           num: String(i + 1),
           label: section.label,
-          isList: list !== null,
-          isText: list === null,
-          list: list ?? [],
-          text: text ?? FRAME_EMPTY_TEXT,
+          isList,
+          isBullets,
+          isText: !isList && !isBullets,
+          list: isList ? ideas : [],
+          bullets: isBullets ? ideas : [],
+          text: ideas[0] ?? FRAME_EMPTY_TEXT,
           textStyle:
             'font-size:13px;line-height:1.55;' + (has ? 'color:#E7E9EE' : 'color:#6B7385;font-style:italic'),
           numStyle: `width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:JetBrains Mono,monospace;color:${color};background:${hexA(color, 0.15)}`,
@@ -494,10 +504,10 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
                   x.st === 'done' ? '#C9CED8' : '#E7E9EE'
                 }`,
                 rowStyle:
-                  'display:flex;align-items:flex-start;gap:7px;' +
+                  'display:flex;align-items:flex-start;gap:7px;border-radius:7px;padding:5px 6px;margin:0 -6px;' +
                   (x.isNew
-                    ? 'background:rgba(91,155,255,0.08);border:1px solid rgba(91,155,255,0.35);border-radius:7px;padding:5px 6px;margin:0 -6px;'
-                    : ''),
+                    ? 'background:rgba(91,155,255,0.08);border:1px solid rgba(91,155,255,0.35)'
+                    : 'background:#161920;border:1px solid #2A2F3A'),
                 cycle: () => {
                   actions.set({ histPage: pageShowingNewest(ui.histSort) });
                   actions.cycleItem(t0.id, x.id);
@@ -908,6 +918,18 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
     mdFile,
     mdButton: ui.showMd ? 'Ẩn bản .md' : 'Xuất .md',
     toggleMd: () => actions.set({ showMd: !ui.showMd }),
+    importNote: {
+      show: !!t0 && ui.importNote?.taskId === t0.id,
+      text: t0 && ui.importNote?.taskId === t0.id ? ui.importNote.text : '',
+      close: () => actions.set({ importNote: null }),
+    },
+    importPlan: (event: ChangeEvent<HTMLInputElement>) => {
+      const input = event.target;
+      const file = input.files?.[0];
+      // Lets the same file be chosen again, e.g. after fixing it.
+      input.value = '';
+      if (file && t0) actions.importPlan(t0.id, file);
+    },
     copyMd: () => actions.copyMarkdown(mdText),
     downloadMd: () => actions.downloadMarkdown(mdFile, mdText),
     submitLog: () => {

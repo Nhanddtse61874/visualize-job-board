@@ -889,7 +889,10 @@ export class TasksPlanService {
       });
     }
     for (const entry of output.add) {
-      const text = entry.text.replace(/\s*\n\s*/g, '; ').trim().slice(0, MAX_ITEM_CHARS);
+      const text = entry.text
+        .replace(/\s*\n\s*/g, '; ')
+        .trim()
+        .slice(0, MAX_ITEM_CHARS);
       if (text) rows.push(this.addRow(entry.phase, text));
     }
     return rows.slice(0, MAX_PROPOSAL_ROWS);
