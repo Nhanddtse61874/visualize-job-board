@@ -277,6 +277,7 @@ Module &amp; cài đặt</a>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <button type="button" style="height: 38px; padding: 0 14px; border-radius: 9px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; cursor: pointer">Mở session</button>
 <sc-if value="{{sel.canApprove}}" hint-placeholder-val="{{false}}"><span style="display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: #F2D08A; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.4)">AIDD đang chờ bạn xác nhận bàn giao cho {{sel.toName}} trong session này</span></sc-if>
+<sc-if value="{{sel.canReview}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{sel.review}}" style="height: 38px; padding: 0 14px; border-radius: 9px; background: #F2B33D; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Duyệt kết quả</button><span style="display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: #F2D08A; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.4)">Agent đã xong · xem kết quả rồi duyệt, cần sửa thì nhắn cho agent</span></sc-if>
 </div>
 </sc-if>
 </aside>
@@ -314,7 +315,7 @@ class Component extends DCLogic {
           phases: [ph('design', 'done', { start: '09:42', time: '22m', tokens: '210k', cost: '$2.05', ctx: 31, out: ['design.md'] }), ph('dev', 'running', { start: '10:05', time: '18m', tokens: '412k', cost: '$3.84', ctx: 38, out: ['PR #221 (đang làm)'] }), ph('qa', 'pending')],
           handoffs: [ho('done', '10:05', ['design.md']), ho('pending', '', ['PR #221', 'diff'])] },
         { id: 'r2', team: 'Team Game', plugin: 'aidd-game', parent: 'PROJ-140', key: 'PROJ-147', title: 'Migration bảng sessions', type: 'Sub-task', date: '20/11', end: 'Chưa có PR',
-          phases: [ph('design', 'done', { start: '08:45', time: '19m', tokens: '168k', cost: '$1.62', ctx: 27, out: ['design.md', 'migration-plan.md'] }), ph('dev', 'pending'), ph('qa', 'pending')],
+          phases: [ph('design', 'waiting', { start: '08:45', time: '19m', tokens: '168k', cost: '$1.62', ctx: 27, out: ['design.md', 'migration-plan.md'] }), ph('dev', 'pending'), ph('qa', 'pending')],
           handoffs: [ho('waiting', '', ['design.md', 'migration-plan.md']), ho('pending', '', [])] },
         { id: 'r3', team: 'Team Game', plugin: 'aidd-game', parent: 'PROJ-140', key: 'PROJ-149', title: 'E2E test lobby', type: 'Sub-task', date: '20/11', end: 'PR #219 · CI lỗi E2E',
           phases: [ph('design', 'skipped'), ph('dev', 'done', { start: '08:15', time: '26m', tokens: '301k', cost: '$1.71', ctx: 33, out: ['PR #219'] }), ph('qa', 'failed', { start: '09:48', time: '15m', tokens: '233k', cost: '$1.20', ctx: 27, out: ['test-report.md (3/24 fail)'] })],
@@ -330,13 +331,15 @@ class Component extends DCLogic {
         { id: 'r12', team: 'Team Game', plugin: 'aidd-game', parent: 'PROJ-146', key: 'PROJ-154', title: 'API lưu kết quả ván', type: 'Sub-task', date: '20/11', end: 'PR #223 · nháp',
           phases: [ph('design', 'skipped'), ph('dev', 'running', { start: '10:20', time: '8m', tokens: '90k', cost: '$0.52', ctx: 12, out: ['PR #223 (đang làm)'] }), ph('qa', 'pending')],
           handoffs: [ho('skip', '', []), ho('pending', '', [])] },
+        { id: 'cc1', team: 'Cá nhân', plugin: 'claude-code', key: 'PROJ-151', title: 'Cập nhật tài liệu deploy', type: 'Task', date: '20/11', end: 'Chưa có PR',
+          phases: [ph('claude', 'waiting', { start: '09:30', time: '6m', tokens: '95k', cost: '$0.48', ctx: 11, out: ['deploy-guide.md'] })], handoffs: [] },
         { id: 'as1', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'ASSIST', job: 'Lịch hôm nay 20/11', title: 'Gợi ý khối tập trung và chuẩn bị 1:1', type: 'Assist', date: '20/11', end: 'Hiện trên Tổng quan',
           phases: [ph('assistant', 'done', { start: '08:00', time: '1m', tokens: '22k', cost: '$0.02', ctx: 4, out: ['Khối tập trung 11:30 · PROJ-144', '3 điểm cho 1:1 với Team Lead'] })], handoffs: [] },
         { id: 'r5', team: 'Team Game', plugin: 'aidd-game', loops: [{ from: 3, to: 2, at: '08:31', note: '2 test reconnect fail' }], key: 'PROJ-138', title: 'Fix reconnect khi mất mạng', type: 'Bug', date: '19/11', end: 'PR #212 đã merge',
           phases: [ph('lead', 'done', { start: '07:40', time: '9m', tokens: '58k', cost: '$0.55', ctx: 12, out: ['tasks.md'] }), ph('design', 'skipped'), ph('dev', 'done', { start: '07:50', time: '31m', tokens: '640k', cost: '$5.95', ctx: 52, rounds: 2, out: ['PR #212'] }), ph('qa', 'done', { start: '08:22', time: '12m', tokens: '110k', cost: '$0.64', ctx: 16, rounds: 2, out: ['test-report.md (18/18 pass)'] })],
           handoffs: [ho('skip', '', []), ho('done', '07:50', ['tasks.md']), ho('done', '08:22', ['PR #212'])] },
-        { id: 'pl1', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'PLAN', job: 'Giảm thời gian vào lobby dưới 1 giây', title: 'Giảm thời gian vào lobby dưới 1 giây · đề xuất từ nhật ký 19/11', type: 'Plan', date: '19/11', end: 'Bạn đã duyệt · plan v14',
-          phases: [ph('planner', 'done', { start: '21:01', time: '4m', tokens: '58k', cost: '$0.47', ctx: 9, out: ['plan_lobby-load_20261119.md (v14)'] })], handoffs: [] },
+        { id: 'pl1', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'PLAN', job: 'Giảm thời gian vào lobby dưới 1 giây', title: 'Giảm thời gian vào lobby dưới 1 giây · đề xuất từ nhật ký 19/11', type: 'Plan', date: '19/11', end: 'Chờ bạn duyệt',
+          phases: [ph('planner', 'waiting', { start: '21:01', time: '4m', tokens: '58k', cost: '$0.47', ctx: 9, out: ['plan_lobby-load_20261119.md (v14)'] })], handoffs: [] },
         { id: 'pl2', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'PLAN', job: 'Chuẩn hóa quy trình code review', title: 'Chuẩn hóa quy trình code review · đề xuất từ nhật ký 19/11', type: 'Plan', date: '19/11', end: 'Bạn đã duyệt · plan v6',
           phases: [ph('planner', 'done', { start: '17:36', time: '3m', tokens: '48k', cost: '$0.41', ctx: 8, out: ['plan_code-review_20261119.md (v6)'] })], handoffs: [] },
         { id: 'r6', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'GRADE', title: 'Đánh giá grade roles FY2026_2nd · lần #3', type: 'Grade', date: '18/11', end: 'Kết quả đánh giá',
@@ -382,7 +385,8 @@ class Component extends DCLogic {
       supervisor: { name: 'Supervisor', model: 'Opus 5.5', c: '#E89BD8', icon: 'M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M8.21 13.89L7 23l5-3 5 3-1.21-9.12', task: 'đánh giá grade roles' },
       planner: { name: 'Planner', model: 'Sonnet 5.5', c: '#F5A97F', icon: 'M9 2h6v4H9z M9 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-3 M9 13h6 M9 17h4', task: 'đọc nhật ký và đề xuất cập nhật plan' },
       assistant: { name: 'Assistant', model: 'Haiku 5.5', c: '#A0A8B6', icon: 'M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z', task: 'gợi ý lịch và việc trong ngày' },
-      scribe: { name: 'Scribe', model: 'Haiku 5.5', c: '#4FD1C5', icon: 'M12 20h9 M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z', task: 'sửa chính tả, phân loại và tóm tắt log họp' }
+      scribe: { name: 'Scribe', model: 'Haiku 5.5', c: '#4FD1C5', icon: 'M12 20h9 M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z', task: 'sửa chính tả, phân loại và tóm tắt log họp' },
+      claude: { name: 'Claude Code', model: 'Opus 5.5', c: '#5FD49C', icon: 'M4 17l6-6-6-6 M12 19h8', task: 'làm việc được giao trong repo' }
     };
     var S = {
       done: { label: 'Hoàn tất', c: '#5FD49C' }, running: { label: 'Đang chạy', c: '#7FB2FF' }, waiting: { label: 'Chờ bạn', c: '#F2B33D' },
@@ -391,7 +395,7 @@ class Component extends DCLogic {
     var TYPEC = { Story: '#7FB2FF', 'Sub-task': '#9CC2FF', Bug: '#FF8F8F', Task: '#C9CED8', Grade: '#E89BD8', Log: '#4FD1C5', Plan: '#F5A97F', Assist: '#A0A8B6' };
 
     function runStatus(r) {
-      if (r.handoffs.some(function (h) { return h.st === 'waiting'; })) return 'waiting';
+      if (r.handoffs.some(function (h) { return h.st === 'waiting'; }) || r.phases.some(function (p) { return p.st === 'waiting'; })) return 'waiting';
       if (r.phases.some(function (p) { return p.st === 'failed'; })) return 'failed';
       if (r.phases.some(function (p) { return p.st === 'running'; })) return 'running';
       if (r.phases.every(function (p) { return p.st === 'done' || p.st === 'skipped'; })) return 'done';
@@ -400,8 +404,9 @@ class Component extends DCLogic {
     function curPhaseLabel(r) {
       var s = runStatus(r);
       if (s === 'done') return 'Hoàn tất';
-      if (s === 'waiting') { var i = r.handoffs.findIndex(function (h) { return h.st === 'waiting'; }); return 'Chờ xác nhận bàn giao → ' + ROLE[r.phases[i + 1].role].name; }
+      if (s === 'waiting') { var i = r.handoffs.findIndex(function (h) { return h.st === 'waiting'; }); if (i >= 0) return 'Chờ xác nhận bàn giao → ' + ROLE[r.phases[i + 1].role].name; var w = r.phases.filter(function (x) { return x.st === 'waiting'; })[0]; return ROLE[w.role].name + ' xong · chờ bạn duyệt'; }
       var p = r.phases.filter(function (x) { return x.st === 'running' || x.st === 'failed'; })[0];
+      if (!p) { var dn = r.phases.filter(function (x) { return x.st === 'done'; }); if (dn.length) return ROLE[dn[dn.length - 1].role].name + ' · ' + S.done.label.toLowerCase(); }
       return p ? ROLE[p.role].name + ' · ' + S[p.st].label.toLowerCase() : 'Chưa bắt đầu';
     }
     function leadOf(k) { return st.runs.filter(function (x) { return x.lead && x.key === k; })[0]; }
@@ -425,7 +430,7 @@ class Component extends DCLogic {
       quick: Q.map(function (x) { var on = f === x[1] && t === x[2]; return { label: x[0], pressed: on ? 'true' : 'false', pick: function () { setRange(x[1], x[2]); },
         style: 'height:32px;padding:0 9px;border-radius:8px;font:inherit;font-size:11px;font-weight:600;cursor:pointer;' + (on ? 'background:rgba(91,155,255,0.16);color:#9CC2FF;border:1px solid rgba(91,155,255,0.5)' : 'background:#12141A;color:#C9CED8;border:1px solid #2A2F3A') }; }) };
 
-    function pickRun(id) { var r0 = self.state.runs.filter(function (x) { return x.id === id; })[0]; var idx = r0.phases.findIndex(function (p) { return p.st === 'running' || p.st === 'failed'; }); if (idx < 0) idx = r0.phases.length - 1; self.setState({ run: id, phase: idx, tab: 'chat', draft: '' }); }
+    function pickRun(id) { var r0 = self.state.runs.filter(function (x) { return x.id === id; })[0]; var idx = r0.phases.findIndex(function (p) { return p.st === 'running' || p.st === 'failed' || p.st === 'waiting'; }); if (idx < 0) idx = r0.phases.length - 1; self.setState({ run: id, phase: idx, tab: 'chat', draft: '' }); }
     var GRID = 'display:grid;grid-template-columns:56px minmax(0,1fr) 110px 220px 70px;gap:12px;align-items:center;width:100%;box-sizing:border-box;border:0;border-bottom:1px solid #1E222B;text-align:left;font:inherit;color:#E7E9EE;cursor:pointer;';
     function runRow(r, child) {
       var on = st.run === r.id, s = runStatus(r), tc = TYPEC[r.type] || '#C9CED8', c = costOf(r);
@@ -552,6 +557,7 @@ class Component extends DCLogic {
       if (p.st !== 'pending' && p.st !== 'skipped' && p.start) events.push({ t: p.start, who: role.name, c: role.c, text: 'bắt đầu session “' + JOB + ' · ' + role.name + '” để ' + role.task + '.' });
       if (p.st === 'skipped') events.push({ t: '—', who: role.name, c: '#6B7385', text: 'được bỏ qua theo cấu hình team cho loại ' + R.type + '.' });
       if (p.st === 'failed') events.push({ t: p.start, who: role.name, c: '#FF8F8F', text: 'báo lỗi: ' + (p.out[0] || 'xem session') + '.' });
+      if (p.st === 'waiting' && i === P - 1) events.push({ t: 'bây giờ', who: role.name, c: '#F2B33D', text: 'đã xong, chờ bạn duyệt kết quả' + (p.out.length ? ': ' + p.out.join(', ') : '') + '.' });
       var h = R.handoffs[i];
       var fi = i; while (fi > 0 && R.phases[fi].st === 'skipped') fi--; var fr = ROLE[R.phases[fi].role];
       if (h && h.st === 'done' && h.at) events.push({ t: h.at, who: fr.name, c: fr.c, text: 'bàn giao ' + h.files.join(', ') + ' cho ' + ROLE[R.phases[i + 1].role].name + '.' });
@@ -575,7 +581,7 @@ class Component extends DCLogic {
       ];
       if (p0.out.length) base.push(['tool', 'Write ' + p0.out.map(function (o) { return o.indexOf('PR') === 0 ? o : '.planning/' + R.key + '/' + o; }).join(', ')]);
       if ((p0.rounds || 1) > 1) base.push(['from', 'Lượt 2 · phase được chạy lại sau khi QA trả về · tiếp tục trong cùng session này']);
-      if (p0.st === 'done') base.push(['result', 'Đã xong phase ' + role0.name + '. Bàn giao: ' + (p0.out.join(', ') || '—')]);
+      if (p0.st === 'done' || p0.st === 'waiting') base.push(['result', 'Đã xong phase ' + role0.name + '. Bàn giao: ' + (p0.out.join(', ') || '—')]);
       if (p0.st === 'running') base.push(['assistant', 'Đang làm… (' + p0.time + ', ' + p0.tokens + ' token)']);
       if (p0.st === 'failed') base.push(['error', p0.out[0] || 'Có lỗi, xem log trong session.']);
     }
@@ -605,6 +611,8 @@ class Component extends DCLogic {
       inputs: pi === 0 ? (up ? ['Jira ' + R.key, R.parent + '/requirement.md', R.parent + '/tasks.md'] : ['Jira ' + R.key]) : ((R.handoffs[pi - 1] && R.handoffs[pi - 1].files.length) ? R.handoffs[pi - 1].files : ['—']),
       outputs: p0.out.length ? p0.out : ['—'],
       canApprove: !!(outH && outH.st === 'waiting'), approve: approveAt(pi),
+      canReview: p0.st === 'waiting' && pi === P - 1,
+      review: function () { var rs = clone(self.state.runs); rs.filter(function (x) { return x.id === R.id; })[0].phases[pi].st = 'done'; self.setState({ runs: rs }); },
       info: [{ k: 'Team · plugin', v: R.team + ' · ' + R.plugin }, { k: 'Agent', v: role0.name }, { k: 'Model', v: role0.model + ' (theo plugin)' }, { k: 'Session', v: JOB + ' · ' + role0.name }, { k: 'Số lượt chạy', v: (p0.rounds || 1) + ((p0.rounds || 1) > 1 ? ' · dùng lại session cũ, không tạo mới' : '') }, { k: 'Bắt đầu', v: p0.start || '—' }, { k: 'Thư mục bàn giao', v: '.planning/' + R.key + '/' }, { k: 'Nhiệm vụ', v: role0.task }]
     };
     var tabs = [['chat', 'Chat'], ['handoff', 'Bàn giao'], ['info', 'Thông tin']].map(function (x) {
@@ -624,8 +632,7 @@ class Component extends DCLogic {
     st.runs.forEach(function (r) {
       var s = runStatus(r);
       if (s === 'running' || s === 'waiting' || s === 'failed') counts.runs++;
-      r.phases.forEach(function (p) { if (p.st === 'running') counts.phases++; if (p.st === 'failed') counts.failed++; });
-      r.handoffs.forEach(function (h) { if (h.st === 'waiting') counts.waiting++; });
+      r.phases.forEach(function (p) { if (p.st === 'running') counts.phases++; if (p.st === 'failed') counts.failed++; if (p.st === 'waiting') counts.waiting++; });
     });
     var kpis = [
       { label: 'Lần chạy đang mở', value: String(counts.runs), c: '#7FB2FF' },

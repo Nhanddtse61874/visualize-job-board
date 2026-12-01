@@ -385,7 +385,7 @@ class Component extends DCLogic {
     var kpis = [
       { label: 'Ticket Jira đang mở', value: '7', sub: '+ 7 sub-task · 2 đến hạn hôm nay', tone: '#F2B33D', color: '#7FB2FF', icon: I.jira },
       { label: 'Cuộc họp hôm nay', value: '4', sub: 'Tiếp theo: Sprint Review 10:30', tone: '#B3A6FF', color: '#B3A6FF', icon: I.cal },
-      { label: 'Phase đang chạy', value: '3', sub: '1 bàn giao chờ bạn xác nhận', tone: '#F2B33D', color: '#7FB2FF', icon: I.cpu },
+      { label: 'Phase đang chạy', value: '4', sub: '2 bàn giao chờ bạn xác nhận', tone: '#F2B33D', color: '#7FB2FF', icon: I.cpu },
       { label: 'Việc cá nhân', value: '7', sub: '3 group · 1 việc hạn 21/11', tone: '#A0A8B6', color: '#C9CED8', icon: I.list },
       { label: 'Hoàn thành hôm nay', value: '7', sub: '3 bởi agent · 4 bởi bạn', tone: '#5FD49C', color: '#5FD49C', icon: I.check }
     ].map(function (k) { return Object.assign({}, k, { avatarStyle: avatar(k.color, 40, '12px'), subStyle: 'font-size:12px;font-weight:500;margin-top:4px;color:' + k.tone }); });
@@ -394,7 +394,8 @@ class Component extends DCLogic {
       { name: 'PROJ-142 · Develop', model: 'Sonnet 5.5 · sub-task của PROJ-140', task: 'PROJ-142', title: 'Refactor lobby socket handlers', s: 'running', p: 66, step: 'Phase 2/3 · đang chạy test', time: '18m', cost: '$3.84', ctx: '38%', icon: I.layers },
       { name: 'PROJ-147 · Design', model: 'Opus 5.5 · sub-task của PROJ-140', task: 'PROJ-147', title: 'Migration bảng sessions', s: 'waiting', p: 50, step: 'Xong · chờ bạn xác nhận bàn giao → Develop', time: '19m', cost: '$1.62', ctx: '27%', icon: I.layers },
       { name: 'PROJ-148 · Design', model: 'Opus 5.5 · sub-task của PROJ-146', task: 'PROJ-148', title: 'UI bảng kết quả cuối ván', s: 'running', p: 40, step: 'Phase 1/3 · đang viết design.md', time: '20m', cost: '$1.44', ctx: '22%', icon: I.layers },
-      { name: 'PROJ-149 · QA', model: 'Sonnet 5.5 · sub-task của PROJ-140', task: 'PROJ-149', title: 'E2E test lobby', s: 'failed', p: 100, step: 'Lỗi: 3/24 test fail · chờ trả về Develop', time: '15m', cost: '$1.20', ctx: '27%', icon: I.layers }
+      { name: 'PROJ-149 · QA', model: 'Sonnet 5.5 · sub-task của PROJ-140', task: 'PROJ-149', title: 'E2E test lobby', s: 'failed', p: 100, step: 'Lỗi: 3/24 test fail · chờ trả về Develop', time: '15m', cost: '$1.20', ctx: '27%', icon: I.layers },
+      { name: 'PROJ-151 · Claude Code', model: 'Opus 5.5', task: 'PROJ-151', title: 'Cập nhật tài liệu deploy', s: 'waiting', p: 100, step: 'Xong · chờ bạn duyệt kết quả', time: '6m', cost: '$0.48', ctx: '11%', icon: I.layers }
     ].map(function (a) {
       return Object.assign({}, a, {
         statusLabel: S[a.s].label, pillStyle: pill(a.s), dotStyle: dot(a.s, 6), avatarStyle: avatar(S[a.s].c, 34, '10px'),
@@ -449,7 +450,7 @@ class Component extends DCLogic {
       { name: 'TO DO', count: '3', cards: [
         card('PROJ-150', 'Thêm rate limit cho API đăng nhập', 'Cao', 'idle', 'Chưa chạy agent', I.dash, 'Task'),
         card('PROJ-153', 'Nâng cấp thư viện socket', 'TB', 'failed', 'Claude Code · lỗi', I.layers, 'Task'),
-        card('PROJ-151', 'Cập nhật tài liệu deploy', 'Thấp', 'idle', 'Chưa chạy agent', I.dash, 'Task')
+        card('PROJ-151', 'Cập nhật tài liệu deploy', 'Thấp', 'waiting', 'Claude Code xong · chờ bạn duyệt', I.layers, 'Task')
       ] },
       { name: 'IN PROGRESS', count: '2 · 7 sub', cards: [
         card('PROJ-140', 'Lobby realtime v2', 'Cao', 'waiting', 'Team Lead ✓ · 1 chờ bạn · 1 lỗi', I.layers, 'Story', [
@@ -491,6 +492,7 @@ class Component extends DCLogic {
     var T = { approve: ['#F2B33D'], error: ['#FF8F8F'], meet: ['#B3A6FF'], jira: ['#7FB2FF'] };
     var attention = [
       { tag: 'Chờ bạn xác nhận', t: 'approve', when: '3 phút trước', title: 'PROJ-147 · Design xong, chờ bạn xác nhận bàn giao → Develop', action: 'Mở session' },
+      { tag: 'Chờ bạn xác nhận', t: 'approve', when: '39 phút trước', title: 'PROJ-151 · Claude Code xong, chờ bạn duyệt kết quả', action: 'Xem kết quả' },
       { tag: 'Phase lỗi', t: 'error', when: '12 phút trước', title: 'PROJ-149 · QA: 3/24 test E2E fail (timeout socket)', action: 'Xem session' },
       { tag: 'Họp sắp bắt đầu', t: 'meet', when: 'sau 15 phút', title: 'Sprint Review lúc 10:30 trên Teams', action: 'Tham gia Teams' },
       { tag: 'Jira đến hạn', t: 'jira', when: 'hôm nay', title: 'PROJ-150 ưu tiên cao, chưa chạy agent', action: 'Mở trong Jira' }
