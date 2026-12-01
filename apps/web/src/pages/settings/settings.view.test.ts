@@ -10,6 +10,7 @@ import {
 } from '@dev-cockpit/shared';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  folderTargetName,
   MODULE_SPECS,
   buildSettingsView,
   formatScanTime,
@@ -438,5 +439,12 @@ describe('shared settings', () => {
 describe('formatScanTime', () => {
   it('formats as dd/MM HH:mm in local time', () => {
     expect(formatScanTime(new Date(2026, 0, 5, 7, 3).toISOString())).toBe('05/01 07:03');
+  });
+});
+
+describe('folderTargetName', () => {
+  it('names the folder targets', () => {
+    expect(folderTargetName('exports')).toBe('Thư mục xuất file');
+    expect(folderTargetName('log:tool')).toBe('Log Hoạt động công cụ');
   });
 });

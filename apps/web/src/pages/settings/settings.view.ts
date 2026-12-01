@@ -297,6 +297,13 @@ const LOGS: Record<LogCategoryId, { name: string; color: string; pattern: string
     },
   };
 
+/** Name of a "Đổi thư mục" target, as the folder picker titles it: "Thư mục logs", "Log Họp". */
+export function folderTargetName(target: StorageTarget): string {
+  return target.startsWith('log:')
+    ? `Log ${LOGS[target.slice('log:'.length) as LogCategoryId].name}`
+    : STORAGE_ROWS[target as StorageRow['id']].name;
+}
+
 const PILL =
   'height:30px;padding:0 10px;border-radius:999px;font:inherit;font-size:11px;font-weight:600;cursor:pointer;';
 const PILL_OFF = 'background:#12141A;color:#8A93A2;border:1px solid #2A2F3A';
