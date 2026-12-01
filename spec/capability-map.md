@@ -21,6 +21,7 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 
 | Trong design | Trong app | Lý do |
 |---|---|---|
+| Phase dừng là "Hoàn tất" ngay. Chỉ bàn giao AIDD mới "chờ bạn". | Phase cuối của lần chạy và session "Giao cho agent" dừng mà bạn chưa chấp nhận là "Chờ bạn", có nút "Duyệt kết quả" (chỉ ghi trên dashboard); lần chạy PLAN/GRADE có đề xuất chưa xử lý cũng "Chờ bạn". Bản sao canvas trong `design/prototype/` (Agents, Main, Jira) đã cập nhật ngày 01/12/2026. | Bạn yêu cầu (KAN-26, KAN-29, 01/12/2026) |
 | Thông báo "Kênh: Claude app" và chữ "desktop · Claude app" ở sơ đồ luồng | Bỏ kênh này; sơ đồ ghi "desktop" | Bạn yêu cầu bỏ |
 | Jira "REST · polling 2 phút", "REST API · …" | "MCP · polling 2 phút", "MCP Atlassian · …" | Jira đi qua MCP |
 | Lịch Teams "Graph · calendarView", "Microsoft Graph · /me/calendarView · …" và cảnh báo quyền Calendars.Read | "Outlook · trên máy", bỏ cảnh báo quyền | Lịch đọc từ Outlook |

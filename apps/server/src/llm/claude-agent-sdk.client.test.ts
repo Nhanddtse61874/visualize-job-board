@@ -24,11 +24,16 @@ type Given = Parameters<Query>[0];
 function hangingQuery(seen: { options?: Given['options'] }): Query {
   return ((given: Given) => {
     seen.options = given.options;
-    return (async function* () {
-      await new Promise<void>((resolve) => {
-        given.options?.abortController?.signal.addEventListener('abort', () => resolve());
-      });
-    })();
+    return {
+      [Symbol.asyncIterator]: () => ({
+        next: () =>
+          new Promise<IteratorResult<never>>((resolve) => {
+            given.options?.abortController?.signal.addEventListener('abort', () =>
+              resolve({ done: true, value: undefined }),
+            );
+          }),
+      }),
+    };
   }) as unknown as Query;
 }
 
@@ -79,10 +84,9 @@ describe('ClaudeAgentSdkClient', () => {
 
   it('gives up even when the SDK ignores the abort and never ends', async () => {
     vi.useFakeTimers();
-    const stuck = (() =>
-      (async function* () {
-        await new Promise<never>(() => undefined);
-      })()) as unknown as Query;
+    const stuck = (() => ({
+      [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => undefined) }),
+    })) as unknown as Query;
     const client = new ClaudeAgentSdkClient({ query: stuck, timeoutMs: 5 * 60_000 });
     const outcome = client.complete(REQUEST).then(
       () => null,

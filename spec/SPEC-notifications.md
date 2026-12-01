@@ -17,7 +17,7 @@ Bảy quy tắc thông báo và hai kênh (Desktop, Âm thanh) của màn hình 
 | PR chờ review / CI lỗi | PR mới chuyển sang chờ bạn review; CI của PR mới chuyển sang lỗi. Những gì đã có sẵn lúc server khởi động thì không báo. |
 | Ticket đến hạn | Mỗi ngày một lần, từ 9:00: mỗi ticket của bạn đến hạn hôm nay và chưa xong. |
 
-Các quy tắc còn lại được nối khi module nguồn của chúng xong: họp sắp bắt đầu và cần tải transcript tay (`meetings`); phase hoàn thành, chờ xác nhận, lỗi (`agent-runs`).
+Các quy tắc còn lại được nối khi module nguồn của chúng xong: họp sắp bắt đầu và cần tải transcript tay (`meetings`); phase hoàn thành (hoặc xong và chờ bạn duyệt: "Agent xong, chờ bạn duyệt"), chờ xác nhận, lỗi (`agent-runs`).
 
 ## Quyết định
 

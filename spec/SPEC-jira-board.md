@@ -75,7 +75,7 @@ Một khung "Ticket" (mục "Ticket" ở "Đi tới mục") với nút "Cách xe
 - Mở bên phải khi bấm một ticket ở bất kỳ phần nào. Esc hoặc nút X đóng panel, focus trở về chỗ vừa bấm. Ticket đang mở nằm trên URL (`&ticket=PROJ-142`).
 - **Thông tin:** mã, loại, ưu tiên, trạng thái, người được giao, hạn, sprint, ticket cha (kèm tiêu đề, ví dụ "PROJ-140 · Lobby realtime v2"), link "Mở trong Jira".
 - **Mô tả:** đọc khi mở panel (công cụ `getJiraIssue` của Atlassian MCP), hiện dạng văn bản thuần, cắt ở 4.000 ký tự. Lưu tạm 10 phút.
-- **Sub-task:** danh sách kèm trạng thái agent.
+- **Sub-task:** danh sách kèm trạng thái agent. Phase chờ bạn (chờ duyệt kết quả hoặc chờ xác nhận bàn giao) hiện là "Chờ bạn".
 - **Agent:** mọi lần chạy của ticket, mới nhất trước. Mỗi phase có trạng thái, model, thời lượng, token, chi phí và nút "Mở session" (dùng `POST /api/sessions/:id/open` có sẵn).
 - **Hành động:** "Giao cho agent" / "Giao lại cho agent", mở hộp thoại `assign` có sẵn.
 

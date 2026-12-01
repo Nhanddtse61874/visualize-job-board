@@ -11,7 +11,7 @@ Màn hình "Tổng quan" (`design/prototype/Main.dc.html`): gom dữ liệu từ
 | Dòng thời gian hôm nay | cuộc họp, sự kiện agent, khối tập trung, hạn chót Jira; vạch "BÂY GIỜ" chạy theo giờ |
 | Task Jira của tôi | Jira: một cột cho mỗi trạng thái, ticket lớn gom sub-task (sub-task có ticket cha không nằm trên bảng là một thẻ riêng); trạng thái agent trên từng ticket lấy từ `agent-runs` |
 | PR & CI | `pr-ci` |
-| Cần bạn xử lý | phase chờ xác nhận hoặc lỗi, cuộc họp bắt đầu trong 30 phút, ticket ưu tiên cao đến hạn hôm nay chưa có agent |
+| Cần bạn xử lý | phase chờ xác nhận bàn giao, phase cuối chờ bạn duyệt kết quả (nút "Xem kết quả"), phase lỗi, cuộc họp bắt đầu trong 30 phút, ticket ưu tiên cao đến hạn hôm nay chưa có agent |
 | Việc cá nhân | `tasks-plan`, cùng ghi chú nhanh còn trong inbox |
 | Trợ lý AI | agent Assistant |
 | Chuông | `notifications` |
@@ -60,7 +60,7 @@ Mỗi ngày một lần, từ 8:00, agent Assistant xem lịch họp, ticket và
 - Dòng thời gian: lúc Team Lead rã một ticket thành sub-task trong hôm nay.
 - "Cần bạn xử lý": phase chờ xác nhận bàn giao và phase lỗi.
 - Icon X ở đầu mỗi mục của "Cần bạn xử lý" là nút "Gỡ khỏi danh sách"; mọi loại mục đều dùng icon X, giữ màu của loại (thêm vào canvas ngày 30/11/2026): `POST /api/overview/attention/dismiss { id }`. Danh sách id đã gỡ lưu trong SQLite (`overview.attention.dismissed`, 500 id mới nhất), giữ qua lần khởi động lại. Id gồm cả thời điểm xảy ra (`error:<run>:<phase>:<lúc dừng>`, `approve:…`, `meet:<id>:<giờ bắt đầu>`, `jira:<key>:<hạn>`), nên cùng phase dừng lại lần nữa sẽ hiện mục mới. Gỡ id không còn trong danh sách → 404.
-- "Hoàn thành hôm nay · bởi agent": số ticket có phase cuối xong trong hôm nay.
+- "Hoàn thành hôm nay · bởi agent": số ticket có phase cuối xong và đã được chấp nhận trong hôm nay.
 
 ## Lịch họp (đã nối với `meetings`)
 

@@ -30,7 +30,7 @@ test.describe('demo data', () => {
     ]) {
       await expect(page.getByRole('heading', { level: 2, name: title })).toBeVisible();
     }
-    await expect(page.getByRole('heading', { level: 2, name: 'Cần bạn xử lý 4' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Cần bạn xử lý 5' })).toBeVisible();
 
     await expect(page.getByText('+ 7 sub-task · 2 đến hạn hôm nay')).toBeVisible();
     await expect(page.getByText('Tiếp theo: Sprint Review 10:30')).toBeVisible();

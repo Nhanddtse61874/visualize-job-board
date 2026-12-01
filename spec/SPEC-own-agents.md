@@ -16,6 +16,8 @@ Bốn agent của dashboard (Supervisor, Scribe, Planner, Assistant) và sổ gh
 ## Quyết định
 
 - **Gọi Claude qua Claude Agent SDK**, chạy bằng đăng nhập Claude Code sẵn có trên máy. Dashboard không đọc và không lưu API key. Đã gọi thử thật một lần với Haiku 5.5: trả đúng JSON, chi phí khoảng $0.0005.
+- **Hạn chờ 20 phút (KAN-31):** mỗi lần gọi Claude có `AbortController` và hạn 20 phút (`REQUEST_TIMEOUT_MS`). Hết hạn thì agent bị dừng và lần chạy lỗi "Agent không trả lời sau 20 phút", nên cờ "đang chạy" luôn được nhả. Session Claude Code thật của người dùng (nhắn cho agent ở Agent & phase) không bị giới hạn.
+- **Đề xuất đang chờ (KAN-29):** lần chạy của Planner (và của Supervisor khi có đề xuất điểm) ở trạng thái `waiting` / "Chờ bạn" cho tới khi đề xuất được áp dụng, bỏ, thay bằng lần chạy mới hoặc xử lý hết, rồi "Hoàn tất".
 - **Cô lập:** phiên của agent không nạp settings, hooks, plugin hay MCP server của người dùng.
 - **Quyền của agent:** mặc định không có công cụ nào. Việc cần đọc log thì được ba công cụ chỉ đọc (Read, Glob, Grep) trong đúng một thư mục; không có công cụ ghi, chạy lệnh hay truy cập mạng. Transcript và log là dữ liệu không tin cậy, nên giới hạn này chặn việc nội dung của chúng điều khiển agent làm việc khác.
 - **Model mặc định:** Supervisor Opus 5.5 (đổi từ Fable 5.2 theo yêu cầu của bạn, 22/11/2026), Scribe Haiku 5.5, Planner Sonnet 5.5, Assistant Haiku 5.5. Một việc có thể dùng model và effort riêng cho lần đó ("Giao cho agent").

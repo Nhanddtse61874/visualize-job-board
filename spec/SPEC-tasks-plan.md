@@ -9,7 +9,7 @@ Màn hình "Việc cá nhân & Plan" (`design/prototype/Tasks.dc.html`) chạy t
 - **Plan:** 4 mục khung của template, vòng PDCA (đổi trạng thái, sửa, xóa, thêm mục), chu kỳ, pha, hạn, tiến độ, phiên bản. Mỗi thay đổi là một phiên bản trong lịch sử. "Hoàn tác" chỉ áp dụng cho phiên bản mới nhất, và bản hoàn tác không hoàn tác được nữa.
 - **Nhật ký hằng ngày:** gửi nhật ký thì lưu ngay, rồi Planner chạy nền và trả về một đề xuất. Màn hình nhận đề xuất qua kênh realtime.
 - **Đề xuất:** chọn / bỏ chọn từng dòng, sửa nội dung và pha, thêm dòng, bỏ dòng, dòng chuyển pha, cảnh báo khi plan đã đổi sau lúc đề xuất ("Làm mới đề xuất"), "Bỏ đề xuất", áp dụng. "Mở chu kỳ mới" tạo đề xuất từ các mục Act chưa xong, không gọi agent.
-- **File plan:** mỗi phiên bản mới ghi plan dạng markdown vào mục log `plan` (`plan_<mô tả>_yyyymmdd.md`) khi mục này đang bật "Tự động". Duyệt đề xuất thì lần chạy của Planner ghi thêm tên file và "Bạn đã duyệt · plan vN".
+- **File plan:** mỗi phiên bản mới ghi plan dạng markdown vào mục log `plan` (`plan_<mô tả>_yyyymmdd.md`) khi mục này đang bật "Tự động". Đề xuất còn chờ thì lần chạy của Planner "Chờ bạn" (END "Chờ bạn duyệt"); duyệt thì lần chạy ghi thêm tên file và "Bạn đã duyệt · plan vN", bỏ đề xuất thì "Bạn đã bỏ đề xuất", cả hai đều "Hoàn tất".
 - **Xuất `.md`:** xem bản markdown, "Sao chép" vào clipboard, "Tải về máy (.md)" lưu vào thư mục xuất và tải về qua trình duyệt.
 - **Lọc theo ngày và phân trang** cho nhật ký (3 mục một trang) và lịch sử phiên bản (4 mục một trang). "7 ngày", "Tháng này", "Kỳ này" tính từ ngày hiện tại.
 - **Cho module khác:** `listTasks()`, `getPlan(taskId)` (cho MCP server), `todoList()`, `counts()` (cho Tổng quan).

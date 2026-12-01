@@ -142,10 +142,9 @@ describe('AgentRunner', () => {
   });
 
   it('marks the run failed when an agent never answers, instead of leaving it running', async () => {
-    const hanging = (() =>
-      (async function* () {
-        await new Promise<never>(() => undefined);
-      })()) as unknown as typeof query;
+    const hanging = (() => ({
+      [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => undefined) }),
+    })) as unknown as typeof query;
     const { app } = await start({ llm: new ClaudeAgentSdkClient({ query: hanging, timeoutMs: 60_000 }) });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
