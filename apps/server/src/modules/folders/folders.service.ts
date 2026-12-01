@@ -1,6 +1,8 @@
+import type { Dirent } from 'node:fs';
 import { mkdir, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { FolderListing } from '@dev-cockpit/shared';
+import { systemClock, type Clock } from '../../clock.js';
 import { toDisplayPath } from '../../storage/display.js';
 import { FolderError, resolveFolderInput } from '../../storage/folder-path.js';
 
@@ -16,6 +18,8 @@ export interface FolderBrowser {
 
 const READ_TIMEOUT_MS = 5000;
 const DRIVE_TIMEOUT_MS = 800;
+// Probing every drive letter can pin threads on a dead network drive, so the answer is reused for a while.
+const ROOTS_TTL_MS = 30_000;
 // A: and B: are skipped: probing a floppy drive is slow.
 const DRIVE_LETTERS = 'CDEFGHIJKLMNOPQRSTUVWXYZ';
 const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true }).compare;
@@ -49,10 +53,28 @@ function readError(error: unknown): FolderError {
 
 /** Reads the folders of this machine. Only names of folders leave the server, never files. */
 export class DiskFolderBrowser implements FolderBrowser {
-  constructor(private readonly options: { defaultDir: string }) {}
+  private rootsCache: { at: number; roots: string[] } | null = null;
+  private rootsProbe: Promise<string[]> | null = null;
 
+  constructor(private readonly options: { defaultDir: string; clock?: Clock }) {}
+
+  /** Drives answer slowly or not at all when a network drive is gone: probe once, reuse for 30 seconds. */
   async roots(): Promise<string[]> {
     if (process.platform !== 'win32') return ['~/', '/'];
+    const now = (this.options.clock ?? systemClock).now().getTime();
+    if (this.rootsCache && now - this.rootsCache.at < ROOTS_TTL_MS) return this.rootsCache.roots;
+    this.rootsProbe ??= this.probeDrives()
+      .then((roots) => {
+        this.rootsCache = { at: now, roots };
+        return roots;
+      })
+      .finally(() => {
+        this.rootsProbe = null;
+      });
+    return this.rootsProbe;
+  }
+
+  private async probeDrives(): Promise<string[]> {
     const drives = await Promise.all(
       [...DRIVE_LETTERS].map(async (letter) => {
         try {
@@ -72,8 +94,9 @@ export class DiskFolderBrowser implements FolderBrowser {
     let names: string[];
     try {
       const entries = await withTimeout(readdir(dir, { withFileTypes: true }), READ_TIMEOUT_MS);
+      const checked = await Promise.all(entries.map((entry) => this.isFolder(dir, entry)));
       names = entries
-        .filter((entry) => entry.isDirectory())
+        .filter((_, index) => checked[index])
         .map((entry) => entry.name)
         .sort(byName);
     } catch (error) {
@@ -88,6 +111,20 @@ export class DiskFolderBrowser implements FolderBrowser {
         path: toDisplayPath(path.join(dir, name), { directory: true }),
       })),
     };
+  }
+
+  /**
+   * A folder, or a link or cloud placeholder (Dropbox, OneDrive, junctions) that leads to one.
+   * Those are not reported as directories by readdir, so they are looked at with stat.
+   */
+  private async isFolder(dir: string, entry: Dirent): Promise<boolean> {
+    if (entry.isDirectory()) return true;
+    if (entry.isFile()) return false;
+    try {
+      return (await withTimeout(stat(path.join(dir, entry.name)), READ_TIMEOUT_MS)).isDirectory();
+    } catch {
+      return false;
+    }
   }
 
   async create(parentInput: string, name: string): Promise<FolderListing> {

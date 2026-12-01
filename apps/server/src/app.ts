@@ -276,7 +276,9 @@ export async function createApp(options: AppOptions): Promise<App> {
   const settings = new SettingsService(kv, bus);
   const storage = new StorageService(paths, db, kv, bus);
   const teams = new TeamsService(db, bus, system, clock);
-  const folders = config.demo ? new DemoFolderBrowser() : new DiskFolderBrowser({ defaultDir: os.homedir() });
+  const folders = config.demo
+    ? new DemoFolderBrowser()
+    : new DiskFolderBrowser({ defaultDir: os.homedir(), clock });
 
   const logStore = config.demo
     ? new MemoryLogStore()

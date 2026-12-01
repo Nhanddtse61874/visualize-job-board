@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { FolderListing } from '@dev-cockpit/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp, type App } from '../../app.js';
+import type { Clock } from '../../clock.js';
 import { toDisplayPath } from '../../storage/display.js';
 import { makeTempHome } from '../../test/temp-home.js';
 import { DiskFolderBrowser, withTimeout } from './folders.service.js';
@@ -96,6 +97,35 @@ describe('DiskFolderBrowser', () => {
       statusCode: 400,
       message: 'Thư mục không phản hồi',
     });
+  });
+});
+
+describe('links to folders', () => {
+  it('lists a junction or symlink that leads to a folder, and no link to a file', async () => {
+    const dir = temp.create();
+    const target = temp.create();
+    mkdirSync(path.join(dir, 'real'));
+    symlinkSync(target, path.join(dir, 'linked'), 'junction');
+    writeFileSync(path.join(dir, 'f.txt'), 'x');
+    const listing = await new DiskFolderBrowser({ defaultDir: dir }).list();
+    expect(listing.folders.map((folder) => folder.name)).toEqual(['linked', 'real']);
+  });
+});
+
+describe.runIf(process.platform === 'win32')('drives', () => {
+  const at = { now: new Date(2030, 0, 1, 0, 0, 0) };
+  const clock: Clock = { now: () => new Date(at.now) };
+
+  it('probes the drives once for concurrent calls and reuses the answer for 30 seconds', async () => {
+    const browser = new DiskFolderBrowser({ defaultDir: temp.create(), clock });
+    const [first, second] = await Promise.all([browser.roots(), browser.roots()]);
+    expect(second).toBe(first);
+    at.now = new Date(at.now.getTime() + 29_000);
+    expect(await browser.roots()).toBe(first);
+    at.now = new Date(at.now.getTime() + 2_000);
+    const again = await browser.roots();
+    expect(again).not.toBe(first);
+    expect(again).toEqual(first);
   });
 });
 
