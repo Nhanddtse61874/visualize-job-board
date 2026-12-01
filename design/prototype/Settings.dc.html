@@ -543,7 +543,7 @@ Cài đặt</button>
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"open":{"editor":"enum","options":["","agents","tasks","grade","jira","git","meetings"],"default":""},"off":{"editor":"text","default":""},"pick":{"editor":"enum","options":["","logs","team"],"default":""},"pickError":{"editor":"text","default":""},"$preview":{"width":1440,"height":2400}}'>
+<script type="text/x-dc" data-dc-script data-props='{"open":{"editor":"enum","options":["","agents","tasks","grade","jira","git","meetings"],"default":""},"off":{"editor":"text","default":""},"pick":{"editor":"enum","options":["","logs","team"],"default":""},"pickError":{"editor":"text","default":""},"pickSaving":{"editor":"enum","options":["","saving"],"default":""},"$preview":{"width":1440,"height":2400}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -557,6 +557,7 @@ class Component extends DCLogic {
       pick: props.pick ? { target: props.pick, path: props.pick === 'team' ? '~/.claude/plugins/' : '~/dev-cockpit/logs/', draft: props.pick === 'team' ? '~/.claude/plugins/' : '~/dev-cockpit/logs/' } : null,
       pickName: '',
       pickError: props.pickError || '',
+      pickSaving: props.pickSaving === 'saving',
       made: {},
       modules: mods,
       on: { jira: true, git: true, nPR: true, cal: true, transcript: true, hooks: true, sessions: true, aidd: true, logs: true, mcp: true, supervisor: true, scribe: true, planner: true, assistant: true,
@@ -732,8 +733,8 @@ class Component extends DCLogic {
         createStyle: 'height:40px;padding:0 12px;border-radius:9px;background:transparent;border:1px dashed #4A5160;color:#C9CED8;font:inherit;font-size:12px;cursor:pointer' + (canCreate ? '' : DIM),
         hasError: !!st.pickError, error: st.pickError,
         choose: function () { self.setState({ pick: null, pickError: '' }); },
-        chooseLabel: 'Chọn thư mục này',
-        chooseStyle: 'display:inline-flex;align-items:center;min-height:40px;padding:0 20px;border-radius:8px;border:none;background:#5B9BFF;color:#0E1014;font:inherit;font-size:13px;font-weight:800;cursor:pointer'
+        chooseLabel: st.pickSaving ? 'Đang lưu…' : 'Chọn thư mục này',
+        chooseStyle: 'display:inline-flex;align-items:center;min-height:40px;padding:0 20px;border-radius:8px;border:none;background:#5B9BFF;color:#0E1014;font:inherit;font-size:13px;font-weight:800;cursor:pointer' + (st.pickSaving ? DIM : '')
       };
     }
 
