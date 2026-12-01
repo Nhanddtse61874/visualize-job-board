@@ -611,20 +611,27 @@ describe('a note with several lines', () => {
     expect(split.detail.log?.lines).toEqual([noteLine(text)]);
   });
 
-  it('still gives every line when Scribe answers with a single line', async () => {
-    const { detail } = await saveNote('Ý một\nÝ hai\nÝ ba', ['Ý một Ý hai Ý ba']);
+  it('asks Scribe for one corrected line per idea of the note, in order', async () => {
+    const { h } = await saveNote('y mot\ny hai');
+    const prompt = h.llm.requests[0]?.prompt ?? '';
+    expect(prompt).toContain('đúng một dòng đã sửa cho mỗi ý');
+    expect(prompt).not.toContain('Trả về đúng một dòng trong lines');
+  });
+
+  it('keeps the corrected lines of Scribe, and its count of fixes, when it gives one line per idea', async () => {
+    const { detail } = await saveNote('y mot\ny hai\ny ba', ['Ý một', 'Ý hai', 'Ý ba']);
     expect(detail.log?.lines.map((line) => line.text)).toEqual(['Ý một', 'Ý hai', 'Ý ba']);
     expect(detail.log?.summary[0]?.items).toEqual(['Ý một', 'Ý hai', 'Ý ba']);
+    expect(detail.meeting.fixes).toBeGreaterThan(0);
   });
 
-  it('keeps the corrected lines of Scribe when it keeps the lines apart', async () => {
-    const { detail } = await saveNote('y mot\ny hai', ['Ý một', 'Ý hai']);
-    expect(detail.log?.lines.map((line) => line.text)).toEqual(['Ý một', 'Ý hai']);
-  });
-
-  it('does not take fewer lines from Scribe than the note has', async () => {
-    const { detail } = await saveNote('Ý một\nÝ hai\nÝ ba', ['Ý một Ý hai', 'Ý ba']);
-    expect(detail.log?.lines.map((line) => line.text)).toEqual(['Ý một', 'Ý hai', 'Ý ba']);
+  it('falls back to the lines of the note, and claims no corrections, when the count differs', async () => {
+    for (const answer of [['Ý một Ý hai Ý ba'], ['Ý một Ý hai', 'Ý ba'], ['a', 'b', 'c', 'd']]) {
+      const { detail } = await saveNote('Ý một\nÝ hai\nÝ ba', answer);
+      expect(detail.log?.lines.map((line) => line.text)).toEqual(['Ý một', 'Ý hai', 'Ý ba']);
+      expect(detail.log?.summary[0]?.items).toEqual(['Ý một', 'Ý hai', 'Ý ba']);
+      expect(detail.meeting.fixes).toBe(0);
+    }
   });
 });
 

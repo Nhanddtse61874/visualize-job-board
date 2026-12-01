@@ -56,7 +56,7 @@ export function buildScribePrompt(meeting: PromptMeeting, material: string): str
   const token = randomUUID();
   return [
     meeting.material === 'note'
-      ? 'Sửa chính tả và phân loại ghi chú dưới đây; ghi chú được dùng thay cho log của cuộc họp. Trả về đúng một dòng trong lines (speaker "Bạn", time null).'
+      ? 'Sửa chính tả và phân loại ghi chú dưới đây; ghi chú được dùng thay cho log của cuộc họp. Mỗi dòng của ghi chú là một ý (bỏ dấu đầu dòng và số thứ tự). Trả về trong lines đúng một dòng đã sửa cho mỗi ý, giữ nguyên thứ tự và không gộp hay tách ý (ghi chú một dòng thì đúng một dòng); speaker "Bạn", time null.'
       : 'Tạo log cho cuộc họp dưới đây từ transcript.',
     '',
     MEETING_LINE + JSON.stringify(meeting),

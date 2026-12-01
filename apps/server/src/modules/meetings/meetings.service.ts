@@ -147,14 +147,14 @@ const NOTE_SUMMARY_TITLE = 'Ý CHÍNH (TỪ NOTE)';
 
 /**
  * The ideas of a note, one per line of the log and one per item of the summary. A note of one line stays
- * one idea. A note of several lines keeps them apart: Scribe's corrected lines when it kept at least as
- * many apart, else the lines of the note itself.
+ * one idea. For a note of several lines the prompt asks Scribe for one corrected line per idea, in order:
+ * its lines are used when there are exactly as many, else the lines of the note itself (`corrected` false).
  */
-function noteIdeas(note: string, scribeLines: string[]): string[] {
+function noteIdeas(note: string, scribeLines: string[]): { ideas: string[]; corrected: boolean } {
   const own = planLines(note);
-  if (own.length < 2) return [scribeLines.join(' ') || note.replace(/\s+/g, ' ')];
-  const corrected = scribeLines.flatMap(planLines);
-  return corrected.length >= own.length ? corrected : own;
+  if (own.length < 2) return { ideas: [scribeLines.join(' ') || note.replace(/\s+/g, ' ')], corrected: true };
+  const fixed = scribeLines.flatMap(planLines);
+  return fixed.length === own.length ? { ideas: fixed, corrected: true } : { ideas: own, corrected: false };
 }
 
 const two = (value: number): string => String(value).padStart(2, '0');
@@ -661,17 +661,19 @@ export class MeetingsService {
     if (!this.row(id)) return;
 
     const category = MEETING_KIND_CATEGORY[kind];
-    const fixes = Math.max(0, Math.round(output.fixCount));
+    let fixes = Math.max(0, Math.round(output.fixCount));
     const tags = normaliseTags(output.tags);
     let lines = normaliseLines(output.lines);
     let sections = normaliseSummary(output.summary);
     if (source === 'note') {
-      const ideas = noteIdeas(
+      const note = noteIdeas(
         material,
         lines.map((line) => line.text),
       );
-      lines = ideas.map((text) => ({ time: 'note', speaker: 'Bạn', text }));
-      sections = [{ title: NOTE_SUMMARY_TITLE, items: ideas }];
+      // Scribe's count of corrections belongs to its own lines; the note's own lines carry none.
+      if (!note.corrected) fixes = 0;
+      lines = note.ideas.map((text) => ({ time: 'note', speaker: 'Bạn', text }));
+      sections = [{ title: NOTE_SUMMARY_TITLE, items: note.ideas }];
     }
 
     let names: { full: string; summary: string | null };
