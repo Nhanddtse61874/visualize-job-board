@@ -189,6 +189,20 @@ export class OwnRunsService {
     return this.after(id);
   }
 
+  /**
+   * A finished run whose proposal is still open goes back to waiting (used at startup, for runs finished before
+   * runs could wait). A run in any other state is left as it is, so calling it again changes nothing.
+   */
+  holdForUser(id: string, end?: string): OwnRun | null {
+    const run = this.get(id);
+    if (!run || run.status !== 'done') return run;
+    this.db
+      .get()
+      .prepare(`UPDATE own_runs SET status = 'waiting', end_text = ? WHERE id = ?`)
+      .run(end ?? run.end, id);
+    return this.after(id);
+  }
+
   /** Runs whose proposal waits for the user, newest first. */
   waiting(kind: OwnRunKind): OwnRun[] {
     return this.list().filter((run) => run.kind === kind && run.status === 'waiting');

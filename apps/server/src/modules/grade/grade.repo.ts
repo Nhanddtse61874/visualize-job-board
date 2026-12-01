@@ -418,6 +418,18 @@ export class GradeRepo {
         db.prepare('UPDATE grade_steps SET topic_id = NULL WHERE topic_id = ?').run(topic_id);
   }
 
+  /** The own run ("Agent & phase") of the newest finished evaluation of a member, if it has one. */
+  latestOwnRunId(memberId: string): string | null {
+    const row = this.db
+      .get()
+      .prepare(
+        `SELECT own_run_id FROM grade_runs WHERE member_id = ? AND status = 'done' AND own_run_id IS NOT NULL
+         ORDER BY finished_at DESC, rowid DESC LIMIT 1`,
+      )
+      .get(memberId) as { own_run_id: string } | undefined;
+    return row?.own_run_id ?? null;
+  }
+
   /** True while an evaluation runs, in any period. */
   hasRunningRun(): boolean {
     return (

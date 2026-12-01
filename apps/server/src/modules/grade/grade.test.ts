@@ -1224,6 +1224,40 @@ describe('evaluation on real data', () => {
     expect(statuses()).toEqual(['done', 'done', 'done']);
   });
 
+  it('puts the run that holds open proposals back to waiting at startup, and accepting them settles it', async () => {
+    const home = temp.create();
+    const first = await start({ home });
+    await call(first.app, 'PUT', '/api/grade/members/me/scores/o1', { cur: 3, target: 4 });
+    first.llm.register('supervisor.evaluate', () => ({
+      output: { topics: [{ topicId: 'o1', score: 4, confidence: 70, reason: 'x', requirements: [] }] },
+      costUsd: 1,
+      tokens: 1000,
+      durationMs: 1000,
+      contextPercent: 5,
+    }));
+    await call(first.app, 'POST', '/api/grade/evaluate');
+    await first.app.grade.idle();
+    // The database of before runs could wait: the run is done, the proposal is open.
+    first.app.db.get().prepare("UPDATE own_runs SET status = 'done'").run();
+    await first.app.server.close();
+    apps.splice(0);
+
+    const second = await start({ home });
+    const statuses = () => second.app.ownRuns.list().map((run) => run.status);
+    expect(statuses()).toEqual(['waiting']);
+    expect(second.app.ownRuns.list()[0]?.end).toBe('Kết quả đánh giá');
+    second.app.grade.restoreWaitingRun();
+    expect(statuses()).toEqual(['waiting']);
+    await call(second.app, 'POST', '/api/grade/proposals/o1/accept');
+    expect(statuses()).toEqual(['done']);
+
+    // No open proposal left: another start leaves the run done.
+    await second.app.server.close();
+    apps.splice(0);
+    const third = await start({ home });
+    expect(third.app.ownRuns.list().map((run) => run.status)).toEqual(['done']);
+  });
+
   it('a failed run leaves scores, results and the run number as they were', async () => {
     const { app } = await start();
     await call(app, 'POST', '/api/grade/evaluate');

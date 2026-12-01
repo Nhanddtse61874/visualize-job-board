@@ -28,7 +28,7 @@ import {
 import type { Clock } from '../../clock.js';
 import type { EventBus } from '../../realtime/event-bus.js';
 import type { LogsService } from '../logs/logs.service.js';
-import { AgentDisabledError, type AgentRunner } from '../own-agents/agent-runner.js';
+import { AWAITING_END, AgentDisabledError, type AgentRunner } from '../own-agents/agent-runner.js';
 import type { OwnRunsService } from '../own-agents/own-runs.service.js';
 import type { SettingsService } from '../settings/settings.service.js';
 import {
@@ -177,6 +177,16 @@ export class TasksPlanService {
   private readonly jobs = new Set<Promise<void>>();
   /** System time rather than the Clock: it only has to keep growing, also across restarts and in demo mode. */
   private rev = Date.now();
+
+  /**
+   * Proposals that were already open when runs began to wait for the user: their runs wait too, with the
+   * END of a run that awaits the user, so applying or dropping the proposal settles them. Runs that wait,
+   * and runs without a proposal, are not touched.
+   */
+  restoreWaitingRuns(): void {
+    for (const proposal of this.store.proposals())
+      if (proposal.runId) this.deps.ownRuns.holdForUser(proposal.runId, AWAITING_END);
+  }
 
   constructor(private readonly deps: TasksPlanDeps) {
     this.store = deps.store;

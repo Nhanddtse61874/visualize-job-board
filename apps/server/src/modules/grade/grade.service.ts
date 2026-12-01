@@ -179,6 +179,16 @@ export class GradeService {
     });
   }
 
+  /**
+   * Score proposals that were already open when runs began to wait for the user: the run that holds them
+   * (the newest finished evaluation) waits too, so accepting or dropping the last one settles it.
+   */
+  restoreWaitingRun(): void {
+    if (Object.keys(this.repo.proposals(ME_ID)).length === 0) return;
+    const runId = this.repo.latestOwnRunId(ME_ID);
+    if (runId) this.ownRuns.holdForUser(runId);
+  }
+
   /** Work that was in progress when the server stopped can never finish. */
   failInterrupted(): void {
     this.repo.failInterrupted(this.clock.now().toISOString());

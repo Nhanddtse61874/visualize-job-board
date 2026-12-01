@@ -298,6 +298,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   if (!config.demo) ownRuns.failInterrupted();
   const tasksStore = new TasksPlanStore(db);
   const tasks = new TasksPlanService({ store: tasksStore, bus, clock, settings, logs, agents, ownRuns });
+  if (!config.demo) tasks.restoreWaitingRuns();
 
   const calendar =
     options.calendar ?? (external ? new OutlookCalendarSource() : new DisabledCalendarSource());
@@ -529,6 +530,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     grade.importCriteriaFile(paths.home);
     grade.ensureDefaults();
     grade.failInterrupted();
+    grade.restoreWaitingRun();
   }
 
   // Whatever a module announces may be shown on the Overview, so the screen is told to reload.

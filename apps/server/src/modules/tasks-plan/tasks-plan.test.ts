@@ -473,6 +473,34 @@ describe('daily log and the Planner proposal', () => {
     expect(app.ownRuns.waiting('plan')).toEqual([]);
   });
 
+  it('puts the run of a proposal that was already open back to waiting at startup, once', async () => {
+    const home = temp.create();
+    const first = await start({ home });
+    const id = await first.withPlan();
+    await first.call('POST', `/api/tasks/${id}/logs`, { text: LOG });
+    await first.app.tasks.idle();
+    // The database of before runs could wait: the run is done, the proposal is open.
+    first.app.db.get().prepare("UPDATE own_runs SET status = 'done', end_text = NULL").run();
+    await first.app.server.close();
+    apps.splice(0);
+
+    const second = await start({ home });
+    const runs = () => second.app.ownRuns.list().map((run) => [run.status, run.end]);
+    expect(runs()).toEqual([['waiting', 'Chờ bạn duyệt']]);
+    // Once is enough: another start changes nothing.
+    second.app.tasks.restoreWaitingRuns();
+    expect(runs()).toEqual([['waiting', 'Chờ bạn duyệt']]);
+
+    // Dropping the proposal now settles it like any other.
+    await second.call('DELETE', `/api/tasks/${id}/proposal`);
+    expect(runs()).toEqual([['done', 'Bạn đã bỏ đề xuất']]);
+    await second.app.server.close();
+    apps.splice(0);
+    // A run without an open proposal is left alone.
+    const third = await start({ home });
+    expect(third.app.ownRuns.list().map((run) => run.status)).toEqual(['done']);
+  });
+
   it('marks a proposal stale when the plan moved on, and refreshes it', async () => {
     const { app, call, task, withPlan, llm } = await start();
     const id = await withPlan();
