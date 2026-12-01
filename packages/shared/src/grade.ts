@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import type { Period } from './period.js';
 
-/** The two tabs of "Grade roles". Their names and content come from the criteria file. */
+/** The two tabs of "Grade roles". Their names and content are the criteria the user edits in the Grade roles settings. */
 export const GRADE_TAB_IDS = ['org', 'prod'] as const;
 export type GradeTabId = (typeof GRADE_TAB_IDS)[number];
 
 const shortText = z.string().trim().min(1).max(200);
+/** A level name ends up in requirement keys (`<topic>|<level>|<index>`), so it cannot hold `|`. */
+const levelName = shortText.regex(/^[^|]+$/, 'Tên bậc không được chứa dấu |');
 const idText = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
 
 const gradeTopicSchema = z.strictObject({
@@ -13,23 +15,23 @@ const gradeTopicSchema = z.strictObject({
   name: shortText,
   desc: z.string().max(600),
   /** Requirements per role level; a level that is missing has no requirement for the topic. */
-  req: z.record(shortText, z.array(z.string().trim().min(1).max(600)).max(12)),
+  req: z.record(levelName, z.array(z.string().trim().min(1).max(600)).max(12)),
 });
 
 const gradeTabSchema = z.strictObject({
   name: shortText,
   /** Role levels this tab has criteria for, in order. */
-  levels: z.array(shortText).min(1).max(12),
+  levels: z.array(levelName).min(1).max(12),
   /** "Nguyên tắc chung"; line breaks are kept. */
   principle: z.string().max(4000),
   topics: z.array(gradeTopicSchema).min(1).max(40),
 });
 
-/** Content of `grade-criteria.json`: everything about the criteria that the user may replace. */
+/** The criteria: everything about the roles that the user may replace (kept in the database). */
 export const gradeCriteriaSchema = z
   .strictObject({
     /** Role levels from lowest to highest. */
-    levels: z.array(shortText).min(1).max(12),
+    levels: z.array(levelName).min(1).max(12),
     tracks: z.array(shortText).min(1).max(12),
     tabs: z.strictObject({ org: gradeTabSchema, prod: gradeTabSchema }),
   })
@@ -138,6 +140,14 @@ export interface GradeThreadMessage {
 }
 
 /** The evaluation of the user in the current period. */
+export type GradeNoteAuthor = 'me' | 'agent';
+
+/** A note on one requirement: written by the user, or mapped from the topic note by the Supervisor. */
+export interface GradeReqNote {
+  text: string;
+  by: GradeNoteAuthor;
+}
+
 export interface GradeEvaluation {
   running: boolean;
   /** Number of the last finished run in the period; 0 when there is none. */
@@ -151,6 +161,8 @@ export interface GradeEvaluation {
   threads: Record<string, GradeThreadMessage[]>;
   /** The user's note per topic id. */
   notes: Record<string, string>;
+  /** The note per requirement key; several lines, one idea each. */
+  reqNotes: Record<string, GradeReqNote>;
 }
 
 export const GRADE_SOURCE_TYPES = ['plan', 'log', 'note'] as const;
@@ -208,6 +220,8 @@ export interface GradeState {
   criteriaIsSample: boolean;
   members: GradeMember[];
   evaluation: GradeEvaluation;
+  /** The report template of "Xuất báo cáo"; null until the user writes one. */
+  report: { template: string | null };
   /** True while the Assistant is classifying the inbox. */
   classifying: boolean;
   /** Actions by period id (the current and the previous period). */
