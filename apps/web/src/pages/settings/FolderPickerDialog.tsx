@@ -98,7 +98,7 @@ export function FolderPickerDialog({
     setDraft: (draft) => setState((s) => ({ ...s, draft })),
     openDraft: () => {
       const draft = state.draft.trim();
-      if (draft) show(api.get<FolderListing>(listUrl(draft)));
+      if (draft && !state.loading && !state.submitting) show(api.get<FolderListing>(listUrl(draft)));
     },
     up: () => {
       if (listing?.parent) show(api.get<FolderListing>(listUrl(listing.parent)));
@@ -106,7 +106,8 @@ export function FolderPickerDialog({
     setNewName: (newName) => setState((s) => ({ ...s, newName })),
     create: () => {
       const name = state.newName.trim();
-      if (!listing || !name) return;
+      // Enter in the name box does not go through the disabled button, so the busy state is checked here.
+      if (!listing || !name || state.loading || state.submitting) return;
       show(api.post<FolderListing>('/api/folders', { parent: listing.path, name }), () =>
         setState((s) => ({ ...s, newName: '' })),
       );

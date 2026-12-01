@@ -8,13 +8,16 @@ import type { FolderPick } from './folder-picker.view';
 
 type Answer = unknown;
 let answers: Record<string, Answer> = {};
+let gates: Record<string, Promise<void>> = {};
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   answers = {};
+  gates = {};
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const key = `${init?.method ?? 'GET'} ${url}`;
     const answer = answers[key];
+    await gates[key];
     if (answer === undefined) {
       return new Response(
         JSON.stringify({ error: { code: 'not_found', message: 'Không tìm thấy thư mục' } }),
@@ -108,6 +111,29 @@ describe('FolderPickerDialog', () => {
       parent: 'E:/work/',
       name: 'new',
     });
+  });
+
+  it('Enter in the new folder name creates once and not while a folder is loading', async () => {
+    answers['GET /api/folders?path=~%2Fdev-cockpit%2F'] = listing('~/dev-cockpit/', '~/');
+    answers['GET /api/folders/roots'] = ['~/'];
+    answers['POST /api/folders'] = listing('~/dev-cockpit/new/', '~/dev-cockpit/');
+    let release: () => void = () => undefined;
+    gates['POST /api/folders'] = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const user = userEvent.setup();
+    renderPicker();
+    const path = screen.getByRole('textbox', { name: 'Đường dẫn thư mục' });
+    await waitFor(() => expect(path).toHaveValue('~/dev-cockpit/'));
+    const name = screen.getByRole('textbox', { name: 'Tên thư mục mới' });
+
+    await user.type(name, 'new{Enter}{Enter}');
+    const posts = (): number =>
+      fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === 'POST').length;
+    expect(posts()).toBe(1);
+    release();
+    await waitFor(() => expect(path).toHaveValue('~/dev-cockpit/new/'));
+    expect(posts()).toBe(1);
   });
 
   it('shows the server refusal and stays open', async () => {
