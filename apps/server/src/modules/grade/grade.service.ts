@@ -3,6 +3,9 @@ import path from 'node:path';
 import {
   CriteriaEditError,
   criteriaLoss,
+  GRADE_CRITERIA_CHANGED,
+  GRADE_CRITERIA_CHANGED_MESSAGE,
+  GRADE_CRITERIA_LOSS_CHANGED,
   GRADE_TAB_IDS,
   criteriaEditProblems,
   gradeReqKey,
@@ -73,6 +76,8 @@ export class GradeError extends Error {
   constructor(
     message: string,
     readonly statusCode: 400 | 404 | 409,
+    /** Code in the error body, for the refusals a client acts on; otherwise the usual one of the status. */
+    readonly apiCode?: string,
   ) {
     super(message);
   }
@@ -388,7 +393,7 @@ export class GradeService {
    */
   saveCriteria(input: GradeCriteriaEdit): GradeState {
     if (input.revision !== this.repo.criteriaRev())
-      throw new GradeError('Bộ tiêu chí vừa được sửa ở nơi khác — tải lại rồi sửa tiếp', 409);
+      throw new GradeError(GRADE_CRITERIA_CHANGED_MESSAGE, 409, GRADE_CRITERIA_CHANGED);
     if (this.repo.hasRunningRun())
       throw new GradeError('Đang chạy đánh giá. Lưu bộ tiêu chí sau khi lần đánh giá xong.', 400);
     if (this.repo.hasPendingThread())
@@ -419,6 +424,7 @@ export class GradeService {
       throw new GradeError(
         `Dữ liệu sẽ bị bỏ khác với cảnh báo bạn đã xem (${loss.requirements.length} yêu cầu và ${loss.topics.length} topic có dữ liệu). Xem lại cảnh báo rồi lưu tiếp`,
         409,
+        GRADE_CRITERIA_LOSS_CHANGED,
       );
     this.repo.applyCriteriaChange(saved, change, this.clock.now().toISOString());
     // A proposal for a topic that is gone leaves nothing for its run to wait for.

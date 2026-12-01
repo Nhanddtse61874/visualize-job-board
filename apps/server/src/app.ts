@@ -625,7 +625,9 @@ export async function createApp(options: AppOptions): Promise<App> {
       server.log.error(error);
       return reply.status(500).send(errorBody('internal_error', 'Lỗi máy chủ'));
     }
-    const code = status === 404 ? 'not_found' : 'bad_request';
+    // A refusal the client acts on names itself (`apiCode`); everything else gets the code of its status.
+    const own = (error as { apiCode?: unknown }).apiCode;
+    const code = typeof own === 'string' ? own : status === 404 ? 'not_found' : 'bad_request';
     return reply.status(status).send(errorBody(code, (error as Error).message));
   });
 

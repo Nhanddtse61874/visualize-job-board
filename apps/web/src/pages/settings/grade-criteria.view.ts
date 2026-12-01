@@ -421,8 +421,13 @@ export interface CriteriaEditorInput {
   error: string | null;
   /** What is stored on requirements and topics, for the warning before a save. */
   data: StoredData;
-  /** True when the server said the criteria were changed elsewhere. */
-  stale: boolean;
+  /**
+   * `changed`: the criteria were saved elsewhere since the draft was made (the draft is kept, saving is off until
+   * it is reloaded). `loss`: what a save would remove differs from what was shown; the warning is shown again.
+   */
+  conflict: 'changed' | 'loss' | null;
+  /** True while the data behind the warning is being read again: saving waits until the new list is shown. */
+  refreshing: boolean;
 }
 
 export interface CriteriaEditorOps {
@@ -461,9 +466,14 @@ export function buildCriteriaEditorView(input: CriteriaEditorInput, ops: Criteri
   const levelName = (rid: string): string => draft.levels.find((row) => row.rid === rid)?.name ?? '';
   const edited = inputOf(draft);
   const dirty = isDirty(draft, input.criteria);
-  const problem = criteriaEditProblems(edited, input.members, input.criteria)[0] ?? input.error;
-  const loss = dirty && !problem ? criteriaLossText(input.criteria, edited, input.data) : null;
-  const canSave = dirty && !criteriaEditProblems(edited, input.members, input.criteria)[0];
+  const localProblem = criteriaEditProblems(edited, input.members, input.criteria)[0];
+  const problem = localProblem ?? input.error;
+  // The warning depends on the draft alone: the answer of the server never hides it.
+  const loss =
+    dirty && !localProblem && input.conflict !== 'changed'
+      ? criteriaLossText(input.criteria, edited, input.data)
+      : null;
+  const canSave = dirty && !localProblem && input.conflict !== 'changed' && !input.refreshing;
 
   return {
     isSample: input.isSample,
@@ -576,7 +586,7 @@ export function buildCriteriaEditorView(input: CriteriaEditorInput, ops: Criteri
       if (canSave) ops.save(criteriaLossOf(input.criteria, edited, input.data));
     },
     reset: ops.reset,
-    hasReload: input.stale,
+    hasReload: input.conflict === 'changed',
     reload: ops.reload,
   };
 }

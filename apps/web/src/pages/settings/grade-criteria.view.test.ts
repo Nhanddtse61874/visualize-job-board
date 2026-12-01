@@ -51,7 +51,13 @@ const ME = { name: 'Tôi', level: 'PE2', track: 'Dev' };
 
 function editor(
   draft: CriteriaDraft,
-  extra: { open?: string | null; error?: string | null; data?: StoredData; stale?: boolean } = {},
+  extra: {
+    open?: string | null;
+    error?: string | null;
+    data?: StoredData;
+    conflict?: 'changed' | 'loss' | null;
+    refreshing?: boolean;
+  } = {},
 ) {
   const ops: CriteriaEditorOps = {
     setDraft: vi.fn(),
@@ -71,7 +77,8 @@ function editor(
       open: extra.open ?? null,
       error: extra.error ?? null,
       data: extra.data ?? NO_STORED_DATA,
-      stale: extra.stale ?? false,
+      conflict: extra.conflict ?? null,
+      refreshing: extra.refreshing ?? false,
     },
     ops,
   );
@@ -220,13 +227,54 @@ describe('criteria draft', () => {
     const base = draftOf(CRITERIA, 3);
     const stale = editor(base, {
       error: 'Bộ tiêu chí vừa được sửa ở nơi khác — tải lại rồi sửa tiếp',
-      stale: true,
+      conflict: 'changed',
     });
     expect(stale.view.hasReload).toBe(true);
     stale.view.reload();
     expect(stale.ops.reload).toHaveBeenCalledTimes(1);
     expect(editor(base).view.hasReload).toBe(false);
     expect(inputOf(base).revision).toBe(3);
+  });
+
+  it('keeps the warning on screen after the server says what would be lost differs, and saves only once the new list is shown', () => {
+    const base = draftOf(CRITERIA);
+    const draft = removeTopic(base, 'org', base.tabs.org.topics[1]!.rid);
+    const data: StoredData = { reqKeys: new Set(['o2|PE2|0']), topicIds: new Set(['o2']) };
+    const message = 'Dữ liệu sẽ bị bỏ khác với cảnh báo bạn đã xem';
+    // The data behind the warning is being read again: the old list stays, saving waits.
+    const waiting = editor(draft, { data, error: message, conflict: 'loss', refreshing: true });
+    expect(waiting.view.hasLoss).toBe(true);
+    expect(waiting.view.hasProblem).toBe(true);
+    expect(waiting.view.problem).toBe(message);
+    expect(waiting.view.saveDisabled).toBe('true');
+    waiting.view.save();
+    expect(waiting.ops.save).not.toHaveBeenCalled();
+
+    // The new data arrived: the new list is shown, and exactly that list is what a save sends.
+    const fresh: StoredData = { reqKeys: new Set(['o2|PE2|0', 'o2|PE2|1']), topicIds: new Set(['o2']) };
+    const ready = editor(draft, { data: fresh, error: message, conflict: 'loss', refreshing: false });
+    expect(ready.view.hasLoss).toBe(true);
+    expect(ready.view.loss).toContain('2 yêu cầu có kết quả');
+    expect(ready.view.saveDisabled).toBe('false');
+    ready.view.save();
+    expect(ready.ops.save).toHaveBeenCalledWith({ requirements: ['o2|PE2|0', 'o2|PE2|1'], topics: ['o2'] });
+  });
+
+  it('keeps the draft but turns saving off while the criteria were changed elsewhere', () => {
+    const base = draftOf(CRITERIA);
+    const draft = removeTopic(base, 'org', base.tabs.org.topics[1]!.rid);
+    const data: StoredData = { reqKeys: new Set(['o2|PE2|0']), topicIds: new Set(['o2']) };
+    const { view, ops } = editor(draft, {
+      data,
+      error: 'Bộ tiêu chí vừa được sửa ở nơi khác — tải lại rồi sửa tiếp',
+      conflict: 'changed',
+    });
+    expect(view.hasReload).toBe(true);
+    expect(view.saveDisabled).toBe('true');
+    expect(view.hasLoss).toBe(false);
+    expect(view.status).toBe('Có thay đổi chưa lưu');
+    view.save();
+    expect(ops.save).not.toHaveBeenCalled();
   });
 
   it('keeps the original key of a reworded, moved or removed requirement', () => {

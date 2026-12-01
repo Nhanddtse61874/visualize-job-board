@@ -1,4 +1,7 @@
 import {
+  GRADE_CRITERIA_CHANGED,
+  GRADE_CRITERIA_CHANGED_MESSAGE,
+  GRADE_CRITERIA_LOSS_CHANGED,
   GRADE_REPORT_SAMPLE,
   MODULE_IDS,
   type GradeState,
@@ -91,7 +94,11 @@ export function SettingsPage() {
   const [criteriaTab, setCriteriaTab] = useState<GradeTabId>('org');
   const [criteriaOpen, setCriteriaOpen] = useState<string | null>(null);
   const [criteriaError, setCriteriaError] = useState<string | null>(null);
-  const [criteriaStale, setCriteriaStale] = useState(false);
+  const [criteriaConflict, setCriteriaConflict] = useState<'changed' | 'loss' | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  // Data that arrives after a refused save is what the new warning must show: saving waits for it.
+  const gradeData = grade.data;
+  useEffect(() => setRefreshing(false), [gradeData]);
   const [templateDraft, setTemplateDraft] = useState<string | null>(null);
   const pendingTemplate = useRef<{ text: string; timer: ReturnType<typeof setTimeout> } | null>(null);
 
@@ -171,17 +178,19 @@ export function SettingsPage() {
 
   if (!settings.data || !storage.data || !teams.data || !integrations.data) return null;
 
-  // A draft made from criteria that have changed since is dropped: its original keys would no longer fit.
+  // A draft made from criteria that have changed since is kept, not dropped: the editor says so and
+  // saving stays off until the user reloads (its original keys would no longer fit the new criteria).
   const saved = grade.data;
-  const draft =
-    saved &&
-    storedDraft &&
-    storedDraft.base === JSON.stringify(saved.criteria) &&
-    storedDraft.revision === saved.criteriaRev
-      ? storedDraft
-      : saved
-        ? draftOf(saved.criteria, saved.criteriaRev)
-        : null;
+  const outdated =
+    !!saved &&
+    !!storedDraft &&
+    (storedDraft.base !== JSON.stringify(saved.criteria) || storedDraft.revision !== saved.criteriaRev);
+  const draft = storedDraft ?? (saved ? draftOf(saved.criteria, saved.criteriaRev) : null);
+  const conflict = outdated ? 'changed' : criteriaConflict;
+  const clearConflict = (): void => {
+    setCriteriaError(null);
+    setCriteriaConflict(null);
+  };
   const criteriaView =
     saved && draft
       ? buildCriteriaEditorView(
@@ -192,15 +201,16 @@ export function SettingsPage() {
             draft,
             tab: criteriaTab,
             open: criteriaOpen,
-            error: criteriaError,
+            error: outdated ? GRADE_CRITERIA_CHANGED_MESSAGE : criteriaError,
             data: storedDataOf(saved),
-            stale: criteriaStale,
+            conflict,
+            refreshing,
           },
           {
             setDraft: (next) => {
               setStoredDraft(next);
-              setCriteriaError(null);
-              setCriteriaStale(false);
+              // Edits do not make a draft that is out of date current again.
+              if (conflict !== 'changed') clearConflict();
             },
             setTab: (tab) => {
               setCriteriaTab(tab);
@@ -213,31 +223,34 @@ export function SettingsPage() {
                 .then((state) => {
                   setGrade(state);
                   setStoredDraft(null);
-                  setCriteriaError(null);
-                  setCriteriaStale(false);
+                  clearConflict();
                   setCriteriaOpen(null);
                 })
                 .catch((error: unknown) => {
+                  const code = error instanceof ApiError ? error.code : '';
                   // Only the server's own Vietnamese reasons are shown as they are.
                   const known = error instanceof ApiError && (error.status === 400 || error.status === 409);
                   setCriteriaError(known ? error.message : 'Không lưu được bộ tiêu chí');
-                  const conflict = error instanceof ApiError && error.status === 409;
-                  // The data may have changed under the warning: read it again so the warning shows what is real.
-                  if (conflict) grade.reload();
-                  // Only criteria changed elsewhere need the draft dropped; a changed loss just asks again.
-                  setCriteriaStale(conflict && error.message.includes('tải lại'));
+                  if (code === GRADE_CRITERIA_CHANGED) {
+                    // The draft stays; only "Tải lại bộ tiêu chí" drops it.
+                    setCriteriaConflict('changed');
+                  } else if (code === GRADE_CRITERIA_LOSS_CHANGED) {
+                    // What would be removed differs from what was shown: read it again, show the new list,
+                    // and let the user save only once it is on screen.
+                    setCriteriaConflict('loss');
+                    setRefreshing(true);
+                    grade.reload();
+                  } else setCriteriaConflict(null);
                 });
             },
             reset: () => {
               setStoredDraft(null);
-              setCriteriaError(null);
-              setCriteriaStale(false);
+              clearConflict();
               setCriteriaOpen(null);
             },
             reload: () => {
               setStoredDraft(null);
-              setCriteriaError(null);
-              setCriteriaStale(false);
+              clearConflict();
               setCriteriaOpen(null);
               grade.reload();
             },

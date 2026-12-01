@@ -206,6 +206,11 @@ export interface GradeSource {
 
 export type GradeSources = Record<GradeSourceType, GradeSource[]>;
 
+/** Error codes of a refused save of the criteria (409), so the editor does not read the message text. */
+export const GRADE_CRITERIA_CHANGED = 'criteria_changed';
+export const GRADE_CRITERIA_LOSS_CHANGED = 'criteria_loss_changed';
+export const GRADE_CRITERIA_CHANGED_MESSAGE = 'Bộ tiêu chí vừa được sửa ở nơi khác — tải lại rồi sửa tiếp';
+
 /** Everything "Grade roles" shows. */
 export interface GradeState {
   /** Grows with every change, so a client can drop an answer older than what it already shows. */

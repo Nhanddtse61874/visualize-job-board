@@ -827,8 +827,14 @@ describe('criteria: leftovers, versions and messages', () => {
     const input = editOf(SAMPLE_CRITERIA);
     input.tabs.org.topics[0]!.req.PE2!.pop();
     input.tabs.org.topics.splice(2, 1);
-    const refused = await call<{ error: { message: string } }>(app, 'PUT', '/api/grade/criteria', input);
+    const refused = await call<{ error: { code: string; message: string } }>(
+      app,
+      'PUT',
+      '/api/grade/criteria',
+      input,
+    );
     expect(refused.status).toBe(409);
+    expect(refused.body.error.code).toBe('criteria_loss_changed');
     expect(refused.body.error.message).toContain('1 yêu cầu và 1 topic có dữ liệu');
     expect((await getState(app)).criteria).toEqual(SAMPLE_CRITERIA);
 
@@ -863,8 +869,14 @@ describe('criteria: leftovers, versions and messages', () => {
     // The same draft again: it was made before that save.
     const stale = editOf(SAMPLE_CRITERIA, base.criteriaRev);
     stale.tabs.org.name = 'Của tab khác';
-    const response = await call<{ error: { message: string } }>(app, 'PUT', '/api/grade/criteria', stale);
+    const response = await call<{ error: { code: string; message: string } }>(
+      app,
+      'PUT',
+      '/api/grade/criteria',
+      stale,
+    );
     expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe('criteria_changed');
     expect(response.body.error.message).toBe('Bộ tiêu chí vừa được sửa ở nơi khác — tải lại rồi sửa tiếp');
     expect((await getState(app)).criteria.tabs.org.name).toBe('Của tôi');
     expect(() => app.grade.saveCriteria(stale)).toThrow(/tải lại/);
