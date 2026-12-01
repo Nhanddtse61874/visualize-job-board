@@ -82,6 +82,8 @@ export class ClaudeAgentSdkClient implements LlmClient {
     const tools = [...(request.tools ?? [])];
     const options: Options = {
       abortController: controller,
+      // Streaming events arrive all through one long generation or a compaction; each one shows the agent is alive.
+      includePartialMessages: true,
       model: request.model,
       effort: request.effort,
       systemPrompt: request.system,

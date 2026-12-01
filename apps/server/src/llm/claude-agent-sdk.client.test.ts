@@ -126,6 +126,29 @@ describe('ClaudeAgentSdkClient', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('asks for streaming events, and one of them restarts the silence clock during a long generation', async () => {
+    vi.useFakeTimers();
+    const seen: { options?: Given['options'] } = {};
+    // One long answer: no complete message for 24 minutes, only stream events every 8 minutes.
+    const streaming = ((given: Given) => {
+      seen.options = given.options;
+      return (async function* () {
+        for (let sent = 0; sent < 3; sent++) {
+          await new Promise((resolve) => setTimeout(resolve, 8 * MINUTE));
+          yield { type: 'stream_event', event: { type: 'content_block_delta' }, parent_tool_use_id: null };
+        }
+        yield SUCCESS;
+      })();
+    }) as unknown as Query;
+    const client = new ClaudeAgentSdkClient({ query: streaming });
+    const outcome = outcomeOf(client.complete(REQUEST));
+    await vi.advanceTimersByTimeAsync(24 * MINUTE);
+    // Stream events are not messages with usage; they only count as a sign of life.
+    expect(await outcome).toMatchObject({ value: { output: { reply: 'xin chào' }, tokens: 120 } });
+    expect(seen.options?.includePartialMessages).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('stops an agent that is busy for ever at the hard cap, and says which limit fired', async () => {
     vi.useFakeTimers();
     const client = new ClaudeAgentSdkClient({ query: busyQuery(5 * MINUTE, Number.POSITIVE_INFINITY) });
