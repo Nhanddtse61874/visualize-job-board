@@ -24,8 +24,11 @@
  *      is assigned to the user and has no session is one the user does by hand ("bạn tự làm").
  *  A6  Phase state. No session: "chưa tới", or "bỏ qua" when a later phase of the same run already
  *      has a session. Session in a turn: "đang chạy". Turn ended with an API error (StopFailure
- *      hook): "lỗi". Turn ended normally: "hoàn tất". A test failure reported in prose by the QA
- *      agent cannot be told apart from success without the plugin.
+ *      hook): "lỗi". Turn ended normally: "hoàn tất", except that it is "chờ bạn" (waiting) while its
+ *      result still waits for the user. A phase that hands over to a later one waits only while AIDD
+ *      asks the user in its session (A7). The last phase of a run waits until the user accepts its
+ *      result (run-review.ts). A test failure reported in prose by the QA agent cannot be told apart
+ *      from success without the plugin.
  *  A7  Waiting for the user's confirmation. A handoff waits for the user when the phase before it is
  *      finished, the next phase has no session yet, the session is still open, and the last thing
  *      Claude Code raised in that session is a notification that asks for the user
@@ -150,13 +153,16 @@ const NEEDS_USER = new Set(['permission_prompt', 'idle_prompt', 'elicitation_dia
 
 type SessionState = Pick<SessionInfo, 'turn' | 'notification' | 'ended'>;
 
+/** `accepted`: nothing in the stopped session still waits for the user (A6). */
 export function phaseStateOf(
   session: SessionState | null,
   laterPhaseStarted: boolean,
-): 'pending' | 'skipped' | 'running' | 'failed' | 'done' {
+  accepted: boolean,
+): 'pending' | 'skipped' | 'running' | 'failed' | 'done' | 'waiting' {
   if (!session) return laterPhaseStarted ? 'skipped' : 'pending';
   if (session.turn === 'failed') return 'failed';
-  return session.turn === 'running' ? 'running' : 'done';
+  if (session.turn === 'running') return 'running';
+  return laterPhaseStarted || accepted ? 'done' : 'waiting';
 }
 
 /** Whether the plugin stopped in this (finished) session to wait for the user's confirmation. */

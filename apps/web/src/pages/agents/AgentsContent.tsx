@@ -856,6 +856,35 @@ export function AgentsContent({ v }: { v: AgentsView }) {
                           </span>
                         </>
                       )}
+                      {sel.proposalIn && (
+                        <span
+                          style={css(
+                            'display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: #F2D08A; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.4)',
+                          )}
+                        >
+                          Đề xuất của agent đang chờ bạn duyệt ở {sel.proposalIn}
+                        </span>
+                      )}
+                      {sel.canReview && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={sel.review}
+                            style={css(
+                              'height: 38px; padding: 0 14px; border-radius: 9px; background: #F2B33D; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer',
+                            )}
+                          >
+                            Duyệt kết quả
+                          </button>
+                          <span
+                            style={css(
+                              'display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: #F2D08A; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.4)',
+                            )}
+                          >
+                            Agent đã xong · xem kết quả rồi duyệt, cần sửa thì nhắn cho agent
+                          </span>
+                        </>
+                      )}
                     </div>
                   </>
                 )}

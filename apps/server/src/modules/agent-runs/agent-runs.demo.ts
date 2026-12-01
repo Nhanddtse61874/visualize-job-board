@@ -10,7 +10,8 @@ import {
   type SessionChatMessage,
 } from '@dev-cockpit/shared';
 import type { RoleKind } from './aidd-conventions.js';
-import { designRole } from './roles.js';
+import { OWN_TEAM, SESSION_PLUGIN } from './run-builder.js';
+import { designRole, sessionRole } from './roles.js';
 
 /**
  * The sample data of design/prototype/Agents.dc.html: the runs of the AIDD plugins.
@@ -138,7 +139,7 @@ const RUNS: DemoRun[] = [
     date: '20/11',
     end: 'Chưa có PR',
     phases: [
-      ph('design', 'done', {
+      ph('design', 'waiting', {
         start: '08:45',
         minutes: 19,
         tokens: 168_000,
@@ -402,6 +403,61 @@ function toRun(run: DemoRun): AgentRun {
 
 export const DEMO_AIDD_RUNS: AgentRun[] = RUNS.map(toRun);
 
+/** The run of a ticket given to a plain Claude Code session ("Giao cho agent"): it stopped and waits for the user. */
+export const DEMO_SESSION_RUNS: AgentRun[] = [
+  {
+    id: 'cc1',
+    lead: false,
+    manual: 0,
+    team: OWN_TEAM,
+    plugin: SESSION_PLUGIN,
+    parent: null,
+    key: 'PROJ-151',
+    job: null,
+    title: 'Cập nhật tài liệu deploy',
+    type: 'Task',
+    date: '2026-11-20',
+    end: 'Chưa có PR',
+    doneAt: null,
+    loops: [],
+    phases: [
+      {
+        role: sessionRole('Opus 5.5'),
+        st: 'waiting',
+        startedAt: at('20/11', '09:30'),
+        durationMs: 6 * MINUTE,
+        tokens: 95_000,
+        costUsd: 0.48,
+        contextPercent: 11,
+        rounds: 1,
+        out: ['deploy-guide.md'],
+        error: null,
+        sessionId: null,
+      },
+    ],
+    handoffs: [],
+  },
+];
+
+/** Subject under which demo mode stores the approval of a sample phase. */
+export const demoReviewSubject = (runId: string, phaseIndex: number): string => `demo:${runId}:${phaseIndex}`;
+
+/** Demo mode: a sample phase the user approved shows as done. */
+export function withDemoApprovals(run: AgentRun, approvals: ReadonlyMap<string, string>): AgentRun {
+  let changed = false;
+  const phases = run.phases.map((phase, index) => {
+    if (
+      phase.st !== 'waiting' ||
+      run.handoffs[index]?.st === 'waiting' ||
+      !approvals.has(demoReviewSubject(run.id, index))
+    )
+      return phase;
+    changed = true;
+    return { ...phase, st: 'done' as const };
+  });
+  return changed ? { ...run, phases } : run;
+}
+
 /** "Token hôm nay" and "Chi phí hôm nay" as the design shows them. */
 export const DEMO_TODAY = { tokens: 2_410_000, costUsd: 15.52 };
 
@@ -448,7 +504,7 @@ export function demoChat(runs: readonly AgentRun[], runId: string, phaseIndex: n
       text: 'Lượt 2 · phase được chạy lại sau khi QA trả về · tiếp tục trong cùng session này',
     });
   }
-  if (phase.st === 'done') {
+  if (phase.st === 'done' || phase.st === 'waiting') {
     chat.push({
       kind: 'result',
       text: `Đã xong phase ${role.name}. Bàn giao: ${phase.out.join(', ') || '—'}`,

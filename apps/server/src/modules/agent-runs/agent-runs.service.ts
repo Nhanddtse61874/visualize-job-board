@@ -1,4 +1,5 @@
 import {
+  OWN_PLUGIN,
   sessionNameOf,
   summarizeRuns,
   toIsoDate,
@@ -17,7 +18,16 @@ import type { SessionsService } from '../sessions/sessions.service.js';
 import type { SettingsService } from '../settings/settings.service.js';
 import type { StorageService } from '../storage/storage.service.js';
 import type { TeamsService } from '../teams/teams.service.js';
-import { DEMO_AIDD_RUNS, DEMO_TODAY, demoChat, demoReply } from './agent-runs.demo.js';
+import {
+  DEMO_AIDD_RUNS,
+  DEMO_SESSION_RUNS,
+  DEMO_TODAY,
+  demoChat,
+  demoReply,
+  demoReviewSubject,
+  withDemoApprovals,
+} from './agent-runs.demo.js';
+import type { PhaseReviewsRepo } from './phase-reviews.js';
 import { readPlanningFiles } from './planning.js';
 import {
   activePhasesOf,
@@ -49,6 +59,7 @@ export interface AgentRunsDeps {
   ownRuns: OwnRunsService;
   storage: StorageService;
   settings: SettingsService;
+  phaseReviews: PhaseReviewsRepo;
 }
 
 /** Events after which the screen may look different. */
@@ -60,6 +71,8 @@ const SOURCES = new Set([
   'teams.changed',
   'settings.changed',
   'storage.changed',
+  'tasks.changed',
+  'grade.changed',
 ]);
 
 /**
@@ -71,8 +84,11 @@ export class AgentRunsService {
   private lastJson = '';
   /** Messages sent in demo mode, per `<run id>:<phase index>`. */
   private readonly demoExtras = new Map<string, SessionChatMessage[]>();
+  /** Phases that stopped before this moment finished before reviews existed: they count as accepted. */
+  private readonly reviewsSince: string;
 
   constructor(private readonly deps: AgentRunsDeps) {
+    this.reviewsSince = deps.phaseReviews.since(deps.clock.now());
     deps.bus.subscribe((event) => {
       if (SOURCES.has(event.type)) this.refresh();
     });
@@ -85,9 +101,11 @@ export class AgentRunsService {
     const today = toIsoDate(now);
     const teams = deps.teams.list();
 
+    const approvals = deps.phaseReviews.approvals();
     let aidd: AgentRun[] = [];
-    if (deps.demo) aidd = DEMO_AIDD_RUNS;
-    else if (settings.on.aidd) {
+    if (deps.demo) {
+      aidd = [...DEMO_AIDD_RUNS, ...DEMO_SESSION_RUNS].map((run) => withDemoApprovals(run, approvals));
+    } else if (settings.on.aidd) {
       const repos = deps.storage.repos();
       const input = {
         sessions: deps.sessions.list(),
@@ -96,6 +114,7 @@ export class AgentRunsService {
         prs: deps.prs.list(),
         planningFiles: (workKey: string) => readPlanningFiles(repos, workKey),
         today,
+        reviews: { approvals, since: this.reviewsSince },
       };
       // The teams' phases, then the plain Claude Code sessions given a ticket ("Giao cho agent").
       aidd = [...buildAiddRuns(input), ...buildSessionRuns(input)];
@@ -177,6 +196,20 @@ export class AgentRunsService {
     return this.deps.sessions.send(phase.sessionId, text);
   }
 
+  /** "Duyệt kết quả": the user accepts what the last phase of a run produced. Nothing is sent to AIDD. */
+  approve(runId: string, phaseIndex: number): AgentRunsOverview {
+    const { run, phase } = this.phaseOf(runId, phaseIndex);
+    if (phase.st !== 'waiting') throw new AgentRunError('Phase này không chờ bạn duyệt', 400);
+    if (run.plugin === OWN_PLUGIN)
+      throw new AgentRunError('Đề xuất của agent này được duyệt ở màn Việc cá nhân hoặc Grade', 400);
+    if (phaseIndex !== run.phases.length - 1 || run.handoffs[phaseIndex]?.st === 'waiting')
+      throw new AgentRunError('AIDD đang chờ bạn xác nhận trong session, mở session để xác nhận', 400);
+    const subject = this.deps.demo ? demoReviewSubject(runId, phaseIndex) : phase.sessionId;
+    if (!subject) throw new AgentRunError('Phase này chưa có session', 400);
+    this.deps.phaseReviews.approve(subject, this.deps.clock.now().toISOString());
+    return this.refresh();
+  }
+
   /** "Mở session": a terminal with the session of the phase. Demo mode opens nothing. */
   async openSession(runId: string, phaseIndex: number): Promise<void> {
     const { phase } = this.phaseOf(runId, phaseIndex);
@@ -209,9 +242,20 @@ export function noticesBetween(previous: AgentRunsOverview, next: AgentRunsOverv
       };
     };
     run.phases.forEach((phase, index) => {
-      const was = old.phases[index]?.st;
-      if (was !== 'running' || (phase.st !== 'done' && phase.st !== 'failed')) return;
-      const created = notice(phase.st, index, run.phases[index + 1]?.role.name ?? null);
+      if (old.phases[index]?.st !== 'running') return;
+      const kind =
+        phase.st === 'done'
+          ? 'done'
+          : phase.st === 'waiting'
+            ? // A phase that hands over only waits for AIDD's confirmation, announced by its own notice.
+              run.handoffs[index]?.st === 'waiting'
+              ? 'done'
+              : 'review'
+            : phase.st === 'failed'
+              ? 'failed'
+              : null;
+      if (!kind) return;
+      const created = notice(kind, index, run.phases[index + 1]?.role.name ?? null);
       if (created) notices.push(created);
     });
     run.handoffs.forEach((handoff, index) => {

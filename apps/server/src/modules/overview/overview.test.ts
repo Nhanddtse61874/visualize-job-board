@@ -61,8 +61,8 @@ describe('demo mode', () => {
       jiraDueToday: 2,
       meetingsToday: 4,
       nextMeeting: 'Sprint Review 10:30',
-      runningPhases: 3,
-      waitingConfirm: 1,
+      runningPhases: 4,
+      waitingConfirm: 2,
       personalTasks: 7,
       groups: 3,
       nearestDue: '1 việc hạn 21/11',
@@ -70,7 +70,7 @@ describe('demo mode', () => {
       doneByAgent: 3,
       doneByYou: 4,
     });
-    expect(overview.phases).toHaveLength(4);
+    expect(overview.phases).toHaveLength(5);
     expect(overview.unread).toBe(4);
     expect(overview.prs).toHaveLength(5);
     expect(overview.todos).toHaveLength(6);
@@ -95,6 +95,11 @@ describe('demo mode', () => {
       ['PROJ-152', 'idle', 'Chưa chạy'],
     ]);
     expect(columns[0]?.tickets[0]).toMatchObject({ status: 'idle', text: 'Chưa chạy agent' });
+    expect(columns[0]?.tickets[2]).toMatchObject({
+      key: 'PROJ-151',
+      status: 'waiting',
+      text: 'Claude Code xong · chờ bạn duyệt',
+    });
     expect(columns[0]?.tickets[1]).toMatchObject({ status: 'failed', text: 'Claude Code · lỗi' });
   });
 
@@ -129,6 +134,7 @@ describe('demo mode', () => {
         'PROJ-147 · Design xong, chờ bạn xác nhận bàn giao → Develop',
         'Mở session',
       ],
+      ['approve', '39 phút trước', 'PROJ-151 · Claude Code xong, chờ bạn duyệt kết quả', 'Xem kết quả'],
       ['error', '12 phút trước', 'PROJ-149 · QA: 3/24 test E2E fail (timeout socket)', 'Xem session'],
       ['meet', 'sau 15 phút', 'Sprint Review lúc 10:30 trên Teams', 'Tham gia Teams'],
       ['jira', 'hôm nay', 'PROJ-150 ưu tiên cao, chưa chạy agent', 'Mở trong Jira'],

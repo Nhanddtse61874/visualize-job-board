@@ -94,6 +94,7 @@ import { DEMO_STORAGE_INFO } from './modules/storage/storage.demo.js';
 import { registerStorageRoutes } from './modules/storage/storage.routes.js';
 import { StorageService } from './modules/storage/storage.service.js';
 import { agentRunsOverviewPart } from './modules/agent-runs/agent-runs-adapters.js';
+import { PhaseReviewsRepo, phaseReviewsMigrations } from './modules/agent-runs/phase-reviews.js';
 import { tasksMcpSources, tasksOverviewPart } from './modules/tasks-plan/tasks-adapters.js';
 import { seedDemoTasksPlan } from './modules/tasks-plan/tasks-plan.demo.js';
 import { registerTasksPlanRoutes } from './modules/tasks-plan/tasks-plan.routes.js';
@@ -264,6 +265,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ...gradeMigrations,
     ...agentSessionsMigrations,
     ...assignMigrations,
+    ...phaseReviewsMigrations,
   ]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
@@ -408,6 +410,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ownRuns,
     storage,
     settings,
+    phaseReviews: new PhaseReviewsRepo(db, kv),
   });
   const sessionsBackground = new SessionsBackground(sessions, settings, bus, claudeHome, () => {
     if (settings.getAll().modules.agents) agentRuns.refresh();

@@ -277,6 +277,7 @@ Module &amp; cài đặt</a>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <button type="button" style="height: 38px; padding: 0 14px; border-radius: 9px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 13px; cursor: pointer">Mở session</button>
 <sc-if value="{{sel.canApprove}}" hint-placeholder-val="{{false}}"><span style="display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: #F2D08A; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.4)">AIDD đang chờ bạn xác nhận bàn giao cho {{sel.toName}} trong session này</span></sc-if>
+<sc-if value="{{sel.proposalIn}}" hint-placeholder-val="{{false}}"><span style="display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: #F2D08A; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.4)">Đề xuất của agent đang chờ bạn duyệt ở {{sel.proposalIn}}</span></sc-if>
 <sc-if value="{{sel.canReview}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{sel.review}}" style="height: 38px; padding: 0 14px; border-radius: 9px; background: #F2B33D; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Duyệt kết quả</button><span style="display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: #F2D08A; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.4)">Agent đã xong · xem kết quả rồi duyệt, cần sửa thì nhắn cho agent</span></sc-if>
 </div>
 </sc-if>
@@ -339,7 +340,7 @@ class Component extends DCLogic {
           phases: [ph('lead', 'done', { start: '07:40', time: '9m', tokens: '58k', cost: '$0.55', ctx: 12, out: ['tasks.md'] }), ph('design', 'skipped'), ph('dev', 'done', { start: '07:50', time: '31m', tokens: '640k', cost: '$5.95', ctx: 52, rounds: 2, out: ['PR #212'] }), ph('qa', 'done', { start: '08:22', time: '12m', tokens: '110k', cost: '$0.64', ctx: 16, rounds: 2, out: ['test-report.md (18/18 pass)'] })],
           handoffs: [ho('skip', '', []), ho('done', '07:50', ['tasks.md']), ho('done', '08:22', ['PR #212'])] },
         { id: 'pl1', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'PLAN', job: 'Giảm thời gian vào lobby dưới 1 giây', title: 'Giảm thời gian vào lobby dưới 1 giây · đề xuất từ nhật ký 19/11', type: 'Plan', date: '19/11', end: 'Chờ bạn duyệt',
-          phases: [ph('planner', 'waiting', { start: '21:01', time: '4m', tokens: '58k', cost: '$0.47', ctx: 9, out: ['plan_lobby-load_20261119.md (v14)'] })], handoffs: [] },
+          phases: [ph('planner', 'waiting', { start: '21:01', time: '4m', tokens: '58k', cost: '$0.47', ctx: 9, out: [] })], handoffs: [] },
         { id: 'pl2', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'PLAN', job: 'Chuẩn hóa quy trình code review', title: 'Chuẩn hóa quy trình code review · đề xuất từ nhật ký 19/11', type: 'Plan', date: '19/11', end: 'Bạn đã duyệt · plan v6',
           phases: [ph('planner', 'done', { start: '17:36', time: '3m', tokens: '48k', cost: '$0.41', ctx: 8, out: ['plan_code-review_20261119.md (v6)'] })], handoffs: [] },
         { id: 'r6', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'GRADE', title: 'Đánh giá grade roles FY2026_2nd · lần #3', type: 'Grade', date: '18/11', end: 'Kết quả đánh giá',
@@ -611,7 +612,8 @@ class Component extends DCLogic {
       inputs: pi === 0 ? (up ? ['Jira ' + R.key, R.parent + '/requirement.md', R.parent + '/tasks.md'] : ['Jira ' + R.key]) : ((R.handoffs[pi - 1] && R.handoffs[pi - 1].files.length) ? R.handoffs[pi - 1].files : ['—']),
       outputs: p0.out.length ? p0.out : ['—'],
       canApprove: !!(outH && outH.st === 'waiting'), approve: approveAt(pi),
-      canReview: p0.st === 'waiting' && pi === P - 1,
+      canReview: p0.st === 'waiting' && pi === P - 1 && R.plugin !== 'dev-cockpit',
+      proposalIn: p0.st === 'waiting' && R.plugin === 'dev-cockpit' ? (R.key === 'PLAN' ? 'Việc cá nhân' : 'Grade') : '',
       review: function () { var rs = clone(self.state.runs); rs.filter(function (x) { return x.id === R.id; })[0].phases[pi].st = 'done'; self.setState({ runs: rs }); },
       info: [{ k: 'Team · plugin', v: R.team + ' · ' + R.plugin }, { k: 'Agent', v: role0.name }, { k: 'Model', v: role0.model + ' (theo plugin)' }, { k: 'Session', v: JOB + ' · ' + role0.name }, { k: 'Số lượt chạy', v: (p0.rounds || 1) + ((p0.rounds || 1) > 1 ? ' · dùng lại session cũ, không tạo mới' : '') }, { k: 'Bắt đầu', v: p0.start || '—' }, { k: 'Thư mục bàn giao', v: '.planning/' + R.key + '/' }, { k: 'Nhiệm vụ', v: role0.task }]
     };

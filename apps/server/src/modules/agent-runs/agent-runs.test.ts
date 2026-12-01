@@ -21,6 +21,7 @@ import { makeTempHome } from '../../test/temp-home.js';
 import type { PlanningFile } from './aidd-conventions.js';
 import { noticesBetween } from './agent-runs.service.js';
 import { readPlanningFiles } from './planning.js';
+import { NO_REVIEWS, type Reviews } from './run-review.js';
 import {
   activePhasesOf,
   buildAiddRuns,
@@ -201,7 +202,7 @@ function designSessions(): SessionInfo[] {
   ];
 }
 
-function build(sessions = designSessions()): AgentRun[] {
+function build(sessions = designSessions(), reviews: Reviews = NO_REVIEWS): AgentRun[] {
   const runs = buildAiddRuns({
     sessions,
     teams: [GAME],
@@ -209,6 +210,7 @@ function build(sessions = designSessions()): AgentRun[] {
     prs: PRS,
     planningFiles: (key) => PLANNING[key] ?? [],
     today: '2026-11-20',
+    reviews,
   });
   return orderRuns(runs, []);
 }
@@ -258,6 +260,7 @@ describe('buildAiddRuns', () => {
           prs: [],
           planningFiles: () => [],
           today: '2026-11-20',
+          reviews: NO_REVIEWS,
         }),
         'PROJ-146',
       );
@@ -304,11 +307,82 @@ describe('buildAiddRuns', () => {
 
   it('waits for the user when the finished session asks for them before the next phase starts', () => {
     const run = runOf(build(), 'PROJ-147');
-    expect(states(run)).toEqual(['done', 'pending', 'pending']);
+    expect(states(run)).toEqual(['waiting', 'pending', 'pending']);
     expect(run.handoffs[0]).toEqual({ st: 'waiting', at: null, files: ['design.md', 'migration-plan.md'] });
     expect(runStateOf(run)).toBe('waiting');
     expect(currentPhaseLabel(run)).toBe('Chờ xác nhận bàn giao → Develop');
     expect(run.end).toBe('Chưa có PR');
+  });
+
+  it('waits for the user at the last phase, and at a phase that hands over only while AIDD asks', () => {
+    const qa = runOf(build([session('PROJ-150 · QA', at(20, 9, 0))]), 'PROJ-150');
+    expect(states(qa)).toEqual(['skipped', 'skipped', 'skipped', 'waiting']);
+    expect(currentPhaseLabel(qa)).toBe('QA xong · chờ bạn duyệt');
+    const develop = runOf(build([session('PROJ-150 · Develop', at(20, 9, 0))]), 'PROJ-150');
+    expect(states(develop)).toEqual(['skipped', 'skipped', 'done', 'pending']);
+  });
+
+  it('says where a run stopped when a phase is done and the next one has not started', () => {
+    const run = runOf(build([session('PROJ-150 · Develop', at(20, 9, 0))]), 'PROJ-150');
+    expect(runStateOf(run)).toBe('pending');
+    expect(currentPhaseLabel(run)).toBe('Develop · hoàn tất');
+  });
+
+  it('accepts the last phase when a merged PR, a ticket done in Jira or a closed session says it is over', () => {
+    const merged = build([session('PROJ-138 · QA', at(19, 8, 22))]);
+    expect(states(runOf(merged, 'PROJ-138'))).toEqual(['skipped', 'skipped', 'skipped', 'done']);
+    const closed = build([session('PROJ-150 · QA', at(20, 9, 0), { ended: true })]);
+    expect(states(runOf(closed, 'PROJ-150'))).toEqual(['skipped', 'skipped', 'skipped', 'done']);
+    const doneInJira = buildAiddRuns({
+      sessions: [session('PROJ-150 · QA', at(20, 9, 0))],
+      teams: [GAME],
+      issues: [...ISSUES, { ...issue('PROJ-150', 'x', 'Task'), statusCategory: 'done' }],
+      prs: [],
+      planningFiles: () => [],
+      today: '2026-11-20',
+      reviews: NO_REVIEWS,
+    });
+    expect(states(runOf(doneInJira, 'PROJ-150'))).toEqual(['skipped', 'skipped', 'skipped', 'done']);
+  });
+
+  it('accepts the last phase once the user approved it after it stopped, and asks again when it stops again', () => {
+    const qa = session('PROJ-150 · QA', at(20, 9, 0), { stoppedAt: at(20, 9, 30) });
+    const approved = (when: string): Reviews => ({ approvals: new Map([[qa.id, when]]), since: null });
+    expect(states(runOf(build([qa], approved(at(20, 9, 31))), 'PROJ-150'))[3]).toBe('done');
+    expect(states(runOf(build([qa], approved(at(20, 9, 29))), 'PROJ-150'))[3]).toBe('waiting');
+  });
+
+  it('keeps a phase that stopped before reviews existed as done', () => {
+    const qa = session('PROJ-150 · QA', at(20, 9, 0), { stoppedAt: at(20, 9, 30) });
+    const run = runOf(build([qa], { approvals: new Map(), since: at(20, 10, 0) }), 'PROJ-150');
+    expect(states(run)[3]).toBe('done');
+  });
+
+  it('is done at the last phase once the work moves on, and waits when the other phase is older', () => {
+    const develop = session('PROJ-150 · Develop', at(20, 9, 0), {
+      turn: 'running',
+      resumes: [at(20, 9, 40)],
+    });
+    const early = session('PROJ-150 · QA', at(20, 9, 20), { stoppedAt: at(20, 9, 30) });
+    expect(states(runOf(build([develop, early]), 'PROJ-150'))).toEqual([
+      'skipped',
+      'skipped',
+      'running',
+      'done',
+    ]);
+    const late = session('PROJ-150 · QA', at(20, 9, 20), { stoppedAt: at(20, 9, 50) });
+    expect(states(runOf(build([develop, late]), 'PROJ-150'))[3]).toBe('waiting');
+  });
+
+  it('keeps a Team Lead waiting until a sub-task starts or the user approves', () => {
+    const lead = session('PROJ-140 · Team Lead', at(20, 7, 55), { stoppedAt: at(20, 8, 11) });
+    const alone = build([lead]);
+    expect(states(runOf(alone, 'PROJ-140'))).toEqual(['waiting']);
+    expect(runOf(alone, 'PROJ-140').doneAt).not.toBeNull();
+    const approved: Reviews = { approvals: new Map([[lead.id, at(20, 8, 12)]]), since: null };
+    expect(states(runOf(build([lead], approved), 'PROJ-140'))).toEqual(['done']);
+    const started = build([lead, session('PROJ-142 · Design', at(20, 9, 0))]);
+    expect(states(runOf(started, 'PROJ-140'))).toEqual(['done']);
   });
 
   it('marks a phase without a session as skipped once a later phase has one, and reports a failed turn', () => {
@@ -365,13 +439,14 @@ describe('buildAiddRuns', () => {
 
 describe('buildSessionRuns', () => {
   // A session opened from "Giao cho agent" is a plain Claude Code session named after its ticket.
-  const input = (sessions: SessionInfo[]) => ({
+  const input = (sessions: SessionInfo[], reviews: Reviews = NO_REVIEWS) => ({
     sessions,
     teams: [GAME],
     issues: [...ISSUES, issue('KAN-4', 'Thêm trang cài đặt', 'Task', null, true)],
     prs: PRS,
     planningFiles: () => [],
     today: '2026-11-27',
+    reviews,
   });
 
   it('shows a session named after a ticket as a run with one Claude Code phase', () => {
@@ -444,7 +519,7 @@ describe('derived views', () => {
     expect(summarizeRuns(build())).toEqual({
       openRuns: 4,
       runningPhases: 2,
-      waitingHandoffs: 1,
+      waitingPhases: 1,
       failedPhases: 1,
     });
   });
@@ -515,6 +590,61 @@ describe('derived views', () => {
       'Planner · Sonnet 5.5',
       'Assistant · Haiku 5.5',
     ]);
+  });
+
+  it('lists a last phase that waits for review on the Overview without a next agent', () => {
+    const waiting = buildSessionRuns({
+      sessions: [session('KAN-4', '2026-11-27T02:00:00.000Z')],
+      teams: [GAME],
+      issues: ISSUES,
+      prs: [],
+      planningFiles: () => [],
+      today: '2026-11-27',
+      reviews: NO_REVIEWS,
+    });
+    expect(activePhasesOf(waiting)).toMatchObject([
+      { status: 'waiting', next: null, phaseIndex: 0, phaseCount: 1 },
+    ]);
+  });
+
+  it('notices a last phase that finished as waiting for review, and stays quiet once it is approved', () => {
+    const overview = (runs: AgentRun[]): AgentRunsOverview => ({
+      runs,
+      roster: [],
+      today: { tokens: 0, costUsd: 0 },
+      summary: summarizeRuns(runs),
+      active: [],
+      tickets: [],
+    });
+    const input = (turn: SessionInfo['turn'], reviews: Reviews = NO_REVIEWS) => {
+      const entry = session('KAN-4', '2026-11-27T02:00:00.000Z', { turn });
+      return {
+        entry,
+        runs: buildSessionRuns({
+          sessions: [entry],
+          teams: [GAME],
+          issues: ISSUES,
+          prs: [],
+          planningFiles: () => [],
+          today: '2026-11-27',
+          reviews,
+        }),
+      };
+    };
+    const running = input('running');
+    const stopped = input('stopped');
+    expect(
+      noticesBetween(overview(running.runs), overview(stopped.runs)).map((notice) => [
+        notice.kind,
+        notice.session,
+        notice.next,
+      ]),
+    ).toEqual([['review', 'KAN-4 · Claude Code', null]]);
+    const approved = input('stopped', {
+      approvals: new Map([[stopped.entry.id, '2026-11-28T00:00:00.000Z']]),
+      since: null,
+    });
+    expect(noticesBetween(overview(stopped.runs), overview(approved.runs))).toEqual([]);
   });
 
   it('notices a finished phase, a failed phase and a handoff that starts waiting', () => {
@@ -650,6 +780,7 @@ describe('demo mode', () => {
       'p146',
       'r4',
       'r12',
+      'cc1',
       'as1',
       'r5',
       'pl1',
@@ -660,7 +791,7 @@ describe('demo mode', () => {
       'r9',
       'r10',
     ]);
-    expect(overview.summary).toEqual({ openRuns: 5, runningPhases: 3, waitingHandoffs: 1, failedPhases: 1 });
+    expect(overview.summary).toEqual({ openRuns: 7, runningPhases: 3, waitingPhases: 3, failedPhases: 1 });
     expect(overview.today).toEqual({ tokens: 2_410_000, costUsd: 15.52 });
     expect(overview.roster.map((role) => `${role.name} · ${role.model}`)).toEqual([
       'Team Lead · Opus 5.5',
@@ -681,9 +812,10 @@ describe('demo mode', () => {
       'Hoàn tất',
       'Design · đang chạy',
       'Develop · đang chạy',
+      'Claude Code xong · chờ bạn duyệt',
       'Hoàn tất',
       'Hoàn tất',
-      'Hoàn tất',
+      'Planner xong · chờ bạn duyệt',
       'Hoàn tất',
       'Hoàn tất',
       'Hoàn tất',
@@ -697,6 +829,8 @@ describe('demo mode', () => {
       ['PROJ-149 · QA', 'failed'],
       ['PROJ-148 · Design', 'running'],
       ['PROJ-154 · Develop', 'running'],
+      ['PROJ-151 · Claude Code', 'waiting'],
+      ['Giảm thời gian vào lobby dưới 1 giây · Planner', 'waiting'],
     ]);
   });
 
@@ -710,9 +844,11 @@ describe('demo mode', () => {
       job: 'Giảm thời gian vào lobby dưới 1 giây',
       type: 'Plan',
       date: '2026-11-19',
-      end: 'Bạn đã duyệt · plan v14',
+      end: 'Chờ bạn duyệt',
       handoffs: [],
     });
+    expect(runs.find((run) => run.id === 'pl1')?.phases[0]).toMatchObject({ st: 'waiting', out: [] });
+    expect(runs.find((run) => run.id === 'pl2')).toMatchObject({ end: 'Bạn đã duyệt · plan v6' });
     expect(runs.find((run) => run.id === 'r6')?.phases[0]).toMatchObject({
       st: 'done',
       tokens: 880_000,
@@ -851,7 +987,7 @@ describe('real data', () => {
     expect(await overviewOf(app)).toMatchObject({
       runs: [],
       today: { tokens: 0, costUsd: 0 },
-      summary: { openRuns: 0, runningPhases: 0, waitingHandoffs: 0, failedPhases: 0 },
+      summary: { openRuns: 0, runningPhases: 0, waitingPhases: 0, failedPhases: 0 },
       active: [],
       tickets: [],
     });
@@ -900,7 +1036,7 @@ describe('real data', () => {
     await hook(DESIGN, 'Notification', { notification_type: 'idle_prompt', message: 'Claude is waiting' });
     overview = await overviewOf(app);
     let run = runOf(overview.runs, 'PROJ-142');
-    expect(states(run)).toEqual(['done', 'pending', 'pending']);
+    expect(states(run)).toEqual(['waiting', 'pending', 'pending']);
     expect(run.phases[0]).toMatchObject({ out: ['design.md'], durationMs: 23 * MINUTE, sessionId: DESIGN });
     expect(run.handoffs[0]).toEqual({ st: 'waiting', at: null, files: ['design.md'] });
 
@@ -1015,5 +1151,124 @@ describe('real data', () => {
     expect((await overviewOf(app)).runs).not.toHaveLength(0);
     app.settings.update({ on: { aidd: false } });
     expect((await overviewOf(app)).runs).toEqual([]);
+  });
+});
+
+describe('review of a stopped session', () => {
+  const SESSION = '11111111-0000-4000-8000-000000000003';
+
+  async function startAt(hour: number, minute: number) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 20, hour, minute));
+    const started = await start();
+    started.app.jira.replace([issue('KAN-4', 'Thêm trang cài đặt', 'Task', null, true)], new Date());
+    const hook = (name: string, extra: object = {}) =>
+      started.app.server.inject({
+        method: 'POST',
+        url: '/hooks/claude',
+        payload: {
+          session_id: SESSION,
+          hook_event_name: name,
+          cwd: temp.create(),
+          ...extra,
+        },
+      });
+    const approve = (runId = 'session:KAN-4') =>
+      started.app.server.inject({
+        method: 'POST',
+        url: `/api/agent-runs/${encodeURIComponent(runId)}/phases/0/approve`,
+      });
+    return { ...started, hook, approve };
+  }
+
+  const runOfSession = async (app: App): Promise<AgentRun> =>
+    (await overviewOf(app)).runs.find((candidate) => candidate.id === 'session:KAN-4') as AgentRun;
+
+  it('waits for your review until you approve it, and again when the agent stops once more', async () => {
+    const { app, events, hook, approve } = await startAt(9, 0);
+    await overviewOf(app);
+    await hook('SessionStart', { source: 'startup', session_title: 'KAN-4' });
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 20));
+    await hook('Stop', { last_assistant_message: 'Xong' });
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 30));
+
+    const waiting = await runOfSession(app);
+    expect(states(waiting)).toEqual(['waiting']);
+    expect(currentPhaseLabel(waiting)).toBe('Claude Code xong · chờ bạn duyệt');
+    expect(app.overview.get().phases).toMatchObject([
+      { name: 'KAN-4 · Claude Code', status: 'waiting', step: 'Xong · chờ bạn duyệt kết quả', progress: 100 },
+    ]);
+    expect(app.overview.get().attention).toEqual([
+      {
+        id: expect.stringMatching(/^approve:session:KAN-4:0:/),
+        kind: 'approve',
+        when: '10 phút trước',
+        title: 'KAN-4 · Claude Code xong, chờ bạn duyệt kết quả',
+        action: { label: 'Xem kết quả', link: '/agents' },
+      },
+    ]);
+    const board = app.overview.get().jira.columns.flatMap((column) => column.tickets);
+    expect(board.find((ticket) => ticket.key === 'KAN-4')).toMatchObject({
+      status: 'waiting',
+      text: 'Claude Code xong · chờ bạn duyệt',
+    });
+    expect(app.notifications.state().items.map((item) => [item.rule, item.title, item.body])).toEqual([
+      ['nDone', 'Agent xong, chờ bạn duyệt', 'KAN-4 · Claude Code xong'],
+    ]);
+
+    const approved = await approve();
+    expect(approved.statusCode).toBe(200);
+    expect(
+      states((approved.json() as AgentRunsOverview).runs.find((r) => r.id === 'session:KAN-4') as AgentRun),
+    ).toEqual(['done']);
+    // The Overview shares one build of the runs within a request.
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(app.overview.get().attention).toEqual([]);
+    const changed = events.filter((event) => event.type === 'agent-runs.changed').at(-1);
+    expect(
+      (changed?.payload as AgentRunsOverview).runs.find((entry) => entry.id === 'session:KAN-4')?.phases[0]
+        ?.st,
+    ).toBe('done');
+    expect((await approve()).statusCode).toBe(400);
+
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 40));
+    await hook('UserPromptSubmit', { prompt: 'sửa thêm' });
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 45));
+    await hook('Stop', { last_assistant_message: 'Đã sửa' });
+    expect(states(await runOfSession(app))).toEqual(['waiting']);
+  });
+
+  it('keeps a phase that stopped before the dashboard knew about reviews as done', async () => {
+    const { app, hook } = await startAt(9, 0);
+    // The server started at 09:00; this session stopped earlier than that.
+    vi.setSystemTime(new Date(2026, 10, 20, 8, 0));
+    await hook('SessionStart', { source: 'startup', session_title: 'KAN-4' });
+    await hook('Stop', { last_assistant_message: 'Xong' });
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 30));
+    expect(states(await runOfSession(app))).toEqual(['done']);
+  });
+
+  it('refuses to approve a phase that does not wait for review', async () => {
+    const { app } = await start({ demo: true });
+    const approve = (target: string) =>
+      app.server.inject({ method: 'POST', url: `/api/agent-runs/${target}/approve` });
+    const handoff = await approve('r2/phases/0');
+    expect(handoff.statusCode).toBe(400);
+    expect(handoff.json()).toMatchObject({
+      error: { message: 'AIDD đang chờ bạn xác nhận trong session, mở session để xác nhận' },
+    });
+    expect((await approve('r1/phases/1')).statusCode).toBe(400);
+    expect((await approve('nope/phases/0')).statusCode).toBe(404);
+    const proposal = await approve('pl1/phases/0');
+    expect(proposal.statusCode).toBe(400);
+    expect(proposal.json()).toMatchObject({
+      error: { message: 'Đề xuất của agent này được duyệt ở màn Việc cá nhân hoặc Grade' },
+    });
+
+    const approved = await approve('cc1/phases/0');
+    expect(approved.statusCode).toBe(200);
+    const overview = approved.json() as AgentRunsOverview;
+    expect(overview.runs.find((run) => run.id === 'cc1')?.phases[0]?.st).toBe('done');
+    expect(overview.summary.waitingPhases).toBe(2);
   });
 });

@@ -23,6 +23,7 @@ export const TIRED_AFTER_MS = 90 * 60_000;
 
 const MOOD: Record<PhaseState, ChibiMood> = {
   running: 'working',
+  waiting: 'waiting',
   failed: 'error',
   done: 'done',
   pending: 'idle',

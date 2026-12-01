@@ -5,7 +5,8 @@ const MINUTE = 60_000;
 const at = (day: number, hour: number, minute: number): string =>
   new Date(2026, 10, day, hour, minute).toISOString();
 
-type DemoRun = Pick<OwnRun, 'id' | 'agent' | 'kind' | 'key' | 'title' | 'job' | 'model' | 'effort'> &
+type DemoRun = Partial<Pick<OwnRun, 'status'>> &
+  Pick<OwnRun, 'id' | 'agent' | 'kind' | 'key' | 'title' | 'job' | 'model' | 'effort'> &
   Pick<OwnRun, 'startedAt' | 'durationMs' | 'tokens' | 'costUsd' | 'contextPercent' | 'outputs' | 'end'>;
 
 /** The dashboard-agent runs listed on design/prototype/Agents.dc.html. */
@@ -29,6 +30,8 @@ const DEMO_RUNS: DemoRun[] = [
   },
   {
     id: 'pl1',
+    // The proposal of this run is still waiting for the user in Việc cá nhân.
+    status: 'waiting',
     agent: 'planner',
     kind: 'plan',
     key: 'PLAN',
@@ -41,8 +44,8 @@ const DEMO_RUNS: DemoRun[] = [
     tokens: 58_000,
     costUsd: 0.47,
     contextPercent: 9,
-    outputs: ['plan_lobby-load_20261119.md (v14)'],
-    end: 'Bạn đã duyệt · plan v14',
+    outputs: [],
+    end: 'Chờ bạn duyệt',
   },
   {
     id: 'pl2',
@@ -101,5 +104,5 @@ const DEMO_RUNS: DemoRun[] = [
 ];
 
 export function seedDemoOwnRuns(runs: OwnRunsService): void {
-  for (const run of DEMO_RUNS) runs.insert({ ...run, status: 'done', sessionId: null, error: null });
+  for (const run of DEMO_RUNS) runs.insert({ status: 'done', ...run, sessionId: null, error: null });
 }

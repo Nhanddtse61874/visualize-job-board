@@ -1,4 +1,5 @@
 import {
+  OWN_PLUGIN,
   currentPhaseLabel,
   runStateOf,
   sessionNameOf,
@@ -37,11 +38,11 @@ import {
   type SessionIdentity,
 } from './aidd-conventions.js';
 import { toModelDisplayName } from '../teams/plugin-scan.js';
+import { sessionAccepted, stopOf, type Reviews } from './run-review.js';
 import { aiddRole, ownRole, sessionRole } from './roles.js';
 
 /** Team and plugin names the design gives to the dashboard's own agents. */
 export const OWN_TEAM = 'Cá nhân';
-export const OWN_PLUGIN = 'dev-cockpit';
 const NO_PR = 'Chưa có PR';
 const EMPTY = '—';
 const MAX_NOTE = 60;
@@ -97,6 +98,8 @@ export interface AiddRunsInput {
   planningFiles: (workKey: string) => PlanningFile[];
   /** Local date (ISO) for runs that have not started. */
   today: string;
+  /** The user's reviews of finished phases. */
+  reviews: Reviews;
 }
 
 interface PlacedSession {
@@ -130,6 +133,17 @@ function subtaskSummary(agentKeys: readonly string[], manualKeys: readonly strin
     return manual ? `${short} (bạn làm)` : short;
   });
   return `${all.length} sub-task Jira: ${names.join(', ')}`;
+}
+
+/** Another phase of the run started or was resumed after this session last stopped: the work moved on, or came back. */
+function movedOnAfter(session: SessionInfo, sessions: readonly (SessionInfo | null)[]): boolean {
+  const stop = Date.parse(stopOf(session));
+  return sessions.some(
+    (other) =>
+      other !== null &&
+      other.id !== session.id &&
+      [other.startedAt, ...other.resumes].some((at) => Date.parse(at) > stop),
+  );
 }
 
 function firstLine(text: string | null): string | null {
@@ -189,7 +203,7 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
     shape: RunShape,
     teamIndex: number,
     parent: string | null,
-    subtasks: { agents: string[]; manual: string[] },
+    subtasks: { agents: string[]; manual: string[]; started: boolean },
     fallbackDate: string,
   ): AgentRun {
     const team = teams[teamIndex] as Team;
@@ -203,6 +217,8 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
     const sessions = agents.map(sessionOf);
     const issue = issueOf.get(key);
     const pr = prs.find((candidate) => candidate.ticket === key);
+    // The work reached its end elsewhere: the last phase has nothing left to wait for.
+    const closedOut = pr?.review === 'merged' || issue?.statusCategory === 'done';
 
     const { rounds, loops } = detectRounds(
       sessions.map((session) => ({ startedAt: session?.startedAt ?? null, resumes: session?.resumes ?? [] })),
@@ -215,10 +231,18 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
 
     const phases: AgentPhase[] = agents.map((agent, index) => {
       const session = sessions[index] ?? null;
-      const st = phaseStateOf(
-        session,
-        sessions.slice(index + 1).some((later) => later !== null),
-      );
+      const laterStarted = sessions.slice(index + 1).some((later) => later !== null);
+      const last = index === agents.length - 1;
+      const accepted =
+        session === null
+          ? true
+          : last
+            ? closedOut ||
+              (shape === 'parent' && subtasks.started) ||
+              movedOnAfter(session, sessions) ||
+              sessionAccepted(session, input.reviews)
+            : !waitsForUser(session); // A7: AIDD asks the user in this session before handing over
+      const st = phaseStateOf(session, laterStarted, accepted);
       const kind = roleKindOf(agent.name);
       const out = [...(files[index] ?? [])];
       if (session && kind === 'dev' && pr)
@@ -252,7 +276,7 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
       const fromSession = source >= 0 ? (sessions[source] ?? null) : null;
       if (target.st === 'skipped' || !from) handoffs.push({ st: 'skip', at: null, files: [] });
       else if (target.startedAt) handoffs.push({ st: 'done', at: target.startedAt, files: from.out });
-      else if (from.st === 'done' && fromSession && waitsForUser(fromSession)) {
+      else if ((from.st === 'done' || from.st === 'waiting') && fromSession && waitsForUser(fromSession)) {
         handoffs.push({ st: 'waiting', at: null, files: from.out });
       } else handoffs.push({ st: 'pending', at: null, files: [] });
     }
@@ -280,7 +304,7 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
       date: firstStart ? toIsoDate(new Date(firstStart)) : fallbackDate,
       end: shape === 'parent' ? `Rã thành ${subtaskCount} sub-task` : prEndLabel(pr),
       doneAt:
-        shape === 'parent' && lead?.st === 'done' && lead.startedAt
+        shape === 'parent' && (lead?.st === 'done' || lead?.st === 'waiting') && lead.startedAt
           ? new Date(Date.parse(lead.startedAt) + (lead.durationMs ?? 0)).toISOString()
           : null,
       loops: loops.map((loop) => ({
@@ -309,18 +333,29 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
       'parent',
       teamIndex,
       null,
-      { agents: agentKeys, manual: manualKeys },
+      { agents: agentKeys, manual: manualKeys, started: children.some((child) => byWork.has(child.key)) },
       input.today,
     );
     runs.push(lead);
     for (const child of agentKeys) {
-      runs.push(buildRun(child, 'subtask', teamIndex, parentKey, { agents: [], manual: [] }, lead.date));
+      runs.push(
+        buildRun(
+          child,
+          'subtask',
+          teamIndex,
+          parentKey,
+          { agents: [], manual: [], started: false },
+          lead.date,
+        ),
+      );
     }
   }
   for (const key of singles) {
     const teamIndex = teamOf([key]);
     if (teamIndex !== null) {
-      runs.push(buildRun(key, 'single', teamIndex, null, { agents: [], manual: [] }, input.today));
+      runs.push(
+        buildRun(key, 'single', teamIndex, null, { agents: [], manual: [], started: false }, input.today),
+      );
     }
   }
   return runs;
@@ -365,7 +400,9 @@ export function buildSessionRuns(input: AiddRunsInput): AgentRun[] {
     const pr = input.prs.find((candidate) =>
       Number.isNaN(prNumber) ? candidate.ticket === key : candidate.number === prNumber,
     );
-    const st = phaseStateOf(session, false);
+    const accepted =
+      pr?.review === 'merged' || issue?.statusCategory === 'done' || sessionAccepted(session, input.reviews);
+    const st = phaseStateOf(session, false, accepted);
     runs.push({
       id: `session:${key}`,
       lead: false,
@@ -494,12 +531,11 @@ export function activePhasesOf(runs: readonly AgentRun[]): ActivePhase[] {
     };
     run.phases.forEach((phase, index) => {
       if (phase.st === 'running' || phase.st === 'failed') card(index, phase.st, null);
-    });
-    run.handoffs.forEach((handoff, index) => {
-      if (handoff.st !== 'waiting') return;
-      let source = index;
-      while (source > 0 && run.phases[source]?.st === 'skipped') source--;
-      card(source, 'waiting', run.phases[index + 1]?.role.name ?? null);
+      else if (phase.st === 'waiting') {
+        // A phase that hands over waits for AIDD's confirmation; the last one for the user's review.
+        const handsOver = run.handoffs[index]?.st === 'waiting';
+        card(index, 'waiting', handsOver ? (run.phases[index + 1]?.role.name ?? null) : null);
+      }
     });
   }
   return active;

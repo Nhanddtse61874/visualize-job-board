@@ -18,7 +18,8 @@ export const OWN_RUN_KEYS: Record<OwnRunKind, string> = {
   assist: 'ASSIST',
 };
 
-export type OwnRunStatus = 'running' | 'done' | 'failed';
+/** `waiting`: the agent finished and its proposal waits for the user (a Planner plan update, a Supervisor score). */
+export type OwnRunStatus = 'running' | 'waiting' | 'done' | 'failed';
 
 /** One run of a dashboard agent. Each run is one Claude session. */
 export interface OwnRun {

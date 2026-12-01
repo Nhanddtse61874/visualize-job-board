@@ -4,6 +4,7 @@ import {
   formatTokenCount,
   formatUsd,
   runStateOf,
+  OWN_PLUGIN,
   summarizeRuns,
   toIsoDate,
   type AgentHandoff,
@@ -68,9 +69,11 @@ export interface AgentsActions {
   send(runId: string, phase: number, text: string): void;
   /** "Mở session" of a phase. */
   openSession(runId: string, phase: number): void;
+  /** "Duyệt kết quả" of the last phase of a run. */
+  approve(runId: string, phase: number): void;
 }
 
-const S: Record<PhaseState | 'waiting', { label: string; c: string }> = {
+const S: Record<PhaseState, { label: string; c: string }> = {
   done: { label: 'Hoàn tất', c: '#5FD49C' },
   running: { label: 'Đang chạy', c: '#7FB2FF' },
   waiting: { label: 'Chờ bạn', c: '#F2B33D' },
@@ -137,9 +140,11 @@ export function quickRanges(now: Date): QuickRange[] {
   ];
 }
 
-/** The phase a run opens on: the one that is running or failed, else the last. */
+/** The phase a run opens on: the one that is running, failed or waiting for the user, else the last. */
 export function openingPhaseOf(run: AgentRun): number {
-  const index = run.phases.findIndex((phase) => phase.st === 'running' || phase.st === 'failed');
+  const index = run.phases.findIndex(
+    (phase) => phase.st === 'running' || phase.st === 'failed' || phase.st === 'waiting',
+  );
   return index < 0 ? run.phases.length - 1 : index;
 }
 
@@ -252,7 +257,12 @@ function buildDetail(
     if (!data.chibi) return null;
     const index = R.phases.indexOf(p);
     const waitingForYou = index > 0 && R.handoffs[index - 1]?.st === 'waiting';
-    return chibiOfPhase({ roleId: p.role.id, st: p.st, startedAt: p.startedAt, waitingForYou }, data.now);
+    // A phase that hands over to the next one is done as the design draws it; the next one waits for the user.
+    const handsOver = R.handoffs[index]?.st === 'waiting';
+    return chibiOfPhase(
+      { roleId: p.role.id, st: handsOver ? 'done' : p.st, startedAt: p.startedAt, waitingForYou },
+      data.now,
+    );
   };
 
   const nodes = R.phases.map((p, i) => {
@@ -422,6 +432,15 @@ function buildDetail(
     if (p.st === 'failed') {
       add(p.startedAt, '', role.name, '#FF8F8F', `báo lỗi: ${p.error || p.out[0] || 'xem session'}.`);
     }
+    if (p.st === 'waiting' && i === P - 1) {
+      add(
+        null,
+        'bây giờ',
+        role.name,
+        '#F2B33D',
+        `đã xong, chờ bạn duyệt kết quả${p.out.length ? `: ${p.out.join(', ')}` : ''}.`,
+      );
+    }
     const h = R.handoffs[i];
     let fi = i;
     while (fi > 0 && phaseAt(fi).st === 'skipped') fi--;
@@ -520,6 +539,11 @@ function buildDetail(
     outputs: p0.out.length ? p0.out : ['—'],
     canApprove: !!(outH && outH.st === 'waiting'),
     approve: approveAt(pi),
+    // The proposals of the dashboard's own agents are reviewed on their own screens.
+    canReview: p0.st === 'waiting' && pi === P - 1 && R.plugin !== OWN_PLUGIN,
+    review: () => actions.approve(R.id, pi),
+    proposalIn:
+      p0.st === 'waiting' && R.plugin === OWN_PLUGIN ? (R.key === 'PLAN' ? 'Việc cá nhân' : 'Grade') : '',
     openSession: () => actions.openSession(R.id, pi),
     info: [
       { k: 'Team · plugin', v: `${R.team} · ${R.plugin}` },
@@ -727,7 +751,7 @@ export function buildAgentsView(data: AgentsData, state: AgentsState, actions: A
   const kpis = [
     { label: 'Lần chạy đang mở', value: String(counts.openRuns), c: '#7FB2FF' },
     { label: 'Phase đang chạy', value: String(counts.runningPhases), c: '#7FB2FF' },
-    { label: 'Chờ bạn xác nhận', value: String(counts.waitingHandoffs), c: '#F2B33D' },
+    { label: 'Chờ bạn xác nhận', value: String(counts.waitingPhases), c: '#F2B33D' },
     { label: 'Phase lỗi', value: String(counts.failedPhases), c: '#FF8F8F' },
     { label: 'Token hôm nay', value: formatTokenCount(data.overview.today.tokens), c: '#A0A8B6' },
     { label: 'Chi phí hôm nay', value: formatUsd(data.overview.today.costUsd), c: '#A0A8B6' },

@@ -145,6 +145,15 @@ describe('boardRunsByTicket', () => {
         ?.phases.map((entry) => entry.state),
     ).toEqual(['waiting', 'pending', 'pending']);
   });
+
+  it('shows a last phase that waits for review as waiting', () => {
+    const review = run('PROJ-3', 'Task', [phase('Claude Code', 'waiting')]);
+    expect(
+      boardRunsByTicket([review])
+        .get('PROJ-3')?.[0]
+        ?.phases.map((entry) => entry.state),
+    ).toEqual(['waiting']);
+  });
 });
 
 describe('JiraBoardService', () => {
@@ -253,6 +262,11 @@ describe('routes', () => {
   it('demo mode shows the Jira screen of the design', async () => {
     const app = await start(true);
     const mine = await board(app);
+    const review = mine.tickets.find((entry) => entry.key === 'PROJ-151');
+    expect(review?.work).toEqual({ status: 'waiting', text: 'Claude Code xong · chờ bạn duyệt' });
+    expect(review?.runs[0]?.phases.map((entry) => [entry.name, entry.state])).toEqual([
+      ['Claude Code', 'waiting'],
+    ]);
     const open = mine.tickets.filter((entry) => entry.statusCategory !== 'done');
     expect(open.filter((entry) => entry.type !== 'Sub-task')).toHaveLength(7);
     expect(open.filter((entry) => entry.type === 'Sub-task')).toHaveLength(7);

@@ -92,6 +92,7 @@ const RUNS: [string, string, BoardPhase[]][] = [
     ),
   ],
   ['PROJ-136', '2026-11-19', [phase('Claude Code', SONNET, 'done', 14, 600_000, 0.88)]],
+  ['PROJ-151', '2026-11-20', [phase('Claude Code', OPUS, 'waiting', 6, 95_000, 0.48)]],
   [
     'PROJ-156',
     '2026-11-20',
@@ -113,6 +114,7 @@ const WORK: [string, WorkStatus, string][] = [
   ['PROJ-146', 'running', 'Team Lead ✓ · 2 đang chạy'],
   ['PROJ-148', 'running', 'Design · đang chạy'],
   ['PROJ-154', 'running', 'Develop · đang chạy'],
+  ['PROJ-151', 'waiting', 'Claude Code xong · chờ bạn duyệt'],
   ['PROJ-144', 'you', 'Bạn làm · 11:30'],
   ['PROJ-145', 'you', 'Bạn review PR #218 · CI pass'],
   ['PROJ-138', 'done', 'QA pass · PR #212 đã merge'],

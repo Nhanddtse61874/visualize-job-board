@@ -103,11 +103,13 @@ describe('states', () => {
   });
 
   it('derives the phase state from the session', () => {
-    expect(phaseStateOf(null, false)).toBe('pending');
-    expect(phaseStateOf(null, true)).toBe('skipped');
-    expect(phaseStateOf(session('running'), false)).toBe('running');
-    expect(phaseStateOf(session('stopped'), false)).toBe('done');
-    expect(phaseStateOf(session('failed'), true)).toBe('failed');
+    expect(phaseStateOf(null, false, true)).toBe('pending');
+    expect(phaseStateOf(null, true, true)).toBe('skipped');
+    expect(phaseStateOf(session('running'), false, false)).toBe('running');
+    expect(phaseStateOf(session('stopped'), false, true)).toBe('done');
+    expect(phaseStateOf(session('stopped'), false, false)).toBe('waiting');
+    expect(phaseStateOf(session('stopped'), true, false)).toBe('done');
+    expect(phaseStateOf(session('failed'), true, false)).toBe('failed');
   });
 
   it('waits for the user only when a finished, open session raised a notification that asks for them', () => {

@@ -52,7 +52,9 @@ function phaseCard(phase: ActivePhase): OverviewPhase {
     phase.status === 'running'
       ? `${position} · đang chạy`
       : phase.status === 'waiting'
-        ? `Xong · chờ bạn xác nhận bàn giao${phase.next ? ` → ${phase.next}` : ''}`
+        ? phase.next
+          ? `Xong · chờ bạn xác nhận bàn giao → ${phase.next}`
+          : 'Xong · chờ bạn duyệt kết quả'
         : `Lỗi: ${phase.error ?? 'phase dừng giữa chừng'}`;
   return {
     name: phase.session,
@@ -160,8 +162,10 @@ export function agentRunsOverviewPart(
                 id: `approve:${occurrence}`,
                 kind: 'approve',
                 when,
-                title: `${phase.key} · ${phase.agent} xong, chờ bạn xác nhận bàn giao${phase.next ? ` → ${phase.next}` : ''}`,
-                action: { label: 'Mở session', link: '/agents' },
+                title: phase.next
+                  ? `${phase.key} · ${phase.agent} xong, chờ bạn xác nhận bàn giao → ${phase.next}`
+                  : `${phase.key} · ${phase.agent} xong, chờ bạn duyệt kết quả`,
+                action: { label: phase.next ? 'Mở session' : 'Xem kết quả', link: '/agents' },
               },
             ]
           : [

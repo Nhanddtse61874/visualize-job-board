@@ -1,8 +1,8 @@
 import type { NotificationsService } from './notifications.service.js';
 
 /**
- * The bell on design/prototype/Main.dc.html shows four unread notifications; they mirror the four
- * items of "Cần bạn xử lý" on the same screen.
+ * The bell on design/prototype/Main.dc.html shows four unread notifications; they mirror four of the
+ * five items of "Cần bạn xử lý" on the same screen (the review of PROJ-151 has none of its own).
  */
 export function seedDemoNotifications(notifications: NotificationsService): void {
   // The design shows this one although its rule is off by default, so it is recorded regardless.

@@ -75,6 +75,9 @@ export function AgentsPage() {
       openSession: (runId, phase) => {
         api.post(`${phaseUrl(runId, phase)}/open-session`).catch(() => undefined);
       },
+      approve: (runId, phase) => {
+        api.post(`${phaseUrl(runId, phase)}/approve`).catch(() => undefined);
+      },
     }),
     [show, reload],
   );

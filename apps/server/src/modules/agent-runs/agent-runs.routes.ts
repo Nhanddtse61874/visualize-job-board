@@ -23,6 +23,11 @@ export function registerAgentRunsRoutes(app: FastifyInstance, runs: AgentRunsSer
     return runs.send(runId, phase, text);
   });
 
+  app.post('/api/agent-runs/:runId/phases/:phase/approve', async (request) => {
+    const { runId, phase } = phaseParamsSchema.parse(request.params);
+    return runs.approve(runId, phase);
+  });
+
   app.post('/api/agent-runs/:runId/phases/:phase/open-session', async (request) => {
     const { runId, phase } = phaseParamsSchema.parse(request.params);
     await runs.openSession(runId, phase);

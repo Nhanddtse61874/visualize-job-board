@@ -5,7 +5,7 @@ const EMPTY: AgentRunsOverview = {
   runs: [],
   roster: [],
   today: { tokens: 0, costUsd: 0 },
-  summary: { openRuns: 0, runningPhases: 0, waitingHandoffs: 0, failedPhases: 0 },
+  summary: { openRuns: 0, runningPhases: 0, waitingPhases: 0, failedPhases: 0 },
   active: [],
   tickets: [],
 };

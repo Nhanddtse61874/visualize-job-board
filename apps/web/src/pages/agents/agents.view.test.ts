@@ -63,6 +63,14 @@ const ROLES: Record<string, AgentRole> = {
     icon: 'M4 4',
     task: 'viết UT, ST và chạy test',
   },
+  claude: {
+    id: 'claude-code',
+    name: 'Claude Code',
+    model: 'Opus 5.5',
+    color: '#5FD49C',
+    icon: 'M6 6',
+    task: 'làm việc được giao trong repo',
+  },
   scribe: {
     id: 'scribe',
     name: 'Scribe',
@@ -154,7 +162,7 @@ const RUNS: AgentRun[] = [
   run('r2', 'PROJ-147', 'Migration bảng sessions', {
     parent: 'PROJ-140',
     phases: [
-      ph('design', 'done', {
+      ph('design', 'waiting', {
         ...ran(20, 8, 45, 19, 168_000, 1.62, 27),
         out: ['design.md', 'migration-plan.md'],
       }),
@@ -213,6 +221,14 @@ const RUNS: AgentRun[] = [
   ),
 ];
 
+/** A ticket given to a plain Claude Code session: it stopped and waits for the user's review. */
+const REVIEW = run('cc1', 'PROJ-151', 'Cập nhật tài liệu deploy', {
+  team: 'Cá nhân',
+  plugin: 'claude-code',
+  type: 'Task',
+  phases: [ph('claude', 'waiting', { ...ran(20, 9, 30, 6, 95_000, 0.48, 11), out: ['deploy-guide.md'] })],
+});
+
 function overviewOf(runs: AgentRun[] = RUNS): AgentRunsOverview {
   return {
     runs,
@@ -229,6 +245,7 @@ function actions() {
     setState: vi.fn<AgentsActions['setState']>(),
     send: vi.fn<AgentsActions['send']>(),
     openSession: vi.fn<AgentsActions['openSession']>(),
+    approve: vi.fn<AgentsActions['approve']>(),
   } satisfies AgentsActions;
 }
 const NOW = new Date(2026, 10, 20, 10, 15);
@@ -287,11 +304,12 @@ describe('selection', () => {
     expect(selectionOf(RUNS, { run: 'gone', phase: 2 })).toMatchObject({ run: { id: 'r1' }, phase: 1 });
   });
 
-  it('opens a run on its running or failed phase, else on the last one', () => {
+  it('opens a run on its running, failed or waiting phase, else on the last one', () => {
     const byId = (id: string) => RUNS.find((candidate) => candidate.id === id) as AgentRun;
     expect(openingPhaseOf(byId('r1'))).toBe(1);
     expect(openingPhaseOf(byId('r3'))).toBe(2);
-    expect(openingPhaseOf(byId('r2'))).toBe(2);
+    expect(openingPhaseOf(byId('r2'))).toBe(0);
+    expect(openingPhaseOf(byId('r11'))).toBe(2);
   });
 });
 
@@ -679,6 +697,81 @@ describe('phase graph', () => {
   });
 });
 
+describe('review of a finished agent', () => {
+  const reviewView = (state: Partial<AgentsState> = {}, given = actions(), review = REVIEW) =>
+    buildAgentsView(
+      { overview: overviewOf([...RUNS, review]), chat: [], now: NOW },
+      { ...INITIAL_AGENTS_STATE, ...state },
+      given,
+    );
+
+  it('offers "Duyệt kết quả" on a last phase that waits for the user', () => {
+    const given = actions();
+    const v = reviewView({ run: 'cc1' }, given);
+    expect(v.sel).toMatchObject({
+      statusLabel: 'Chờ bạn',
+      canReview: true,
+      canApprove: false,
+      toName: 'END',
+    });
+    expect(v.sel?.pillStyle).toContain('color:#F2B33D');
+    v.sel?.review();
+    expect(given.approve).toHaveBeenCalledTimes(1);
+    expect(given.approve).toHaveBeenCalledWith('cc1', 0);
+    expect(v.fl?.nodes[0]).toMatchObject({ statusLabel: 'Chờ bạn', aria: 'Phase Claude Code, Chờ bạn' });
+    expect(v.fl?.end.style).toContain('border:1px dashed #3A404D');
+    expect(v.events.at(-1)).toMatchObject({
+      t: 'bây giờ',
+      who: 'Claude Code',
+      text: 'đã xong, chờ bạn duyệt kết quả: deploy-guide.md.',
+    });
+  });
+
+  it('lists a run that waits for review in amber and counts it', () => {
+    const v = reviewView({ q: 'PROJ-151' });
+    const row = asRun(v.runRows[0]);
+    expect(row.status).toBe('Claude Code xong · chờ bạn duyệt');
+    expect(row.statusStyle).toContain('color:#F2B33D');
+    expect(row.dots[0]?.label).toBe('Claude Code: Chờ bạn');
+    const all = reviewView();
+    expect(all.kpis.map((kpi) => [kpi.label, kpi.value]).slice(0, 3)).toEqual([
+      ['Lần chạy đang mở', '4'],
+      ['Phase đang chạy', '1'],
+      ['Chờ bạn xác nhận', '2'],
+    ]);
+  });
+
+  it('shows an approved last phase as done', () => {
+    const approved = { ...REVIEW, phases: REVIEW.phases.map((phase) => ({ ...phase, st: 'done' as const })) };
+    const v = reviewView({ run: 'cc1' }, actions(), approved);
+    expect(v.sel).toMatchObject({ canReview: false, statusLabel: 'Hoàn tất' });
+    expect(v.events.at(-1)).toMatchObject({ t: '✓', who: 'END', text: 'Chưa có PR.' });
+  });
+
+  it('leaves the proposals of the dashboard agents to their own screens', () => {
+    const plan = run('pl1', 'PLAN', 'Giảm thời gian vào lobby', {
+      team: 'Cá nhân',
+      plugin: 'dev-cockpit',
+      type: 'Plan',
+      end: 'Chờ bạn duyệt',
+      phases: [ph('scribe', 'waiting', ran(19, 21, 1, 4, 58_000, 0.47, 9))],
+    });
+    const v = reviewView({ run: 'pl1' }, actions(), plan);
+    expect(v.sel).toMatchObject({ canReview: false, proposalIn: 'Việc cá nhân', statusLabel: 'Chờ bạn' });
+  });
+
+  it('waves in the Chibi theme: a phase that hands over is done, the one that waits is waiting', () => {
+    const chibi = (run: string) =>
+      buildAgentsView(
+        { overview: overviewOf([...RUNS, REVIEW]), chat: [], now: NOW, chibi: true },
+        { ...INITIAL_AGENTS_STATE, run },
+        actions(),
+      ).fl?.nodes.map((node) => node.look?.mood);
+    expect(chibi('r2')).toEqual(['done', 'waiting', 'idle']);
+    expect(chibi('cc1')).toEqual(['waiting']);
+  });
+});
+
 describe('handoff timeline', () => {
   const lines = (v: ReturnType<typeof view>) =>
     v.events.map((event) => `${event.t} ${event.who} ${event.text}`);
@@ -816,7 +909,12 @@ describe('session panel', () => {
       hasSession: false,
       statusLabel: 'Bỏ qua',
     });
-    expect(view({ run: 'r2', phase: 0 }).sel).toMatchObject({ canApprove: true, toName: 'Develop' });
+    expect(view({ run: 'r2', phase: 0 }).sel).toMatchObject({
+      canApprove: true,
+      canReview: false,
+      statusLabel: 'Chờ bạn',
+      toName: 'Develop',
+    });
   });
 
   it('styles the chat bubbles by kind and labels them', () => {
