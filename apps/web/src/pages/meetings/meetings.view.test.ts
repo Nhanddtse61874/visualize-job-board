@@ -582,7 +582,9 @@ describe('list', () => {
     v.goPage(1);
     expect(act.setUi).toHaveBeenLastCalledWith({ page: 1 });
     expect(url({ page: 1 })).toBe('/api/meetings?filter=all&sort=asc&size=8&page=1');
-    expect(url({ page: 1 })).toBe(url({ page: 1 }));
+    // The page the user chose is what the URL asks for, and a different page asks for a different URL.
+    expect(url({ page: 1 })).toContain('page=1');
+    expect(url({ page: 1 })).not.toBe(url({ page: 2 }));
     // Filter, sort and search patches carry `page: null`, so the page is left out of the URL again.
     v.pickFilter('done');
     v.sort.onChange('desc');

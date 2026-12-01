@@ -541,8 +541,10 @@ const earliestStart = (runs: readonly AgentRun[]): string =>
     .sort()[0] ?? '';
 
 /**
- * Display order, as in the design: newest day first; within a day the AIDD tickets in the order
- * they started (a parent ticket followed by its sub-tasks), then the dashboard's own runs, newest first.
+ * Order the server sends the runs in: newest day first; within a day the AIDD tickets in the order they
+ * started (a parent ticket followed by its sub-tasks), then the dashboard's own runs, newest first. The
+ * screen then orders its groups again by (date, earliest start on that date) for the "Sắp xếp" box
+ * (`orderRunGroups`), so this order only breaks ties.
  */
 export function orderRuns(aiddRuns: readonly AgentRun[], ownRuns: readonly AgentRun[]): AgentRun[] {
   interface Group {
