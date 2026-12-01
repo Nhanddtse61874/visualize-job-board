@@ -5,6 +5,10 @@ type Handler = (event: ServerEvent) => void;
 
 const RETRY_MIN_MS = 500;
 const RETRY_MAX_MS = 5000;
+/** A connection must stay open this long before the retry delay goes back to the minimum. */
+const STABLE_MS = 5000;
+/** A reconnect is announced once the connection has been open this long; a burst of drops is one wait. */
+const RECONNECT_DEBOUNCE_MS = 1000;
 
 export interface SocketLike {
   onopen: (() => void) | null;
@@ -22,6 +26,9 @@ export class RealtimeClient {
   private readonly handlers = new Set<Handler>();
   private readonly reconnectHandlers = new Set<() => void>();
   private connectedBefore = false;
+  private reconnectPending = false;
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private stableTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private readonly createSocket: () => SocketLike) {}
 
@@ -35,6 +42,9 @@ export class RealtimeClient {
     this.stopped = true;
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.retryTimer = null;
+    if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    if (this.stableTimer) clearTimeout(this.stableTimer);
+    this.reconnectTimer = this.stableTimer = null;
     this.socket?.close();
     this.socket = null;
   }
@@ -57,14 +67,27 @@ export class RealtimeClient {
     };
   }
 
+  /** Tells the subscribers once for however many drops came before the connection settled. */
+  private announceReconnect(): void {
+    this.reconnectTimer = null;
+    this.reconnectPending = false;
+    for (const handler of [...this.reconnectHandlers]) handler();
+  }
+
   private open(): void {
     const socket = this.createSocket();
     this.socket = socket;
     socket.onopen = () => {
-      this.retryMs = RETRY_MIN_MS;
-      const again = this.connectedBefore;
+      // A connection that drops again at once keeps the long delay: only a steady one earns the short one back.
+      this.stableTimer = setTimeout(() => {
+        this.retryMs = RETRY_MIN_MS;
+      }, STABLE_MS);
+      if (this.connectedBefore) this.reconnectPending = true;
       this.connectedBefore = true;
-      if (again) for (const handler of [...this.reconnectHandlers]) handler();
+      if (this.reconnectPending) {
+        if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = setTimeout(() => this.announceReconnect(), RECONNECT_DEBOUNCE_MS);
+      }
     };
     socket.onmessage = (message) => {
       let event: ServerEvent;
@@ -76,6 +99,10 @@ export class RealtimeClient {
       for (const handler of [...this.handlers]) handler(event);
     };
     socket.onclose = () => {
+      if (this.stableTimer) clearTimeout(this.stableTimer);
+      this.stableTimer = null;
+      if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
       if (this.stopped) return;
       this.retryTimer = setTimeout(() => this.open(), this.retryMs);
       this.retryMs = Math.min(this.retryMs * 2, RETRY_MAX_MS);
