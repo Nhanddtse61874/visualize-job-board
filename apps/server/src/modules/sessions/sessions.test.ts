@@ -483,6 +483,21 @@ describe('opening a session and sending a message', () => {
     expect(response.json().error.message).toBe('Không gửi được tin nhắn ở chế độ này');
   });
 
+  it('opens a session the user had closed again when its message is answered without hooks', async () => {
+    const fake = fakeMessenger();
+    const { app } = await withSession(fake.messenger);
+    await hook(app, { session_id: ID, hook_event_name: 'SessionEnd', reason: 'prompt_input_exit' });
+    expect(app.sessions.get(ID)).toMatchObject({ ended: true, endReason: 'prompt_input_exit' });
+
+    await app.server.inject({
+      method: 'POST',
+      url: `/api/sessions/${ID}/messages`,
+      payload: { text: 'sửa thêm' },
+    });
+    await fake.finish();
+    expect(app.sessions.get(ID)).toMatchObject({ turn: 'stopped', ended: false, endReason: null });
+  });
+
   it('keeps the stop time when a message is not delivered, and takes a new one when it is answered', async () => {
     const fake = fakeMessenger();
     const { app } = await withSession(fake.messenger);

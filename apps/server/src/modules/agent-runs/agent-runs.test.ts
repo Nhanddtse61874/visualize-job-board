@@ -424,6 +424,20 @@ describe('buildAiddRuns', () => {
     expect(states(runOf(build([lead, design, develop]), 'PROJ-150'))[1]).toBe('done');
   });
 
+  it('does not offer a review for a phase whose later phases ran before it stopped', () => {
+    const idle = { type: 'idle_prompt', message: '', at: at(20, 9, 30) };
+    const develop = session('PROJ-150 · Develop', at(20, 9, 0), { stoppedAt: at(20, 9, 10) });
+    const design = session('PROJ-150 · Design', at(20, 8, 30), {
+      stoppedAt: at(20, 9, 30),
+      notification: idle,
+    });
+    const lead = session('PROJ-150 · Team Lead', at(20, 8, 0), { stoppedAt: at(20, 9, 40) });
+    const run = runOf(build([lead, design, develop]), 'PROJ-150');
+    // The work was sent back to Design and the user then wrote to the Team Lead: only the Team Lead is to review.
+    expect(states(run)).toEqual(['waiting', 'done', 'done', 'pending']);
+    expect(run.handoffs.map((handoff) => handoff.st)).toEqual(['done', 'done', 'pending']);
+  });
+
   it('counts a plain "Giao cho agent" session of a sub-task as the work of a Team Lead moving on', () => {
     const lead = session('PROJ-140 · Team Lead', at(20, 7, 55), { stoppedAt: at(20, 8, 11) });
     const after = session('PROJ-142', at(20, 9, 0));

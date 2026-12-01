@@ -592,6 +592,9 @@ export class SessionsService {
     if (!hooked) {
       row.turn = 'stopped';
       row.stopped_at = at;
+      // A session the user had closed is open again: the turn that was just answered is not covered by that close.
+      row.ended = 0;
+      row.end_reason = null;
     }
     row.updated_at = at;
     this.save(row);
