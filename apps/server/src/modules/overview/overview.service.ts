@@ -151,8 +151,10 @@ export class OverviewService {
 
     return {
       kpis: {
-        jiraOpen: tickets.filter((issue) => issue.statusCategory !== 'done').length,
-        jiraSubtasks: subtasks.length,
+        // A sub-task is counted as a sub-task, on its parent's card or not, as the Jira screen does.
+        jiraOpen: tickets.filter((issue) => issue.type !== 'Sub-task' && issue.statusCategory !== 'done')
+          .length,
+        jiraSubtasks: issues.filter((issue) => issue.type === 'Sub-task').length,
         jiraDueToday: dueToday.length,
         meetingsToday: meetings.length,
         nextMeeting: next ? `${next.title} ${clockOf(new Date(next.start))}` : null,
@@ -227,7 +229,9 @@ export class OverviewService {
         entry = { category: ticket.statusCategory, column: { name, tickets: [] } };
         byStatus.set(name, entry);
       }
-      const ticketWork = work.get(ticket.key) ?? IDLE_TICKET;
+      // A sub-task whose parent is not on the board gets the state of a nested one, so both screens agree.
+      const fallback = ticket.type === 'Sub-task' ? (ticket.mine ? YOUR_SUBTASK : IDLE_SUBTASK) : IDLE_TICKET;
+      const ticketWork = work.get(ticket.key) ?? fallback;
       entry.column.tickets.push({
         key: ticket.key,
         title: ticket.title,

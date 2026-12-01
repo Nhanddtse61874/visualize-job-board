@@ -196,7 +196,25 @@ describe('real data', () => {
     ]);
     const parent = overview.jira.columns.flatMap((column) => column.tickets).find((t) => t.key === 'PROJ-3');
     expect(parent?.subtasks.map((sub) => sub.key)).toEqual(['PROJ-5']);
-    expect(overview.kpis).toMatchObject({ jiraOpen: 2, jiraSubtasks: 1 });
+    // Counted as a sub-task, not as a ticket, as on the Jira screen.
+    expect(overview.kpis).toMatchObject({ jiraOpen: 1, jiraSubtasks: 2 });
+  });
+
+  it('gives a sub-task whose parent is not on the board the state of a nested sub-task', async () => {
+    const { app } = await start();
+    app.jira.replace(
+      [
+        issue('PROJ-8', { type: 'Sub-task', parentKey: 'PROJ-99' }),
+        issue('PROJ-9', { type: 'Sub-task', parentKey: 'PROJ-99', mine: false }),
+      ],
+      new Date(),
+    );
+    const overview = await getOverview(app);
+    const cards = overview.jira.columns.flatMap((column) => column.tickets);
+    expect(cards.map((card) => [card.key, card.status, card.text])).toEqual([
+      ['PROJ-8', 'you', 'Bạn làm'],
+      ['PROJ-9', 'idle', 'Chưa chạy'],
+    ]);
   });
 
   it('derives the board, deadlines and attention from Jira alone', async () => {
