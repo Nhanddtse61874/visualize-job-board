@@ -1,4 +1,4 @@
-import { MEETING_FILTERS } from '@dev-cockpit/shared';
+import { DEFAULT_MEETING_SORT, MEETING_FILTERS, MEETING_SORTS } from '@dev-cockpit/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { MeetingsService } from './meetings.service.js';
@@ -11,7 +11,8 @@ const listQuerySchema = z.object({
   q: z.string().max(200).optional(),
   from: isoDate.optional(),
   to: isoDate.optional(),
-  page: z.coerce.number().int().min(0).max(100_000).default(0),
+  sort: z.enum(MEETING_SORTS).default(DEFAULT_MEETING_SORT),
+  page: z.coerce.number().int().min(0).max(100_000).optional(),
   size: z.coerce.number().int().min(1).max(100).default(8),
 });
 const weekQuerySchema = z.object({ start: isoDate });

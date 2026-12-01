@@ -49,6 +49,11 @@ export type MeetingStatusKey = MeetingState | 'manual' | 'note';
 export const MEETING_FILTERS = ['all', 'todo', 'done', 'skipped', 'upcoming'] as const;
 export type MeetingFilter = (typeof MEETING_FILTERS)[number];
 
+/** Order of the list by start time: earliest first (`asc`) or latest first (`desc`). */
+export const MEETING_SORTS = ['asc', 'desc'] as const;
+export type MeetingSort = (typeof MEETING_SORTS)[number];
+export const DEFAULT_MEETING_SORT: MeetingSort = 'asc';
+
 export interface Meeting {
   id: string;
   title: string;
@@ -123,18 +128,23 @@ export interface MeetingsQuery {
   /** Inclusive ISO dates. */
   from?: string;
   to?: string;
-  /** 0-based. */
+  sort?: MeetingSort;
+  /** 0-based; omitted: the page that starts at today (see `pageAround` on the server). */
   page?: number;
   size?: number;
 }
 
-/** One page of the list, newest meeting first. */
+/** One page of the list, in the order asked for. */
 export interface MeetingsPage {
   items: Meeting[];
   /** Number of meetings matching the query, over all pages. */
   total: number;
-  /** Page actually returned (clamped into range). */
+  /** Page actually returned (clamped into range); without `page` in the query, the page that starts at today. */
   page: number;
+  /** Number of pages. The first page can be shorter: pages are cut so that one starts at today. */
+  pages: number;
+  /** Index of the first item of this page in the whole list. */
+  start: number;
   size: number;
 }
 

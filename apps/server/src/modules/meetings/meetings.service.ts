@@ -1,4 +1,5 @@
 import {
+  DEFAULT_MEETING_SORT,
   LOG_FOLDER_NAMES,
   MEETING_KIND_CATEGORY,
   MEETING_KIND_LABELS,
@@ -43,6 +44,7 @@ import {
   renderSummaryLog,
   scribeLogSchema,
 } from './scribe-log.js';
+import { pageAround } from './page-around.js';
 import { TranscriptFileError, displayFileName, readTranscriptFile } from './transcript-file.js';
 import type { TranscriptSource } from './transcript-source.js';
 
@@ -178,7 +180,7 @@ export class MeetingsService {
     return this.buildOverview();
   }
 
-  /** One page of the period's meetings, newest first. */
+  /** One page of the period's meetings in the asked order; without a page, the page that starts at today. */
   list(query: MeetingsQuery = {}): MeetingsPage {
     this.advance();
     const needle = (query.q ?? '').trim().toLowerCase();
@@ -195,12 +197,22 @@ export class MeetingsService {
         if (query.from && meeting.date < query.from) return false;
         if (query.to && meeting.date > query.to) return false;
         return filter === 'all' || meetingFilterOf(meeting) === filter;
-      })
-      .reverse();
+      });
+    const sort = query.sort ?? DEFAULT_MEETING_SORT;
+    const ordered = sort === 'desc' ? matching.reverse() : matching;
+    // Opens at today: the first meeting of today or later (asc), of today or earlier (desc).
+    const today = toIsoDate(this.deps.clock.now());
+    const found = ordered.findIndex((meeting) => (sort === 'asc' ? meeting.date >= today : meeting.date <= today));
     const size = query.size ?? DEFAULT_PAGE_SIZE;
-    const pages = Math.max(1, Math.ceil(matching.length / size));
-    const page = Math.min(Math.max(query.page ?? 0, 0), pages - 1);
-    return { items: matching.slice(page * size, page * size + size), total: matching.length, page, size };
+    const window = pageAround(ordered.length, size, found < 0 ? ordered.length : found, query.page);
+    return {
+      items: ordered.slice(window.start, window.end),
+      total: ordered.length,
+      page: window.page,
+      pages: window.pages,
+      start: window.start,
+      size,
+    };
   }
 
   /** Meetings of the seven days starting at `monday` (ISO date), earliest first. */

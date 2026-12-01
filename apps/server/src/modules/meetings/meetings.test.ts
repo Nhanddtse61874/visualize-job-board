@@ -204,9 +204,9 @@ describe('calendar → meetings', () => {
 
     const list = h.meetings.list({ size: 100 }).items;
     expect(list.map((meeting) => [meeting.id, meeting.kind, meeting.state, meeting.date])).toEqual([
-      ['m2', 'sharing', 'upcoming', '2026-11-25'],
-      ['m3', 'meeting', 'held', '2026-11-20'],
       ['m1', '1on1', 'held', '2026-11-19'],
+      ['m3', 'meeting', 'held', '2026-11-20'],
+      ['m2', 'sharing', 'upcoming', '2026-11-25'],
     ]);
     expect(h.meetings.get('m3')).toMatchObject({
       title: '(Không có tiêu đề)',
@@ -239,7 +239,7 @@ describe('calendar → meetings', () => {
       ],
       range,
     );
-    expect(h.meetings.list({ size: 100 }).items.map((meeting) => meeting.id)).toEqual(['a8', 'a7', 'a2']);
+    expect(h.meetings.list({ size: 100 }).items.map((meeting) => meeting.id)).toEqual(['a2', 'a7', 'a8']);
     expect(h.meetings.get('a8')).toMatchObject({
       title: 'Sprint Review 23 (dời)',
       date: '2026-11-23',
@@ -372,7 +372,7 @@ describe('automatic path (a transcript source that returns transcripts)', () => 
     h.seedWeek();
     expect(h.meetings.fetchAll()).toBe(2);
     await h.meetings.idle();
-    expect(h.meetings.list({ filter: 'done' }).items.map((meeting) => meeting.id)).toEqual(['a7', 'a2']);
+    expect(h.meetings.list({ filter: 'done' }).items.map((meeting) => meeting.id)).toEqual(['a2', 'a7']);
     expect(h.meetings.get('a6').state).toBe('held');
     expect(h.meetings.overview().fetchable).toBe(0);
   });
@@ -849,35 +849,42 @@ describe('demo mode', () => {
     ]);
   });
 
-  it('lists with status filter, name search, date range and pages of 8', async () => {
+  it('lists with status filter, name search, date range, sort and pages of 8 that open at today', async () => {
     const app = await demoApp();
+    const ids = (page: MeetingsPage): string[] => page.items.map((meeting) => meeting.id);
     const first = await get<MeetingsPage>(app, '/api/meetings');
-    expect(first).toMatchObject({ total: 29, page: 0, size: 8 });
-    expect(first.items.map((meeting) => meeting.id)).toEqual([
-      'n4',
-      'n3',
-      'n2',
-      'n1',
-      'a10',
-      'a9',
-      'a8',
-      'a7',
-    ]);
-    expect((await get<MeetingsPage>(app, '/api/meetings?page=3')).items.map((meeting) => meeting.id)).toEqual(
-      ['o5', 'o4', 'o3', 'o2', 'o1'], // prettier-ignore
+    expect(first).toMatchObject({ total: 29, page: 3, pages: 4, start: 21, size: 8 });
+    expect(ids(first)).toEqual(['a7', 'a8', 'a9', 'a10', 'n1', 'n2', 'n3', 'n4']);
+    expect(ids(await get<MeetingsPage>(app, '/api/meetings?page=0'))).toEqual(['o1', 'o2', 'o3', 'o4', 'o5']);
+    expect(ids(await get<MeetingsPage>(app, '/api/meetings?page=2'))).toEqual(
+      ['k6', 'a1', 'a2', 'a3', 'a11', 'a4', 'a5', 'a6'], // prettier-ignore
     );
     expect((await get<MeetingsPage>(app, '/api/meetings?page=99')).page).toBe(3);
 
+    const latest = await get<MeetingsPage>(app, '/api/meetings?sort=desc');
+    expect(latest).toMatchObject({ page: 1, pages: 5, start: 4 });
+    expect(ids(latest)).toEqual(['a10', 'a9', 'a8', 'a7', 'a6', 'a5', 'a4', 'a11']);
+    expect(ids(await get<MeetingsPage>(app, '/api/meetings?sort=desc&page=0'))).toEqual(['n4', 'n3', 'n2', 'n1']);
+
     const todo = await get<MeetingsPage>(app, '/api/meetings?filter=todo');
-    expect(todo.items.map((meeting) => meeting.id)).toEqual(['a7', 'a6', 'a4']);
+    expect(ids(todo)).toEqual(['a4', 'a6', 'a7']);
+    const upcoming = await get<MeetingsPage>(app, '/api/meetings?filter=upcoming');
+    expect(ids(upcoming)).toEqual(['a8', 'a9', 'a10', 'n1', 'n2', 'n3', 'n4']);
+    expect(upcoming.page).toBe(0);
+    expect(await get<MeetingsPage>(app, '/api/meetings?filter=done')).toMatchObject({ total: 16, page: 1, start: 8 });
     expect((await get<MeetingsPage>(app, '/api/meetings?q=SPRINT')).total).toBe(6);
     // The search also matches the kind label.
     expect((await get<MeetingsPage>(app, '/api/meetings?q=sharing')).total).toBe(3);
     expect((await get<MeetingsPage>(app, '/api/meetings?q=1on1&filter=done')).total).toBe(3);
     const october = await get<MeetingsPage>(app, '/api/meetings?from=2026-10-01&to=2026-10-31');
-    expect(october.items.map((meeting) => meeting.id)).toEqual(['o3', 'o2', 'o1']);
+    expect(ids(october)).toEqual(['o1', 'o2', 'o3']);
 
-    for (const url of ['/api/meetings?filter=nope', '/api/meetings?from=20/11', '/api/meetings/week']) {
+    for (const url of [
+      '/api/meetings?filter=nope',
+      '/api/meetings?sort=nope',
+      '/api/meetings?from=20/11',
+      '/api/meetings/week',
+    ]) {
       const response = await app.server.inject({ method: 'GET', url });
       expect(response.statusCode).toBe(400);
       expect(response.json().error.code).toBe('invalid_request');
