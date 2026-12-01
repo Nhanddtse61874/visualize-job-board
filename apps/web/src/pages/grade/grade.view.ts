@@ -17,6 +17,7 @@ import {
 } from '@dev-cockpit/shared';
 import type { QuickRange } from '../../components/DateRangeFilter';
 import { hexA } from '../../lib/design';
+import { DATE_ORDER_OPTIONS, inDateOrder, pageShowingNewest, type DateOrder } from '../../lib/sort';
 import { buildLinksView } from './grade-links.view';
 
 /** Everything the Grade screen shows, ported from renderVals() of design/prototype/Grade.dc.html. */
@@ -44,6 +45,7 @@ export interface GradeUiState {
   /** Indexes of the proposed 1on1 lines the user unticked. */
   extractOff: number[];
   ooPage: number;
+  ooSort: DateOrder;
   ooFrom: string;
   ooTo: string;
   /** null shows the current period. */
@@ -72,6 +74,7 @@ export const INITIAL_GRADE_UI: GradeUiState = {
   noteDrafts: {},
   extractOff: [],
   ooPage: 0,
+  ooSort: 'desc',
   ooFrom: '',
   ooTo: '',
   linkPeriod: null,
@@ -767,14 +770,17 @@ export function buildGradeView(
     empty: !!(ooFrom || ooTo) && ooItems.length === 0,
     info: 'Tìm thấy ' + ooItems.length + '/' + oo.length,
   };
-  const opg = pager(ooItems.length, st.ooPage, 2, (i) => set({ ooPage: i }));
+  // The list arrives newest first; the marker stays on the newest entry whichever way it is ordered.
+  const ooNewest = ooItems[0];
+  const ooShown = inDateOrder(ooItems, st.ooSort);
+  const opg = pager(ooShown.length, st.ooPage, 2, (i) => set({ ooPage: i }));
   const RS = {
     done: ['Xong', '#5FD49C'],
     active: ['Đang làm', '#7FB2FF'],
     todo: ['Chưa làm', '#FF8F8F'],
   } as const;
-  const lightOO = ooItems.slice(opg.start, opg.end).map((x, j) => {
-    const i = opg.start + j;
+  const lightOO = ooShown.slice(opg.start, opg.end).map((x) => {
+    const top = x === ooNewest;
     return {
       date: displayDate(x.date),
       file: x.file,
@@ -794,8 +800,8 @@ export function buildGradeView(
       }),
       dotStyle:
         'position:relative;z-index:1;width:12px;height:12px;margin-top:14px;border-radius:50%;flex-shrink:0;box-sizing:border-box;background:#14161D;border:2px solid ' +
-        (i === 0 ? memberColor : '#4A5160') +
-        (i === 0 ? ';box-shadow:0 0 0 3px ' + hexA(memberColor, 0.25) : ''),
+        (top ? memberColor : '#4A5160') +
+        (top ? ';box-shadow:0 0 0 3px ' + hexA(memberColor, 0.25) : ''),
     };
   });
 
@@ -830,7 +836,7 @@ export function buildGradeView(
     apply: () => {
       const picked = (EX?.items ?? []).map((_, i) => i).filter((i) => !st.extractOff.includes(i));
       actions.saveExtract(memberId, picked);
-      set({ extractOff: [], ooPage: 0 });
+      set({ extractOff: [], ooPage: pageShowingNewest(st.ooSort) });
     },
     dismiss: () => {
       actions.dismissExtract(memberId);
@@ -936,6 +942,11 @@ export function buildGradeView(
     oneOnOnes: lightOO,
     opg,
     orc,
+    osort: {
+      value: st.ooSort,
+      options: DATE_ORDER_OPTIONS,
+      onChange: (ooSort: DateOrder) => set({ ooSort, ooPage: 0 }),
+    },
     noOneOnOne: !isMe && oo.length === 0,
     hasExtract: !!EX,
     ex,

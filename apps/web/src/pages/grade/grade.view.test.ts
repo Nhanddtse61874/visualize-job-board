@@ -561,6 +561,27 @@ describe('light member', () => {
     ]);
   });
 
+  it('sorts the 1on1 list and keeps the newest one marked', () => {
+    const { v, act } = build(state(), { member: 'm1', ooSort: 'asc' });
+    expect(v.oneOnOnes.map((entry) => entry.date)).toEqual(['20/09/2026', '05/11/2026']);
+    expect(v.oneOnOnes.every((entry) => !entry.dotStyle.includes('box-shadow'))).toBe(true);
+    const last = build(state(), { member: 'm1', ooSort: 'asc', ooPage: 1 }).v;
+    expect(last.oneOnOnes.map((entry) => entry.date)).toEqual(['19/11/2026']);
+    expect(last.oneOnOnes[0]?.dotStyle).toContain('border:2px solid #B3A6FF;box-shadow');
+    expect(v.osort.value).toBe('asc');
+    v.osort.onChange('desc');
+    expect(act.setUi).toHaveBeenLastCalledWith({ ooSort: 'desc', ooPage: 0 });
+  });
+
+  it('shows the page of a freshly saved 1on1, last when the oldest comes first', () => {
+    const oldestFirst = build(state(), { member: 'm1', ooSort: 'asc' });
+    oldestFirst.v.ex.apply();
+    expect(oldestFirst.act.setUi).toHaveBeenLastCalledWith({
+      extractOff: [],
+      ooPage: Number.MAX_SAFE_INTEGER,
+    });
+  });
+
   it('computes the quick ranges from today and the period', () => {
     expect(quickRanges(NOW, { from: '2026-10-01', to: '2027-03-31' })).toEqual([
       { label: '7 ngày', from: '2026-11-14', to: '2026-11-20' },

@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { DateRangeFilter } from '../../components/DateRangeFilter';
+import { SortSelect } from '../../components/SortSelect';
 import { css } from '../../lib/css';
 import type { GradeView } from './grade.view';
 
@@ -331,6 +332,7 @@ export function GradeDetailSection({ v }: { v: GradeView }) {
               </>
             )}
             <div style={css('display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px')}>
+              <SortSelect value={v.osort.value} options={v.osort.options} onChange={v.osort.onChange} />
               <DateRangeFilter
                 from={v.orc.from}
                 to={v.orc.to}
