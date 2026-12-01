@@ -96,6 +96,9 @@ export function SettingsPage() {
   const [criteriaError, setCriteriaError] = useState<string | null>(null);
   const [criteriaConflict, setCriteriaConflict] = useState<'changed' | 'loss' | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  // True while the user's own save is on its way: the `grade.changed` it causes arrives before the answer and
+  // must not make the draft look out of date.
+  const [savingCriteria, setSavingCriteria] = useState(false);
   // Data that arrives after a refused save is what the new warning must show: saving waits for it.
   const gradeData = grade.data;
   useEffect(() => setRefreshing(false), [gradeData]);
@@ -182,6 +185,7 @@ export function SettingsPage() {
   // saving stays off until the user reloads (its original keys would no longer fit the new criteria).
   const saved = grade.data;
   const outdated =
+    !savingCriteria &&
     !!saved &&
     !!storedDraft &&
     (storedDraft.base !== JSON.stringify(saved.criteria) || storedDraft.revision !== saved.criteriaRev);
@@ -218,6 +222,8 @@ export function SettingsPage() {
             },
             setOpen: setCriteriaOpen,
             save: (accepted) => {
+              if (savingCriteria) return;
+              setSavingCriteria(true);
               api
                 .put<GradeState>('/api/grade/criteria', { ...inputOf(draft), accepted })
                 .then((state) => {
@@ -241,7 +247,8 @@ export function SettingsPage() {
                     setRefreshing(true);
                     grade.reload();
                   } else setCriteriaConflict(null);
-                });
+                })
+                .finally(() => setSavingCriteria(false));
             },
             reset: () => {
               setStoredDraft(null);

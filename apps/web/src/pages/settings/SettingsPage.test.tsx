@@ -1,8 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { FolderListing, StorageInfo } from '@dev-cockpit/shared';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { realtime } from '../../lib/realtime';
 import { EMPTY_GRADE, stubApi } from '../../test/api-stub';
 import { SettingsPage } from './SettingsPage';
 
@@ -220,5 +221,65 @@ describe('saving the criteria is refused', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Tải lại bộ tiêu chí' }));
     expect(await within(dialog).findByText('Chưa có thay đổi')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Tải lại bộ tiêu chí' })).not.toBeInTheDocument();
+  });
+});
+
+describe('saving the criteria', () => {
+  it('does not call the draft out of date for the event its own save causes', async () => {
+    const topic = (id: string, req: string[]) => ({ id, name: `Topic ${id}`, desc: '', req: { PE2: req } });
+    const tab = (name: string, topics: ReturnType<typeof topic>[]) => ({
+      name,
+      levels: ['PE2'],
+      principle: '',
+      topics,
+    });
+    const criteria = (second: string[]) => ({
+      levels: ['PE2'],
+      tracks: ['Dev'],
+      tabs: {
+        org: tab('Org', [topic('o1', ['x']), topic('o2', second)]),
+        prod: tab('Prod', [topic('p1', ['z'])]),
+      },
+    });
+    const state = (second: string[], rev: number) => ({
+      ...EMPTY_GRADE,
+      criteria: criteria(second),
+      criteriaRev: rev,
+      rev: rev + 1,
+      members: [],
+    });
+    stubApi({ '/api/grade': state(['y'], 0) });
+    const base = globalThis.fetch;
+    let finish: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) =>
+        url === '/api/grade/criteria' && init?.method === 'PUT'
+          ? new Promise<Response>((resolve) => {
+              finish = resolve;
+            })
+          : base(url, init),
+      ),
+    );
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(await screen.findByRole('button', { name: 'Cài đặt Grade roles' }));
+    const dialog = screen.getByRole('dialog', { name: 'Grade roles' });
+    await user.click(within(dialog).getByRole('button', { name: 'Sửa topic Topic o2' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Bỏ yêu cầu 1 · PE2 · Topic o2' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Lưu bộ tiêu chí' }));
+
+    // The server announces the new criteria before it answers the request that made them.
+    const handlers = (realtime as unknown as { handlers: Set<(event: unknown) => void> }).handlers;
+    act(() => {
+      for (const handler of [...handlers])
+        handler({ type: 'grade.changed', payload: state([], 1), at: 'now' });
+    });
+    expect(within(dialog).queryByText(/vừa được sửa ở nơi khác/)).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Tải lại bộ tiêu chí' })).not.toBeInTheDocument();
+
+    await act(async () => finish(new Response(JSON.stringify(state([], 1)), { status: 200 })));
+    expect(await within(dialog).findByText('Chưa có thay đổi')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/vừa được sửa ở nơi khác/)).not.toBeInTheDocument();
   });
 });
