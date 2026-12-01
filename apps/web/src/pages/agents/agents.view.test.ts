@@ -216,9 +216,9 @@ const RUNS: AgentRun[] = [
   ...['PROJ-131', 'PROJ-125', 'PROJ-120', 'PROJ-118'].map((key, index) =>
     run(`old${index}`, key, `Việc cũ ${index + 1}`, {
       type: 'Story',
-      date: `2026-11-0${index + 1}`,
+      date: `2026-11-0${4 - index}`,
       end: 'PR đã merge',
-      phases: [ph('dev', 'done', ran(index + 1, 9, 0, 10, 1000, 1, 5))],
+      phases: [ph('dev', 'done', ran(4 - index, 9, 0, 10, 1000, 1, 5))],
     }),
   ),
 ];
@@ -532,6 +532,33 @@ describe('run list', () => {
     expect(newest.rsort).toMatchObject({ value: 'desc', options: DATE_ORDER_OPTIONS });
     newest.rsort.onChange('asc');
     expect(given.setState).toHaveBeenLastCalledWith({ sort: 'asc', page: 0 });
+  });
+
+  it('orders groups of the same day by their start time, in both directions', () => {
+    const assist = run('as1', 'ASSIST', 'Trợ lý', {
+      team: 'Cá nhân',
+      plugin: 'dev-cockpit',
+      type: 'Assist',
+      phases: [ph('claude', 'done', ran(20, 8, 0, 5, 1000, 0.01, 4))],
+    });
+    const p146 = run('r9', 'PROJ-146', 'Fix join', {
+      phases: [ph('dev', 'done', ran(20, 9, 20, 10, 1000, 0.5, 8))],
+    });
+    // Server order: the dashboard's own run after the tickets, whatever the start times are.
+    const given = [...RUNS.slice(0, 5), p146, assist, ...RUNS.slice(5)];
+    const keys = (sort: 'asc' | 'desc', page = 0) =>
+      buildAgentsView(
+        { overview: overviewOf(given), chat: [], now: NOW },
+        { ...INITIAL_AGENTS_STATE, sort, page },
+        actions(),
+      ).runRows.map((row) => row.key);
+    expect(keys('desc').slice(0, 1)).toEqual(['PROJ-146']);
+    expect(keys('desc')).toEqual(expect.arrayContaining(['ASSIST', 'PROJ-140']));
+    expect(keys('desc').indexOf('ASSIST')).toBeLessThan(keys('desc').indexOf('PROJ-140'));
+    // Oldest first: the 20/11 groups close the list, earliest start first.
+    const oldest = keys('asc', 1);
+    expect(oldest.indexOf('PROJ-140')).toBeLessThan(oldest.indexOf('ASSIST'));
+    expect(oldest.indexOf('ASSIST')).toBeLessThan(oldest.indexOf('PROJ-146'));
   });
 
   it('pages through the groups and resets the page when the filter changes', () => {

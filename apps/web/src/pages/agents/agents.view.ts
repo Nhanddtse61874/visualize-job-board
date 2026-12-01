@@ -21,7 +21,7 @@ import type { QuickRange } from '../../components/DateRangeFilter';
 import { chibiOfPhase, type PhaseLook } from '../../components/chibi/agent-look';
 import { hexA } from '../../lib/design';
 import { paginate, type PageInfo } from '../../lib/paginate';
-import { DATE_ORDER_OPTIONS, inDateOrder, type DateOrder } from '../../lib/sort';
+import { DATE_ORDER_OPTIONS, type DateOrder } from '../../lib/sort';
 
 /** Everything the "Agent & phase" screen shows, ported from renderVals() of design/prototype/Agents.dc.html. */
 
@@ -604,6 +604,39 @@ function buildDetail(
   return { run, fl, events, sel, send };
 }
 
+/**
+ * Run groups by (date, start of the group): newest first is date descending then start descending, oldest first the
+ * exact opposite. A group's date is its latest run's date; its start is the earliest phase start on that date
+ * (a group nothing has started on yet counts as the latest of its day). Ties keep the order the server sent.
+ */
+export function orderRunGroups<G extends { runs: readonly AgentRun[]; lead?: AgentRun }>(
+  groups: readonly G[],
+  order: DateOrder,
+): G[] {
+  const keyOf = (group: G): { date: string; start: string } => {
+    const all = group.lead ? [group.lead, ...group.runs] : [...group.runs];
+    const date = all.reduce((latest, run) => (run.date > latest ? run.date : latest), '');
+    const starts = all
+      .filter((run) => run.date === date)
+      .flatMap((run) => run.phases.map((phase) => phase.startedAt))
+      .filter((at): at is string => at !== null)
+      .map((at) => new Date(at).getTime());
+    return {
+      date,
+      start: String(starts.length ? Math.min(...starts) : Number.MAX_SAFE_INTEGER).padStart(20, '0'),
+    };
+  };
+  const keyed = groups.map((group, index) => ({ group, index, ...keyOf(group) }));
+  const sign = order === 'asc' ? 1 : -1;
+  keyed.sort(
+    (a, b) =>
+      sign *
+        (a.date < b.date ? -1 : a.date > b.date ? 1 : a.start < b.start ? -1 : a.start > b.start ? 1 : 0) ||
+      a.index - b.index,
+  );
+  return keyed.map(({ group }) => group);
+}
+
 export function buildAgentsView(data: AgentsData, state: AgentsState, actions: AgentsActions) {
   const runs = data.overview.runs;
   const leadOf = (key: string): AgentRun | undefined => runs.find((run) => run.lead && run.key === key);
@@ -617,7 +650,7 @@ export function buildAgentsView(data: AgentsData, state: AgentsState, actions: A
     if (q && !`${r.key} ${r.title} ${pa}`.toLowerCase().includes(q)) return false;
     return (!f || r.date >= f) && (!t || r.date <= t);
   });
-  const groups: { parent: string | null; runs: AgentRun[] }[] = [];
+  const groups: { parent: string | null; lead?: AgentRun; runs: AgentRun[] }[] = [];
   const gIdx = new Map<string, number>();
   filtered.forEach((r) => {
     // A sub-task whose parent run is unknown is listed on its own.
@@ -629,9 +662,12 @@ export function buildAgentsView(data: AgentsData, state: AgentsState, actions: A
       gIdx.set(k, index);
       groups.push({ parent: pk, runs: [] });
     }
-    if (!r.lead) groups[index]?.runs.push(r);
+    if (r.lead) {
+      const lead = groups[index];
+      if (lead) lead.lead = r;
+    } else groups[index]?.runs.push(r);
   });
-  const shown = inDateOrder(groups, state.sort);
+  const shown = orderRunGroups(groups, state.sort);
   const rpg: PageInfo = paginate(shown.length, state.page, PAGE_SIZE);
   const setRange = (from: string, to: string): void => actions.setState({ from, to, page: 0 });
   const rc = { from: f, to: t, quick: quickRanges(data.now), onChange: setRange };

@@ -4,7 +4,7 @@ export interface SortOption<T extends string> {
   label: string;
 }
 
-/** Lists of past entries (runs, 1on1, daily logs, versions) arrive newest first; the user can flip them. */
+/** Lists of past entries (runs, 1on1, daily logs, versions) are shown newest first; the user can flip them. */
 export type DateOrder = 'desc' | 'asc';
 
 export const DATE_ORDER_OPTIONS: readonly SortOption<DateOrder>[] = [
@@ -12,7 +12,7 @@ export const DATE_ORDER_OPTIONS: readonly SortOption<DateOrder>[] = [
   { value: 'asc', label: 'Cũ nhất trước' },
 ];
 
-/** `items` newest first, as the server sends them, in the chosen order. */
+/** `items`, which the caller already holds newest first, in the chosen order. */
 export function inDateOrder<T>(items: readonly T[], order: DateOrder): T[] {
   return order === 'asc' ? [...items].reverse() : [...items];
 }

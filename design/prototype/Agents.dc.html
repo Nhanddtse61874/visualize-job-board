@@ -425,8 +425,15 @@ class Component extends DCLogic {
       return (!f || d >= f) && (!t || d <= t);
     });
     var groups = [], gIdx = {};
-    filtered.forEach(function (r) { var pk = r.parent || (r.lead ? r.key : null), k = pk || ('#' + r.id); if (!(k in gIdx)) { gIdx[k] = groups.length; groups.push({ parent: pk, runs: [] }); } if (!r.lead) groups[gIdx[k]].runs.push(r); });
-    if (st.sort === 'asc') groups.reverse();
+    filtered.forEach(function (r) { var pk = r.parent || (r.lead ? r.key : null), k = pk || ('#' + r.id); if (!(k in gIdx)) { gIdx[k] = groups.length; groups.push({ parent: pk, runs: [], all: [] }); } groups[gIdx[k]].all.push(r); if (!r.lead) groups[gIdx[k]].runs.push(r); });
+    // By (date, start of the group): newest first is date and start descending, oldest first the exact opposite. A group nothing has started on counts as the latest of its day.
+    groups.forEach(function (g, i) {
+      g.i = i; g.date = g.all.reduce(function (m, r) { var d = isoOf(r.date); return d > m ? d : m; }, '');
+      var starts = [];
+      g.all.forEach(function (r) { if (isoOf(r.date) === g.date) r.phases.forEach(function (p) { if (p.start) starts.push(p.start); }); });
+      g.start = starts.length ? starts.sort()[0] : '99:99';
+    });
+    groups.sort(function (x, y) { var c = x.date < y.date ? -1 : x.date > y.date ? 1 : x.start < y.start ? -1 : x.start > y.start ? 1 : 0; return (st.sort === 'asc' ? c : -c) || x.i - y.i; });
     var rpg = pager(groups.length, st.page, 5, function (i) { self.setState({ page: i }); });
     function setRange(a, b) { self.setState({ from: a, to: b, page: 0 }); }
     var Q = [['Hôm nay', '2026-11-20', '2026-11-20'], ['7 ngày', '2026-11-14', '2026-11-20'], ['Tháng này', '2026-11-01', '2026-11-30'], ['Tất cả', '', '']];
