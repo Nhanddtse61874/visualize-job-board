@@ -296,6 +296,10 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
         accepted =
           workMovedOn ||
           (last || later.some((other) => other !== null) ? reviewed() : !waitsForUser(session));
+      } else if (session && !last && !laterStarted && waitsForUser(session)) {
+        // Another phase stopped after this one (the user wrote to the Team Lead, say), but AIDD still waits in
+        // this session for the user's confirmation of the handoff, and no later phase has run since.
+        accepted = false;
       }
       const st = phaseStateOf(session, laterStarted, accepted);
       const kind = roleKindOf(agent.name);

@@ -403,6 +403,27 @@ describe('buildAiddRuns', () => {
     ]);
   });
 
+  it('keeps a phase waiting for the confirmation AIDD asked for although another phase stopped after it', () => {
+    const idle = { type: 'idle_prompt', message: '', at: at(20, 9, 5) };
+    const lead = session('PROJ-150 · Team Lead', at(20, 8, 0), { stoppedAt: at(20, 9, 20) });
+    const design = session('PROJ-150 · Design', at(20, 8, 30), {
+      stoppedAt: at(20, 9, 5),
+      notification: idle,
+    });
+    const run = runOf(build([lead, design]), 'PROJ-150');
+    expect(states(run)).toEqual(['waiting', 'waiting', 'pending', 'pending']);
+    expect(run.handoffs.map((handoff) => handoff.st)).toEqual(['done', 'waiting', 'pending']);
+    expect(activePhasesOf([run]).map((phase) => [phase.agent, phase.next])).toEqual([
+      ['Team Lead', null],
+      ['Design', 'Develop'],
+    ]);
+    expect(summarizeRuns([run]).waitingPhases).toBe(2);
+
+    // Once Develop has run since, the wait is over.
+    const develop = session('PROJ-150 · Develop', at(20, 9, 30), { turn: 'running' });
+    expect(states(runOf(build([lead, design, develop]), 'PROJ-150'))[1]).toBe('done');
+  });
+
   it('counts a plain "Giao cho agent" session of a sub-task as the work of a Team Lead moving on', () => {
     const lead = session('PROJ-140 · Team Lead', at(20, 7, 55), { stoppedAt: at(20, 8, 11) });
     const after = session('PROJ-142', at(20, 9, 0));
@@ -1144,6 +1165,41 @@ describe('real data', () => {
     expect(app.notifications.state().items.map((item) => [item.rule, item.title, item.body])).toEqual([
       ['nConfirm', 'AIDD chờ bạn xác nhận', 'PROJ-142 · Design xong, chờ bạn xác nhận bàn giao → Develop'],
       ['nDone', 'Phase hoàn thành', 'PROJ-142 · Design xong · bàn giao design.md'],
+    ]);
+  });
+
+  it('approves the phase that stopped last but refuses the one AIDD waits on in its session', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 20, 8, 0));
+    const { app, hook } = await withTeam();
+    const LEAD = '11111111-0000-4000-8000-000000000009';
+    const base = '/api/agent-runs/aidd%3APROJ-160/phases';
+    await hook(DESIGN, 'SessionStart', { source: 'startup', session_title: 'PROJ-160 · Design' });
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 5));
+    await hook(DESIGN, 'Stop', { last_assistant_message: 'Xong' });
+    await hook(DESIGN, 'Notification', { notification_type: 'idle_prompt', message: 'Claude is waiting' });
+    await hook(LEAD, 'SessionStart', { source: 'startup', session_title: 'PROJ-160 · Team Lead' });
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 20));
+    await hook(LEAD, 'Stop', { last_assistant_message: 'Đã rã việc' });
+
+    const run = runOf((await overviewOf(app)).runs, 'PROJ-160');
+    expect(states(run)).toEqual(['waiting', 'waiting', 'pending', 'pending']);
+
+    // The Design phase waits for AIDD's confirmation in its session.
+    const refused = await app.server.inject({ method: 'POST', url: `${base}/1/approve` });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json()).toMatchObject({
+      error: { message: 'AIDD đang chờ bạn xác nhận trong session, mở session để xác nhận' },
+    });
+    // The Team Lead stopped last: its result is the one to review.
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 30));
+    const approved = await app.server.inject({ method: 'POST', url: `${base}/0/approve` });
+    expect(approved.statusCode).toBe(200);
+    expect(states(runOf((approved.json() as AgentRunsOverview).runs, 'PROJ-160'))).toEqual([
+      'done',
+      'waiting',
+      'pending',
+      'pending',
     ]);
   });
 
