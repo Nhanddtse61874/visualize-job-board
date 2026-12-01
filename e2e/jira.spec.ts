@@ -56,7 +56,7 @@ test.describe('demo data', () => {
     await expect(context).toContainText('Lobby realtime v2');
     await expect(context.getByRole('link', { name: 'Mở PROJ-140 trong Jira' })).toHaveAttribute(
       'href',
-      //browse/PROJ-140$/,
+      /\/browse\/PROJ-140$/,
     );
     await expect(page.getByText('Hiện 2/')).toBeVisible();
 
