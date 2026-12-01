@@ -219,6 +219,44 @@ export class GradeService {
     return state;
   }
 
+  /**
+   * The scores the agent proposes: its answer is checked against the criteria, and the current scores are
+   * read again because the user may have changed them while the agent worked.
+   */
+  private proposalsOf(
+    output: EvaluateOutput,
+    criteria: GradeCriteria,
+    window: string[],
+  ): Record<string, GradeProposal> {
+    const allowed = requirementKeys(criteria, window);
+    const topics = this.topics(criteria);
+    const current = this.repo.scores()[ME_ID] ?? {};
+    const proposals: Record<string, GradeProposal> = {};
+    for (const entry of output.topics) {
+      if (!allowed.has(entry.topicId) || !topics.has(entry.topicId)) continue;
+      if (entry.score !== null && entry.score !== (current[entry.topicId]?.cur ?? null)) {
+        proposals[entry.topicId] = {
+          score: entry.score,
+          conf: `${entry.confidence}%`,
+          reason: entry.reason,
+        };
+      }
+    }
+    return proposals;
+  }
+
+  /** Once no proposal is left, no run waits for the user any more. */
+  private settleAnsweredRuns(): void {
+    if (Object.keys(this.repo.proposals(ME_ID)).length === 0) this.settleGradeRuns();
+  }
+
+  /** The runs whose score proposals still wait for the user; `except` is the run that holds the current ones. */
+  private settleGradeRuns(except?: string): void {
+    const waiting = this.ownRuns.waiting('grade').filter((run) => run.id !== except);
+    for (const run of waiting) this.ownRuns.settle(run.id);
+    if (except && Object.keys(this.repo.proposals(ME_ID)).length === 0) this.ownRuns.settle(except);
+  }
+
   private topics(criteria: GradeCriteria = this.options.criteria().criteria): Map<string, TopicInfo> {
     const out = new Map<string, TopicInfo>();
     for (const tab of GRADE_TAB_IDS)
@@ -358,16 +396,15 @@ export class GradeService {
       }),
       schema: evaluateSchema,
       readFrom: this.options.logsDir(),
+      // Score proposals wait for the user's "Chấp nhận"; the run waits with them.
+      awaitsUser: (answer) => Object.keys(this.proposalsOf(answer, criteria, window)).length > 0,
     });
 
     const known = this.sources.known();
     const allowed = requirementKeys(criteria, window);
     const topics = this.topics(criteria);
     const results: Record<string, GradeReqResult> = {};
-    const proposals: Record<string, GradeProposal> = {};
-    // The agent's answer is checked against the criteria; current scores are read again because
-    // the user may have changed them while the agent worked.
-    const current = this.repo.scores()[ME_ID] ?? {};
+    const proposals = this.proposalsOf(output, criteria, window);
     for (const entry of output.topics) {
       const keys = allowed.get(entry.topicId);
       if (!keys || !topics.has(entry.topicId)) continue;
@@ -375,16 +412,11 @@ export class GradeService {
         if (!keys.includes(requirement.key) || results[requirement.key]) continue;
         results[requirement.key] = this.checkedResult(requirement, known);
       }
-      if (entry.score !== null && entry.score !== (current[entry.topicId]?.cur ?? null)) {
-        proposals[entry.topicId] = {
-          score: entry.score,
-          conf: `${entry.confidence}%`,
-          reason: entry.reason,
-        };
-      }
     }
     for (const [key, result] of Object.entries(results)) this.repo.setResult(ME_ID, period.id, key, result);
     this.repo.replaceProposals(ME_ID, proposals);
+    // The new proposals replace the old ones: an earlier run no longer waits for anything.
+    this.settleGradeRuns(run.id);
 
     const now = this.clock.now();
     const file = this.logs.write({
@@ -467,11 +499,13 @@ export class GradeService {
     if (!proposal) throw new GradeError('Không còn đề xuất này', 404);
     this.repo.setScore(ME_ID, topicId, { cur: proposal.score });
     this.repo.removeProposal(ME_ID, topicId);
+    this.settleAnsweredRuns();
     return this.changed();
   }
 
   dismissProposal(topicId: string): GradeState {
     this.repo.removeProposal(ME_ID, topicId);
+    this.settleAnsweredRuns();
     return this.changed();
   }
 
@@ -479,6 +513,7 @@ export class GradeService {
     for (const [topicId, proposal] of Object.entries(this.repo.proposals(ME_ID)))
       this.repo.setScore(ME_ID, topicId, { cur: proposal.score });
     this.repo.replaceProposals(ME_ID, {});
+    this.settleAnsweredRuns();
     return this.changed();
   }
 

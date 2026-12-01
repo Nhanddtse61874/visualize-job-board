@@ -471,6 +471,7 @@ export class TasksPlanService {
       by: null,
       changes: [],
     };
+    this.releaseProposalRun(taskId);
     this.store.transaction(() => {
       this.store.insertLog(log);
       this.store.deleteProposal(taskId);
@@ -487,6 +488,7 @@ export class TasksPlanService {
       this.addRow('P', item.text.replace(/^Chu kỳ \d+:\s*/, '')),
     );
     if (!rows.length) rows.push(this.addRow('P', ''));
+    this.releaseProposalRun(taskId);
     this.store.putProposal({
       taskId,
       id: randomUUID(),
@@ -522,6 +524,7 @@ export class TasksPlanService {
     if (!log) throw new TaskError('Không tìm thấy nhật ký của đề xuất', 404);
     if (this.running.has(taskId)) throw new TaskError('Planner đang đọc nhật ký trước đó', 400);
     if (!this.deps.agents.isEnabled('planner')) throw new AgentDisabledError('planner');
+    this.releaseProposalRun(taskId);
     this.store.deleteProposal(taskId);
     this.startProposal(taskId, log);
     return this.changed();
@@ -530,6 +533,7 @@ export class TasksPlanService {
   /** "Bỏ đề xuất": the proposal goes away, the daily log stays. */
   dismissProposal(taskId: string): TasksBoard {
     this.proposalOf(taskId);
+    this.releaseProposalRun(taskId, 'Bạn đã bỏ đề xuất');
     this.store.deleteProposal(taskId);
     return this.changed();
   }
@@ -584,11 +588,18 @@ export class TasksPlanService {
         result.file ? [`${result.file} (v${result.version})`] : [],
         `Bạn đã duyệt · plan v${result.version}`,
       );
+      this.deps.ownRuns.settle(proposal.runId);
     }
     return this.changed();
   }
 
   // ---- Internals -----------------------------------------------------------------------------------
+
+  /** The proposal of a task goes away: the Planner run behind it no longer waits for the user. */
+  private releaseProposalRun(taskId: string, end?: string): void {
+    const runId = this.store.proposal(taskId)?.runId;
+    if (runId) this.deps.ownRuns.settle(runId, end);
+  }
 
   private applyRow(plan: StoredPlan, row: ProposalRow, changes: string[]): void {
     const text = row.text.trim();
@@ -708,21 +719,31 @@ export class TasksPlanService {
       schema: plannerProposalSchema,
       // The Planner of a task keeps its session, so it remembers its earlier proposals for that task.
       session: { key: `planner:${taskId}` },
+      // Its proposal waits for the user's approval ("Chờ bạn duyệt") until they apply or drop it.
+      awaitsUser: () => true,
     });
-    if (this.running.get(taskId) !== log.id) return;
-    this.store.putProposal({
-      taskId,
-      id: randomUUID(),
-      logId: log.id,
-      base: input.version,
-      logText: log.text,
-      rows: this.rowsOf(input, output),
-      phaseTo: output.phaseTo && output.phaseTo !== input.phase ? output.phaseTo : null,
-      includePhase: true,
-      newCycle: false,
-      session: PLANNER,
-      runId: run.id,
-    });
+    if (this.running.get(taskId) !== log.id) {
+      this.deps.ownRuns.settle(run.id);
+      return;
+    }
+    try {
+      this.store.putProposal({
+        taskId,
+        id: randomUUID(),
+        logId: log.id,
+        base: input.version,
+        logText: log.text,
+        rows: this.rowsOf(input, output),
+        phaseTo: output.phaseTo && output.phaseTo !== input.phase ? output.phaseTo : null,
+        includePhase: true,
+        newCycle: false,
+        session: PLANNER,
+        runId: run.id,
+      });
+    } catch (error) {
+      this.deps.ownRuns.settle(run.id);
+      throw error;
+    }
   }
 
   private plannerInput(taskId: string, log: StoredLog): PlannerInput {

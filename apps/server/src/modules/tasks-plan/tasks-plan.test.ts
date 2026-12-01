@@ -318,7 +318,9 @@ describe('daily log and the Planner proposal', () => {
       kind: 'plan',
       job: 'Giảm thời gian vào lobby',
       title: `Giảm thời gian vào lobby · đề xuất từ nhật ký ${formatDayMonth(today)}`,
-      status: 'done',
+      // The proposal waits for the user's approval, and so does the run.
+      status: 'waiting',
+      end: 'Chờ bạn duyệt',
     });
   });
 
@@ -400,6 +402,41 @@ describe('daily log and the Planner proposal', () => {
     expect(undone).toMatchObject({ version: 3, phase: 'P' });
     expect(undone?.pdca.D).toEqual([]);
     expect(undone?.logs).toHaveLength(1);
+  });
+
+  it('keeps the Planner run waiting while its proposal waits, and settles it when the proposal goes', async () => {
+    const { app, call, task, withPlan } = await start();
+    const runs = () => app.ownRuns.list().map((run) => [run.status, run.end]);
+
+    // Waiting for the user's approval while the proposal is there.
+    const first = await withPlan();
+    await call('POST', `/api/tasks/${first}/logs`, { text: LOG });
+    await app.tasks.idle();
+    expect(runs()).toEqual([['waiting', 'Chờ bạn duyệt']]);
+
+    // "Bỏ đề xuất": done, and says so.
+    await call('DELETE', `/api/tasks/${first}/proposal`);
+    expect(runs()).toEqual([['done', 'Bạn đã bỏ đề xuất']]);
+
+    // "Làm mới đề xuất": the old run is done, the new one waits.
+    await call('POST', `/api/tasks/${first}/logs`, { text: `${LOG} (2)` });
+    await app.tasks.idle();
+    await call('POST', `/api/tasks/${first}/proposal/refresh`);
+    await app.tasks.idle();
+    expect(runs().map(([status]) => status)).toEqual(['waiting', 'done', 'done']);
+
+    // A new daily log replaces the proposal: the run of the old one is done.
+    await call('POST', `/api/tasks/${first}/logs`, { text: `${LOG} (3)` });
+    await app.tasks.idle();
+    expect(runs().map(([status]) => status)).toEqual(['waiting', 'done', 'done', 'done']);
+
+    // Applying it finishes the run with its outcome.
+    await call('POST', `/api/tasks/${first}/proposal/apply`, draftOf(await task(first)));
+    expect(app.ownRuns.list()[0]).toMatchObject({
+      status: 'done',
+      end: expect.stringMatching(/^Bạn đã duyệt/),
+    });
+    expect(app.ownRuns.waiting('plan')).toEqual([]);
   });
 
   it('marks a proposal stale when the plan moved on, and refreshes it', async () => {

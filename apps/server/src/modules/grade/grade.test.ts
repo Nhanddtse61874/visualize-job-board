@@ -166,7 +166,8 @@ describe('demo mode', () => {
     expect(runs[0]).toMatchObject({
       agent: 'supervisor',
       kind: 'grade',
-      status: 'done',
+      // Its score proposals wait for the user's "Chấp nhận".
+      status: 'waiting',
       outputs: ['grade_eval_FY2026_2nd_toi_20261120.md'],
       end: 'Kết quả đánh giá',
     });
@@ -183,6 +184,8 @@ describe('demo mode', () => {
     expect(next.members[0]?.scores.p2?.cur).toBe(4);
     expect(next.evaluation.proposals).toEqual({});
     expect((await call(app, 'POST', '/api/grade/proposals/o1/accept')).status).toBe(404);
+    // Nothing is left to accept: the run is done.
+    expect(app.ownRuns.list().find((run) => run.title.endsWith('lần #4'))?.status).toBe('done');
   });
 
   it('answers in a thread and maps the described activity only when asked', async () => {
@@ -608,11 +611,45 @@ describe('evaluation on real data', () => {
     expect(existsSync(path.join(home, 'logs', 'grade', logName))).toBe(true);
     expect(app.ownRuns.list()[0]).toMatchObject({
       title: `Đánh giá grade roles ${state.period.id} · lần #1`,
-      status: 'done',
+      status: 'waiting',
       outputs: [logName],
       end: 'Kết quả đánh giá',
       costUsd: 1.5,
     });
+  });
+
+  it('keeps the run waiting while score proposals wait, and settles it when a new run replaces them or none is left', async () => {
+    const { app, llm } = await start();
+    await call(app, 'PUT', '/api/grade/members/me/scores/o1', { cur: 3, target: 4 });
+    const answer = (score: number) => ({
+      output: { topics: [{ topicId: 'o1', score, confidence: 70, reason: 'x', requirements: [] }] },
+      costUsd: 1,
+      tokens: 1000,
+      durationMs: 1000,
+      contextPercent: 5,
+    });
+    const statuses = () => app.ownRuns.list().map((run) => run.status);
+
+    llm.register('supervisor.evaluate', () => answer(4));
+    await call(app, 'POST', '/api/grade/evaluate');
+    await app.grade.idle();
+    expect(statuses()).toEqual(['waiting']);
+
+    // A new run replaces the proposals: the earlier run has nothing left to wait for.
+    llm.register('supervisor.evaluate', () => answer(5));
+    await call(app, 'POST', '/api/grade/evaluate');
+    await app.grade.idle();
+    expect(statuses()).toEqual(['waiting', 'done']);
+
+    // Dismissing the last proposal settles the run.
+    await call(app, 'POST', '/api/grade/proposals/o1/dismiss');
+    expect(statuses()).toEqual(['done', 'done']);
+
+    // An answer that proposes nothing leaves nothing to wait for.
+    llm.register('supervisor.evaluate', () => answer(3));
+    await call(app, 'POST', '/api/grade/evaluate');
+    await app.grade.idle();
+    expect(statuses()).toEqual(['done', 'done', 'done']);
   });
 
   it('a failed run leaves scores, results and the run number as they were', async () => {

@@ -153,14 +153,19 @@ export class OwnRunsService {
     return run;
   }
 
-  finish(id: string, result: FinishRunInput): OwnRun {
+  /**
+   * The agent answered. `waiting`: its proposal waits for the user to accept it (a Planner plan update,
+   * a Supervisor score) and the run stays open until `settle`.
+   */
+  finish(id: string, result: FinishRunInput, status: 'done' | 'waiting' = 'done'): OwnRun {
     this.db
       .get()
       .prepare(
-        `UPDATE own_runs SET status = 'done', duration_ms = ?, tokens = ?, cost_usd = ?, context_percent = ?,
+        `UPDATE own_runs SET status = ?, duration_ms = ?, tokens = ?, cost_usd = ?, context_percent = ?,
            session_id = ?, outputs = ?, end_text = ? WHERE id = ?`,
       )
       .run(
+        status,
         result.durationMs,
         result.tokens,
         result.costUsd,
@@ -171,6 +176,22 @@ export class OwnRunsService {
         id,
       );
     return this.after(id);
+  }
+
+  /** The user dealt with the proposal of a run that was waiting for them; `end` replaces the END text when given. */
+  settle(id: string, end?: string): OwnRun | null {
+    const run = this.get(id);
+    if (!run || run.status !== 'waiting') return run;
+    this.db
+      .get()
+      .prepare(`UPDATE own_runs SET status = 'done', end_text = ? WHERE id = ?`)
+      .run(end ?? run.end, id);
+    return this.after(id);
+  }
+
+  /** Runs whose proposal waits for the user, newest first. */
+  waiting(kind: OwnRunKind): OwnRun[] {
+    return this.list().filter((run) => run.kind === kind && run.status === 'waiting');
   }
 
   /** Marks a finished run as running again: the next answer of a continued session is added to it. */
