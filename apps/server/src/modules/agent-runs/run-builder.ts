@@ -136,10 +136,6 @@ function subtaskSummary(agentKeys: readonly string[], manualKeys: readonly strin
   return `${all.length} sub-task Jira: ${names.join(', ')}`;
 }
 
-/**
- * `other` ran a turn after `session` last stopped: it works now, it started later or it stopped later. A
- * session that was only resumed to be looked at (a read-only `claude --resume`) did not.
- */
 /** The first moment `other` showed it ran after `session` stopped (ISO), when it did. */
 function firstRunAfter(session: SessionInfo, other: SessionInfo): string | null {
   if (other.id === session.id) return null;
@@ -149,6 +145,10 @@ function firstRunAfter(session: SessionInfo, other: SessionInfo): string | null 
   return other.turn === 'running' ? other.updatedAt : null;
 }
 
+/**
+ * `other` ran a turn after `session` last stopped: it works now, it started later or it stopped later. A
+ * session that was only resumed to be looked at (a read-only `claude --resume`) did not.
+ */
 function ranAfter(session: SessionInfo, other: SessionInfo): boolean {
   if (other.id === session.id) return false;
   const stop = Date.parse(stopOf(session));

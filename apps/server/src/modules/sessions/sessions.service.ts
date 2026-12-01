@@ -575,10 +575,6 @@ export class SessionsService {
   }
 
   /**
-   * Sends a message into the session. The answer arrives in the background; the returned chat
-   * already shows the message.
-   */
-  /**
    * The agent answered a message of the dashboard ("Nhắn cho agent"). That is a turn of its own, so the
    * session stops again with a new stop time and its result asks for review again, even when the hooks of
    * that turn never reached the dashboard. A stop a hook reported after the message was sent is kept; a
@@ -610,6 +606,10 @@ export class SessionsService {
     }
   }
 
+  /**
+   * Sends a message into the session. The answer arrives in the background; the returned chat
+   * already shows the message.
+   */
   send(id: string, text: string): SessionChatMessage[] {
     const row = this.require(id);
     const message = text.trim();

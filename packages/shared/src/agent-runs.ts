@@ -1,13 +1,13 @@
 /** Data of the screen "Agent & phase" (design/prototype/Agents.dc.html) and of its later consumers. */
 
+/** Plugin name of the dashboard's own agents (Supervisor, Scribe, Planner, Assistant). */
+export const OWN_PLUGIN = 'dev-cockpit';
+
 /**
  * `waiting`: the agent stopped and its result waits for the user: their review on the dashboard (last
  * phase, a single-session run, a proposal of the Planner or Supervisor), or AIDD's confirmation in the
  * session (`handoffs[i].st === 'waiting'`).
  */
-/** Plugin name of the dashboard's own agents (Supervisor, Scribe, Planner, Assistant). */
-export const OWN_PLUGIN = 'dev-cockpit';
-
 export type PhaseState = 'done' | 'waiting' | 'running' | 'failed' | 'pending' | 'skipped';
 export type HandoffState = 'done' | 'waiting' | 'pending' | 'skip';
 /** State of a whole run, worst first: waiting for the user, failed, running, not started, done. */

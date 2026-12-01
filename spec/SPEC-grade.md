@@ -68,5 +68,4 @@ Mọi việc của agent chạy nền; màn hình nhận kết quả qua sự ki
 ## Còn phải nối / để sau
 
 - Đọc plan trực tiếp từ module `tasks-plan` thay vì từ file `.md` trong mục `plan`.
-- Dọn `SystemBridge.openPath`: không còn nơi nào gọi sau khi bỏ nút "Mở file tiêu chí".
 - Hiện lỗi của agent ngay trên màn hình (design chưa có).
