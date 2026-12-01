@@ -2,6 +2,7 @@ import type { Meeting, MeetingDetail, MeetingLog, MeetingsOverview } from '@dev-
 import type { ChangeEvent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  meetingsListUrl,
   buildMeetingsView,
   currentWeekStart,
   type MeetingsActions,
@@ -570,6 +571,27 @@ describe('list', () => {
     });
     v.sort.onChange('desc');
     expect(act.setUi).toHaveBeenLastCalledWith({ sort: 'desc', page: null });
+  });
+
+  it('keeps the page the user chose on a reload and reopens the default page when the list changes', () => {
+    const url = (ui: Partial<MeetingsUi>) =>
+      meetingsListUrl({ filter: 'all', sort: 'asc', page: null, q: '', from: '', to: '', ...ui });
+    expect(url({})).toBe('/api/meetings?filter=all&sort=asc&size=8');
+    // A realtime event reloads the same URL: the chosen page stays.
+    const { v, act } = build({ ui: { page: 2 } });
+    v.goPage(1);
+    expect(act.setUi).toHaveBeenLastCalledWith({ page: 1 });
+    expect(url({ page: 1 })).toBe('/api/meetings?filter=all&sort=asc&size=8&page=1');
+    expect(url({ page: 1 })).toBe(url({ page: 1 }));
+    // Filter, sort and search patches carry `page: null`, so the page is left out of the URL again.
+    v.pickFilter('done');
+    v.sort.onChange('desc');
+    v.onQ({ target: { value: 'sprint' } } as never);
+    for (const [call] of vi.mocked(act.setUi).mock.calls.slice(-3)) {
+      expect(call).toMatchObject({ page: null });
+      expect(url({ page: 2, ...call })).not.toContain('page=');
+    }
+    expect(url({ sort: 'desc', page: null })).toBe('/api/meetings?filter=all&sort=desc&size=8');
   });
 
   it('the banner button shows the first failed meeting, its week and the "Cần xử lý" tab', () => {

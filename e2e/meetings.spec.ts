@@ -530,4 +530,23 @@ test.describe('real data', () => {
       page.getByRole('navigation', { name: 'Điều hướng chính' }).getByRole('link', { name: 'Lịch họp' }),
     ).toHaveText('Lịch họp');
   });
+
+  test('the sort is sent to the server and the screen follows it (no meetings can be seeded without a calendar)', async ({
+    page,
+  }) => {
+    await page.goto(`${real.url}/meetings`);
+    await expect(list(page).getByLabel('Sắp xếp')).toHaveValue('asc');
+    const listRequest = page.waitForRequest((request) => {
+      const url = new URL(request.url());
+      return url.pathname === '/api/meetings' && url.searchParams.get('sort') === 'desc';
+    });
+    await list(page).getByLabel('Sắp xếp').selectOption('desc');
+    const url = new URL((await listRequest).url());
+    // Changing the order asks for the page that starts at today: no page in the request.
+    expect(url.searchParams.has('page')).toBe(false);
+    await expect(list(page).getByLabel('Sắp xếp')).toHaveValue('desc');
+    const answer = await page.request.get(`${real.url}/api/meetings?sort=desc`);
+    expect(await answer.json()).toMatchObject({ total: 0, page: 0, pages: 1, start: 0, items: [] });
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
 });

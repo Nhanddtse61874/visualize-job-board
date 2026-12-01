@@ -182,6 +182,56 @@ const get = async <T>(app: App, url: string): Promise<T> =>
   (await app.server.inject({ method: 'GET', url })).json() as T;
 
 describe('calendar → meetings', () => {
+  const RANGE = { from: new Date(2026, 9, 1), to: new Date(2027, 3, 1) };
+  const stamp = (year: number, month: number, day: number, hour: number): string =>
+    new Date(year, month - 1, day, hour).toISOString();
+  const meeting = (id: string, year: number, month: number, day: number) =>
+    event(id, `Họp ${id}`, stamp(year, month, day, 10), stamp(year, month, day, 11));
+  const idsOf = (page: { items: { id: string }[] }): string[] => page.items.map((item) => item.id);
+
+  it('opens a list of only future meetings on the ones nearest to today, whichever way it is sorted', () => {
+    const h = harness();
+    h.meetings.applyCalendar(
+      [meeting('f1', 2026, 11, 25), meeting('f2', 2026, 11, 26), meeting('f3', 2026, 11, 27)],
+      RANGE,
+    );
+    const latest = h.meetings.list({ sort: 'desc', size: 2 });
+    expect(latest).toMatchObject({ page: 1, pages: 2, start: 1 });
+    expect(idsOf(latest)).toEqual(['f2', 'f1']);
+    expect(idsOf(h.meetings.list({ sort: 'desc', size: 2, page: 0 }))).toEqual(['f3']);
+    // Earliest first: nothing is past, so the list opens on its first page.
+    expect(h.meetings.list({ sort: 'asc', size: 2 })).toMatchObject({ page: 0, start: 0 });
+  });
+
+  it('opens a list of only past meetings on the last ones, earliest first', () => {
+    const h = harness();
+    h.meetings.applyCalendar(
+      [meeting('p1', 2026, 11, 2), meeting('p2', 2026, 11, 3), meeting('p3', 2026, 11, 4)],
+      RANGE,
+    );
+    const earliest = h.meetings.list({ sort: 'asc', size: 2 });
+    expect(idsOf(earliest)).toEqual(['p2', 'p3']);
+    expect(h.meetings.list({ sort: 'desc', size: 2 })).toMatchObject({ page: 0, start: 0 });
+  });
+
+  it('orders across the new year and anchors on a clock that is not the demo one', () => {
+    const h = harness({ now: new Date(2026, 11, 30, 10, 0) });
+    h.meetings.applyCalendar(
+      [
+        meeting('d28', 2026, 12, 28),
+        meeting('d30', 2026, 12, 30),
+        meeting('j05', 2027, 1, 5),
+        meeting('j06', 2027, 1, 6),
+      ],
+      RANGE,
+    );
+    expect(idsOf(h.meetings.list({ sort: 'asc', size: 4 }))).toEqual(['d28', 'd30', 'j05', 'j06']);
+    expect(idsOf(h.meetings.list({ sort: 'desc', size: 4 }))).toEqual(['j06', 'j05', 'd30', 'd28']);
+    // Earliest first opens on the first meeting of today, latest first on the first one of today or before.
+    expect(idsOf(h.meetings.list({ sort: 'asc', size: 2 }))).toEqual(['d30', 'j05']);
+    expect(idsOf(h.meetings.list({ sort: 'desc', size: 2 }))).toEqual(['d30', 'd28']);
+  });
+
   it('stores meetings only, held or upcoming by the clock, with the kind read from the title', () => {
     const h = harness();
     h.meetings.applyCalendar(

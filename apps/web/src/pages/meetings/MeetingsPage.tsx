@@ -15,9 +15,9 @@ import { useResource } from '../../lib/use-resource';
 import { MeetingsContent } from './MeetingsContent';
 import {
   MAX_UPLOAD_BYTES,
-  PAGE_SIZE,
   buildMeetingsView,
   currentWeekStart,
+  meetingsListUrl,
   type MeetingsActions,
   type MeetingsUi,
 } from './meetings.view';
@@ -120,14 +120,11 @@ export function MeetingsPage() {
   const overview = useResource('/api/meetings/overview', 'meetings.changed');
   const selectedId = ui.selected ?? overview.data?.focusId ?? null;
 
-  const listUrl = useMemo(() => {
-    const query = new URLSearchParams({ filter: ui.filter, sort: ui.sort, size: String(PAGE_SIZE) });
-    if (ui.page !== null) query.set('page', String(ui.page));
-    if (ui.q.trim()) query.set('q', ui.q.trim());
-    if (ui.from) query.set('from', ui.from);
-    if (ui.to) query.set('to', ui.to);
-    return `/api/meetings?${query.toString()}`;
-  }, [ui.filter, ui.sort, ui.page, ui.q, ui.from, ui.to]);
+  const listUrl = useMemo(
+    () =>
+      meetingsListUrl({ filter: ui.filter, sort: ui.sort, page: ui.page, q: ui.q, from: ui.from, to: ui.to }),
+    [ui.filter, ui.sort, ui.page, ui.q, ui.from, ui.to],
+  );
 
   const week = useMeetingsQuery<Meeting[]>(`/api/meetings/week?start=${weekStart}`);
   const list = useMeetingsQuery<MeetingsListPage>(listUrl);

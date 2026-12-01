@@ -71,6 +71,21 @@ export interface MeetingsActions {
 }
 
 export const PAGE_SIZE = 8;
+
+/**
+ * URL of the list for what the user chose. Without a chosen page the server picks the one that starts at today, so a
+ * realtime reload keeps the page the user opened and changing the filter, the sort or the search goes back to today's.
+ */
+export function meetingsListUrl(
+  ui: Pick<MeetingsUi, 'filter' | 'sort' | 'page' | 'q' | 'from' | 'to'>,
+): string {
+  const query = new URLSearchParams({ filter: ui.filter, sort: ui.sort, size: String(PAGE_SIZE) });
+  if (ui.page !== null) query.set('page', String(ui.page));
+  if (ui.q.trim()) query.set('q', ui.q.trim());
+  if (ui.from) query.set('from', ui.from);
+  if (ui.to) query.set('to', ui.to);
+  return `/api/meetings?${query.toString()}`;
+}
 /** Largest transcript file the server accepts. */
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const HPX = 48;
