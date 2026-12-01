@@ -364,6 +364,7 @@ Module &amp; cài đặt</a>
 </div>
 </sc-if>
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Sắp xếp<select value="{{osort.value}}" onChange="{{osort.onChange}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; box-sizing: border-box"><sc-for list="{{osort.options}}" as="so" hint-placeholder-count="2"><option value="{{so.value}}">{{so.label}}</option></sc-for></select></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Từ ngày<input type="date" value="{{orc.from}}" onChange="{{orc.onFrom}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Đến ngày<input type="date" value="{{orc.to}}" onChange="{{orc.onTo}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <sc-for list="{{orc.quick}}" as="qk" hint-placeholder-count="4"><button type="button" onClick="{{qk.pick}}" aria-pressed="{{qk.pressed}}" style="{{qk.style}}">{{qk.label}}</button></sc-for>
@@ -674,7 +675,7 @@ class Component extends DCLogic {
     this.state = {
       member: 'me', tab: 'org', topic: { org: 'o1', prod: 'p1' }, running: false, runNo: 3, ranAt: '18/11 21:30',
       showPrinciple: false, showAddMember: false, newName: '', newTrack: 'Dev', newLevel: 'PE2', seq: 10,
-      openEv: null, openThread: null, threadText: '', threads: {}, mapped: {}, proposals: {}, extract: null, windows: {}, ooPage: 0, navOpen: false,
+      openEv: null, openThread: null, threadText: '', threads: {}, mapped: {}, proposals: {}, extract: null, windows: {}, ooPage: 0, ooSort: 'desc', navOpen: false,
       linkPeriod: 'FY2026_2nd', selAct: 'a5', selStep: null, pickStep: null, addType: 'plan', showAdd: false, gSel: null, showSources: false,
       links: (function () {
         function s(id, phase, text, cite, topic) { return { id: id, phase: phase, text: text, cite: cite, topic: topic || null }; }
@@ -1106,14 +1107,16 @@ class Component extends DCLogic {
     var folders = Object.keys(st.folders).map(function (k) { return { name: k, count: String(st.folders[k]), style: 'display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:8px;font-size:12px;font-family:JetBrains Mono,monospace;color:' + TC[k] + ';background:' + hexA(TC[k], 0.10) + ';border:1px solid ' + hexA(TC[k], 0.3) }; });
 
     var orr = rangeCtl(oo, function (x) { return x.date; }, 'ooFrom', 'ooTo', 'ooPage');
-    var opg = pager(orr.items.length, st.ooPage, 2, function (i) { self.setState({ ooPage: i }); });
-    var lightOO = orr.items.slice(opg.start, opg.end).map(function (x, j) {
-      var i = opg.start + j;
+    var oItems = orr.items.slice(), oNewest = oItems[0];
+    if (st.ooSort === 'asc') oItems.reverse();
+    var opg = pager(oItems.length, st.ooPage, 2, function (i) { self.setState({ ooPage: i }); });
+    var lightOO = oItems.slice(opg.start, opg.end).map(function (x) {
+      var top = x === oNewest;
       var RS = { done: ['Xong', '#5FD49C'], active: ['Đang làm', '#7FB2FF'], todo: ['Chưa làm', '#FF8F8F'] };
       return {
         date: x.date, file: x.file, next: x.next, notes: x.notes,
         review: x.review.map(function (r) { var s = RS[r[1]]; return { text: r[0], label: s[0], pillStyle: 'font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;flex-shrink:0;color:' + s[1] + ';background:' + hexA(s[1], 0.15) }; }),
-        dotStyle: 'position:relative;z-index:1;width:12px;height:12px;margin-top:14px;border-radius:50%;flex-shrink:0;box-sizing:border-box;background:#14161D;border:2px solid ' + (i === 0 ? member.color : '#4A5160') + (i === 0 ? ';box-shadow:0 0 0 3px ' + hexA(member.color, 0.25) : '')
+        dotStyle: 'position:relative;z-index:1;width:12px;height:12px;margin-top:14px;border-radius:50%;flex-shrink:0;box-sizing:border-box;background:#14161D;border:2px solid ' + (top ? member.color : '#4A5160') + (top ? ';box-shadow:0 0 0 3px ' + hexA(member.color, 0.25) : '')
       };
     });
     var EX = st.extract;
@@ -1137,7 +1140,7 @@ class Component extends DCLogic {
             notes: on.filter(function (x) { return x.kind === 'Lưu ý'; }).map(function (x) { return x.text; }) };
           var os = clone(self.state.oneOnOnes);
           os[member.id] = [entry].concat(os[member.id] || []);
-          self.setState({ oneOnOnes: os, extract: null, ooPage: 0 });
+          self.setState({ oneOnOnes: os, extract: null, ooPage: self.state.ooSort === 'asc' ? 9999 : 0 });
         },
         dismiss: function () { self.setState({ extract: null }); }
       };
@@ -1407,7 +1410,8 @@ class Component extends DCLogic {
         var s = clone(self.state.scores); s[id] = { org: {}, prod: {} };
         self.setState({ members: ms, scores: s, member: id, showAddMember: false, newName: '', seq: self.state.seq + 1 });
       },
-      lightName: member.name, oneOnOnes: lightOO, opg: opg, orc: orr.ctl, noOneOnOne: !isMe && oo.length === 0,
+      lightName: member.name, oneOnOnes: lightOO, opg: opg, orc: orr.ctl,
+      osort: { value: st.ooSort, options: [{ value: 'desc', label: 'Mới nhất trước' }, { value: 'asc', label: 'Cũ nhất trước' }], onChange: function (e) { self.setState({ ooSort: e.target.value, ooPage: 0 }); } }, noOneOnOne: !isMe && oo.length === 0,
       hasExtract: !!(EX && EX.member === member.id), ex: ex,
       extract: function () {
         var prev = (self.state.oneOnOnes[member.id] || [])[0];

@@ -84,6 +84,7 @@ Module &amp; cài đặt</a>
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px">
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Tìm<input type="search" value="{{q}}" onChange="{{onQ}}" placeholder="PROJ-142, lobby…" style="height: 32px; width: 170px; padding: 0 8px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Sắp xếp<select value="{{rsort.value}}" onChange="{{rsort.onChange}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; box-sizing: border-box"><sc-for list="{{rsort.options}}" as="so" hint-placeholder-count="2"><option value="{{so.value}}">{{so.label}}</option></sc-for></select></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Từ ngày<input type="date" value="{{rc.from}}" onChange="{{rc.onFrom}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Đến ngày<input type="date" value="{{rc.to}}" onChange="{{rc.onTo}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <sc-for list="{{rc.quick}}" as="qk" hint-placeholder-count="4"><button type="button" onClick="{{qk.pick}}" aria-pressed="{{qk.pressed}}" style="{{qk.style}}">{{qk.label}}</button></sc-for>
@@ -308,7 +309,7 @@ class Component extends DCLogic {
     function ph(role, st, o) { return Object.assign({ role: role, st: st, start: '', time: '—', tokens: '—', cost: '—', ctx: 0, rounds: 1, out: [] }, o || {}); }
     function ho(st, at, files) { return { st: st, at: at || '', files: files || [] }; }
     this.state = {
-      run: 'r1', phase: 1, tab: 'chat', draft: '', extra: {}, q: '', from: '', to: '', page: 0, navOpen: false, collapsed: {},
+      run: 'r1', phase: 1, tab: 'chat', draft: '', extra: {}, q: '', from: '', to: '', page: 0, sort: 'desc', navOpen: false, collapsed: {},
       runs: [
         { id: 'p140', lead: true, team: 'Team Game', plugin: 'aidd-game', key: 'PROJ-140', title: 'Lobby realtime v2', type: 'Story', date: '20/11', end: 'Rã thành 4 sub-task', doneAt: '08:11',
           phases: [ph('lead', 'done', { start: '07:55', time: '16m', tokens: '120k', cost: '$1.15', ctx: 21, out: ['requirement.md', 'tasks.md', '4 sub-task Jira: PROJ-142, 147, 149, 152'] })], handoffs: [] },
@@ -423,6 +424,7 @@ class Component extends DCLogic {
     });
     var groups = [], gIdx = {};
     filtered.forEach(function (r) { var pk = r.parent || (r.lead ? r.key : null), k = pk || ('#' + r.id); if (!(k in gIdx)) { gIdx[k] = groups.length; groups.push({ parent: pk, runs: [] }); } if (!r.lead) groups[gIdx[k]].runs.push(r); });
+    if (st.sort === 'asc') groups.reverse();
     var rpg = pager(groups.length, st.page, 5, function (i) { self.setState({ page: i }); });
     function setRange(a, b) { self.setState({ from: a, to: b, page: 0 }); }
     var Q = [['Hôm nay', '2026-11-20', '2026-11-20'], ['7 ngày', '2026-11-14', '2026-11-20'], ['Tháng này', '2026-11-01', '2026-11-30'], ['Tất cả', '', '']];
@@ -650,6 +652,7 @@ class Component extends DCLogic {
     return {
       activeRuns: String(counts.phases), roster: roster, kpis: kpis, legend: legend,
       runCount: String(st.runs.length), runRows: runRows, noRuns: filtered.length === 0, rpg: rpg, rc: rc, q: st.q,
+      rsort: { value: st.sort, options: [{ value: 'desc', label: 'Mới nhất trước' }, { value: 'asc', label: 'Cũ nhất trước' }], onChange: function (e) { self.setState({ sort: e.target.value, page: 0 }); } },
       onQ: function (e) { self.setState({ q: e.target.value, page: 0 }); },
       run: { hasParent: !!(R.parent || R.lead), parentKey: R.parent || (R.lead ? R.key : ''), parentTitle: R.parent ? leadOf(R.parent).title : R.title,
         sibs: (R.parent || R.lead) ? st.runs.filter(function (x) { var k = R.parent || R.key; return x.parent === k || (x.lead && x.key === k); }).map(function (x) { var s = runStatus(x), on = x.id === R.id; return { key: x.lead ? x.key + ' · Team Lead' : x.key, label: x.title + ' · ' + curPhaseLabel(x), pressed: on ? 'true' : 'false', pick: function () { pickRun(x.id); }, dotStyle: 'width:7px;height:7px;border-radius:50%;background:' + S[s].c, style: 'display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;font:inherit;font-size:11px;font-weight:600;font-family:\'JetBrains Mono\',monospace;cursor:pointer;' + (on ? 'background:rgba(91,155,255,0.16);color:#9CC2FF;border:1px solid rgba(91,155,255,0.55)' : 'background:#161920;color:#C9CED8;border:1px solid #2A2F3A') }; }) : [],

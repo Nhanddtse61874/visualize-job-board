@@ -72,11 +72,17 @@ Chỉ lưu trên máy · SQLite local</span>
 <div style="display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start">
 
 <section aria-labelledby="groups-title" style="flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
-<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px">
 <h2 id="groups-title" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #8A93A2">Group &amp; task</h2>
+<div style="display: flex; align-items: flex-end; gap: 8px">
+<label style="display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #8A93A2">Sắp xếp
+<select value="{{tsort.value}}" onChange="{{tsort.onChange}}" style="height: 36px; padding: 0 8px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; box-sizing: border-box">
+<sc-for list="{{tsort.options}}" as="so" hint-placeholder-count="2"><option value="{{so.value}}">{{so.label}}</option></sc-for>
+</select></label>
 <button type="button" onClick="{{toggleNewGroup}}" style="height: 36px; padding: 0 12px; border-radius: 10px; background: #5B9BFF; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 10px 24px -12px rgba(91,155,255,0.8)">
 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
 Tạo group</button>
+</div>
 </div>
 
 <sc-if value="{{showNewGroup}}" hint-placeholder-val="{{false}}">
@@ -391,6 +397,7 @@ Tạo group</button>
 <button type="button" onClick="{{submitLog}}" style="{{submitStyle}}">{{submitLabel}}</button>
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Sắp xếp<select value="{{lsort.value}}" onChange="{{lsort.onChange}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; box-sizing: border-box"><sc-for list="{{lsort.options}}" as="so" hint-placeholder-count="2"><option value="{{so.value}}">{{so.label}}</option></sc-for></select></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Từ ngày<input type="date" value="{{lrc.from}}" onChange="{{lrc.onFrom}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Đến ngày<input type="date" value="{{lrc.to}}" onChange="{{lrc.onTo}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <sc-for list="{{lrc.quick}}" as="qk" hint-placeholder-count="4"><button type="button" onClick="{{qk.pick}}" aria-pressed="{{qk.pressed}}" style="{{qk.style}}">{{qk.label}}</button></sc-for>
@@ -433,6 +440,7 @@ Tạo group</button>
 <span style="font-size: 11px; color: #8A93A2">{{historyCount}}</span>
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px">
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Sắp xếp<select value="{{hsort.value}}" onChange="{{hsort.onChange}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; box-sizing: border-box"><sc-for list="{{hsort.options}}" as="so" hint-placeholder-count="2"><option value="{{so.value}}">{{so.label}}</option></sc-for></select></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Từ ngày<input type="date" value="{{hrc.from}}" onChange="{{hrc.onFrom}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Đến ngày<input type="date" value="{{hrc.to}}" onChange="{{hrc.onTo}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <sc-for list="{{hrc.quick}}" as="qk" hint-placeholder-count="4"><button type="button" onClick="{{qk.pick}}" aria-pressed="{{qk.pressed}}" style="{{qk.style}}">{{qk.label}}</button></sc-for>
@@ -500,7 +508,7 @@ class Component extends DCLogic {
     this.state = {
       selected: 't3', collapsed: {}, showNewGroup: false, newGroup: '', newGroupKind: 'Department',
       addingTo: null, newTask: '', log: '', updating: false, showMd: false, seq: 100,
-      editing: null, editText: '', adding: null, addText: '', proposal: null, histPage: 0, logPage: 0, taskPages: {}, navOpen: false,
+      editing: null, editText: '', adding: null, addText: '', proposal: null, histPage: 0, logPage: 0, taskPages: {}, taskSort: 'todo', logSort: 'desc', histSort: 'desc', navOpen: false,
       groups: [
         { id: 'g1', name: 'Phòng Kỹ thuật', kind: 'Department', color: '#7FB2FF', tasks: [
           { id: 't1', title: 'Chuẩn hóa quy trình code review', due: '30/11', st: 'active', plan: { type: 'problem', cycle: 1, phase: 'C', version: 6, session: 'Chuẩn hóa quy trình code review · Planner', file: 'plan_code-review_20261119.md',
@@ -598,12 +606,31 @@ class Component extends DCLogic {
       fn(p, f.t);
       p.version = p.version + 1;
       p.history.unshift({ v: 'v' + p.version, time: clock(), who: who, label: label, snap: snap });
-      self.setState(Object.assign({ groups: gs, seq: self.state.seq + 1, histPage: 0 }, extra || {}));
+      self.setState(Object.assign({ groups: gs, seq: self.state.seq + 1, histPage: newestPage(self.state.histSort) }, extra || {}));
     }
+
+    function newestPage(order) { return order === 'asc' ? 9999 : 0; }
+    function hasDue(t) { return /^d{2}/d{2}$/.test(t.due); }
+    function sortTasks(list) {
+      if (st.taskSort === 'added') return list.slice();
+      return list.map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) {
+        var da = a.t.st === 'done' ? 1 : 0, db = b.t.st === 'done' ? 1 : 0;
+        if (da !== db) return da - db;
+        if (!da) { var ka = hasDue(a.t) ? isoOf(a.t.due) : '9999-12-31', kb = hasDue(b.t) ? isoOf(b.t.due) : '9999-12-31'; if (ka !== kb) return ka < kb ? -1 : 1; }
+        return a.i - b.i;
+      }).map(function (x) { return x.t; });
+    }
+    var shownPages = {};
+    st.groups.forEach(function (g) {
+      var at = sortTasks(g.tasks).findIndex(function (t) { return t.id === st.selected; });
+      shownPages[g.id] = g.id in st.taskPages ? st.taskPages[g.id] : (at < 0 ? 0 : Math.floor(at / 4));
+    });
+    function pagesExcept(id) { var o = {}; Object.keys(shownPages).forEach(function (k) { if (k !== id) o[k] = shownPages[k]; }); return o; }
 
     var groups = st.groups.map(function (g) {
       var open = !st.collapsed[g.id];
-      var tpg = pager(g.tasks.length, st.taskPages[g.id] || 0, 4, function (i) { var tp = Object.assign({}, self.state.taskPages); tp[g.id] = i; self.setState({ taskPages: tp }); });
+      var sorted = sortTasks(g.tasks);
+      var tpg = pager(sorted.length, shownPages[g.id], 4, function (i) { var tp = Object.assign({}, self.state.taskPages); tp[g.id] = i; self.setState({ taskPages: tp }); });
       return {
         name: g.name, kind: g.kind, count: g.tasks.length + ' task', open: open, expanded: open ? 'true' : 'false',
         toggleLabel: (open ? 'Thu gọn ' : 'Mở ') + g.name, chevron: open ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6',
@@ -620,10 +647,10 @@ class Component extends DCLogic {
           var gs = clone(self.state.groups);
           var id = 't' + self.state.seq;
           gs.forEach(function (x) { if (x.id === g.id) x.tasks.push({ id: id, title: name, due: '—', st: 'todo', plan: null, note: '', checks: [] }); });
-          self.setState({ groups: gs, addingTo: null, newTask: '', selected: id, seq: self.state.seq + 1, showMd: false, editing: null, adding: null });
+          self.setState({ groups: gs, taskPages: pagesExcept(g.id), addingTo: null, newTask: '', selected: id, seq: self.state.seq + 1, showMd: false, editing: null, adding: null });
         },
         pg: tpg,
-        tasks: g.tasks.slice(tpg.start, tpg.end).map(function (t) {
+        tasks: sorted.slice(tpg.start, tpg.end).map(function (t) {
           var on = st.selected === t.id;
           var SP = { todo: [0, '#8A93A2', 'Chưa làm'], active: [50, '#7FB2FF', 'Đang làm'], done: [100, '#4CC38A', 'Xong'] };
           var pct = t.plan ? progress(t.plan) : SP[t.st][0];
@@ -635,7 +662,7 @@ class Component extends DCLogic {
             barStyle: 'display:block;height:100%;border-radius:999px;width:' + pct + '%;background:' + pc,
             dotStyle: 'display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0;background:' + (t.st === 'active' ? '#7FB2FF;animation:dcpulse 1.6s ease-out infinite' : '#6B7385'),
             style: 'display:block;width:100%;text-align:left;padding:10px 12px;border-radius:11px;font:inherit;color:#E7E9EE;cursor:pointer;box-sizing:border-box;' + (on ? 'background:#1E2633;border:1px solid ' + g.color + ';box-shadow:0 0 0 3px ' + hexA(g.color, 0.2) : 'background:#1B1F28;border:1px solid #2A2F3A'),
-            pick: function () { self.setState({ selected: t.id, showMd: false, log: '', editing: null, adding: null, histPage: 0, logPage: 0, logFrom: '', logTo: '', histFrom: '', histTo: '' }); }
+            pick: function () { self.setState({ selected: t.id, showMd: false, log: '', editing: null, adding: null, taskPages: shownPages, histPage: 0, logPage: 0, logFrom: '', logTo: '', histFrom: '', histTo: '' }); }
           };
         })
       };
@@ -811,7 +838,7 @@ class Component extends DCLogic {
             });
             if (pr.phaseTo && pr.includePhase) { p.phase = pr.phaseTo; changes.push('→ Chuyển pha sang ' + PH[pr.phaseTo].name); }
             p.logs.unshift({ date: '20/11', text: pr.logText, by: pr.session.toUpperCase() + ' · BẠN ĐÃ DUYỆT', changes: changes });
-          }, { proposal: null, logPage: 0 });
+          }, { proposal: null, logPage: newestPage(self.state.logSort) });
         },
         rows: P0.rows.map(function (r) {
           var c = r.kind === 'done' ? '#5FD49C' : PH[r.phase].c;
@@ -833,15 +860,19 @@ class Component extends DCLogic {
 
     var hr = rangeCtl(plan ? plan.history : [], function (h) { return h.time; }, 'histFrom', 'histTo', 'histPage');
     var lr = rangeCtl(plan ? plan.logs : [], function (l) { return l.date; }, 'logFrom', 'logTo', 'logPage');
-    var hpg = pager(hr.items.length, st.histPage, 4, function (i) { self.setState({ histPage: i }); });
-    var lpg = pager(lr.items.length, st.logPage, 3, function (i) { self.setState({ logPage: i }); });
-    var history = plan ? hr.items.slice(hpg.start, hpg.end).map(function (h, j) {
-      var i = hpg.start + j;
+    var hItems = hr.items.slice(), hNewest = hItems[0];
+    if (st.histSort === 'asc') hItems.reverse();
+    var lItems = lr.items.slice();
+    if (st.logSort === 'asc') lItems.reverse();
+    var hpg = pager(hItems.length, st.histPage, 4, function (i) { self.setState({ histPage: i }); });
+    var lpg = pager(lItems.length, st.logPage, 3, function (i) { self.setState({ logPage: i }); });
+    var history = plan ? hItems.slice(hpg.start, hpg.end).map(function (h) {
+      var top = h === hNewest;
       var isSession = h.who.indexOf('Session') === 0;
       return {
         v: h.v, time: h.time, who: h.who, label: h.label, canUndo: h === plan.history[0] && !!h.snap,
         whoStyle: 'font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;' + (isSession ? 'color:#C9B8FF;background:rgba(155,140,255,0.15)' : 'color:#9CC2FF;background:rgba(91,155,255,0.15)'),
-        dotStyle: 'position:relative;z-index:1;width:12px;height:12px;margin-top:2px;border-radius:50%;flex-shrink:0;box-sizing:border-box;background:#12141A;border:2px solid ' + (i === 0 ? '#5B9BFF' : '#4A5160') + (i === 0 ? ';box-shadow:0 0 0 3px rgba(91,155,255,0.2)' : '')
+        dotStyle: 'position:relative;z-index:1;width:12px;height:12px;margin-top:2px;border-radius:50%;flex-shrink:0;box-sizing:border-box;background:#12141A;border:2px solid ' + (top ? '#5B9BFF' : '#4A5160') + (i === 0 ? ';box-shadow:0 0 0 3px rgba(91,155,255,0.2)' : '')
       };
     }) : [];
 
@@ -915,7 +946,10 @@ class Component extends DCLogic {
 
     return {
       stats: stats, groups: groups, sel: sel, typeTabs: typeTabs, tplChip: { label: plan ? (plan.type === 'problem' ? 'Problem-driven' : 'Purpose-driven') : '', style: 'display:inline-flex;align-items:center;height:32px;padding:0 12px;border-radius:9px;font-size:12px;font-weight:700;' + (plan && plan.type === 'problem' ? 'color:#FF8F8F;background:rgba(255,143,143,0.10);border:1px solid rgba(255,143,143,0.4)' : 'color:#9CC2FF;background:rgba(91,155,255,0.10);border:1px solid rgba(91,155,255,0.4)') }, navOpen: !!self.state.navOpen, navExpanded: self.state.navOpen ? 'true' : 'false', toggleNav: function () { self.setState({ navOpen: !self.state.navOpen }); }, closeNav: function () { self.setState({ navOpen: false }); }, frame: frame, pdca: pdca, arrows: arrows,
-      logs: lr.items.slice(lpg.start, lpg.end), history: history, hpg: hpg, lpg: lpg, lrc: lr.ctl, hrc: hr.ctl, historyCount: plan ? plan.history.length + ' phiên bản' : '',
+      logs: lItems.slice(lpg.start, lpg.end),
+      tsort: { value: st.taskSort, options: [{ value: 'todo', label: 'Cần làm trước' }, { value: 'added', label: 'Thứ tự thêm' }], onChange: function (e) { self.setState({ taskSort: e.target.value, taskPages: {} }); } },
+      lsort: { value: st.logSort, options: [{ value: 'desc', label: 'Mới nhất trước' }, { value: 'asc', label: 'Cũ nhất trước' }], onChange: function (e) { self.setState({ logSort: e.target.value, logPage: 0 }); } },
+      hsort: { value: st.histSort, options: [{ value: 'desc', label: 'Mới nhất trước' }, { value: 'asc', label: 'Cũ nhất trước' }], onChange: function (e) { self.setState({ histSort: e.target.value, histPage: 0 }); } }, history: history, hpg: hpg, lpg: lpg, lrc: lr.ctl, hrc: hr.ctl, historyCount: plan ? plan.history.length + ' phiên bản' : '',
       sessionChip: sessionChip, hasProposal: !!prop, prop: prop || { rows: [] },
       showNewGroup: st.showNewGroup, newGroup: st.newGroup, newGroupKind: st.newGroupKind, newTask: st.newTask, log: st.log,
       editText: st.editText, addText: st.addText,

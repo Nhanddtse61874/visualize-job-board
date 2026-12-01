@@ -140,6 +140,10 @@ Module &amp; cài đặt</a>
 <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #8A93A2; flex: 1 1 200px">Tìm theo tên
 <input type="search" value="{{q}}" onChange="{{onQ}}" placeholder="VD: sprint, 1on1, khách hàng…" style="height: 36px; padding: 0 10px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; box-sizing: border-box">
 </label>
+<label style="display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #8A93A2">Sắp xếp
+<select value="{{sort.value}}" onChange="{{sort.onChange}}" style="height: 36px; padding: 0 8px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; box-sizing: border-box">
+<sc-for list="{{sort.options}}" as="so" hint-placeholder-count="2"><option value="{{so.value}}">{{so.label}}</option></sc-for>
+</select></label>
 <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #8A93A2">Từ ngày
 <input type="date" value="{{from}}" onChange="{{onFrom}}" min="2026-10-01" max="2027-03-31" style="height: 36px; padding: 0 8px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; color-scheme: dark; box-sizing: border-box">
 </label>
@@ -329,7 +333,7 @@ class Component extends DCLogic {
       return o;
     }
     this.state = {
-      week: 1, selected: 'a4', filter: 'all', logTab: 'full', asking: null, noting: null, noteText: '', page: 0, navOpen: false,
+      week: 1, selected: 'a4', filter: 'all', logTab: 'full', asking: null, noting: null, noteText: '', page: null, sort: 'asc', navOpen: false,
       meetings: [
         m('o1', -1, 1, '06/10', 9.5, 11, 'Kickoff kỳ FY2026_2nd', 'meeting', 12, 'done', { org: 'Trưởng phòng' }),
         m('o2', -1, 1, '20/10', 15, 16, 'Retro tháng 10', 'meeting', 8, 'done'),
@@ -369,15 +373,22 @@ class Component extends DCLogic {
     function hexA(h, al) { var v = parseInt(h.slice(1), 16); return 'rgba(' + ((v >> 16) & 255) + ',' + ((v >> 8) & 255) + ',' + (v & 255) + ',' + al + ')'; }
     function slug(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
     function hs(s) { var x = 7; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) % 1000003; return x; }
-    function pager(total, page, size, go) {
-      var pages = Math.max(1, Math.ceil(total / size));
-      var p = Math.min(page || 0, pages - 1);
-      var start = p * size, end = Math.min(total, start + size);
+    function pagerAround(total, size, anchor, page, go) {
+      var head = 0, lead = 0, pages = 1, opening = 0;
+      if (total > size) {
+        var opensAt = Math.min(Math.max(anchor, 0), total - size);
+        lead = opensAt % size; head = lead > 0 ? 1 : 0;
+        pages = head + Math.ceil((total - lead) / size);
+        opening = head + (opensAt - lead) / size;
+      }
+      var p = page === null || page === undefined ? opening : Math.min(Math.max(page, 0), pages - 1);
+      var start = p < head ? 0 : lead + (p - head) * size;
+      var end = p < head ? lead : Math.min(total, start + size);
       var B = 'min-width:32px;height:32px;padding:0 8px;border-radius:8px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;';
       var en = 'background:#161920;color:#C9CED8;border:1px solid #2A2F3A', dis = 'background:transparent;color:#4A5160;border:1px solid #232731;cursor:default';
       var list = [];
       for (var i = 0; i < pages; i++) (function (i) { var on = i === p; list.push({ label: String(i + 1), current: on ? 'page' : 'false', pick: function () { go(i); }, style: B + (on ? 'background:#5B9BFF;color:#0B0D11;border:0' : en) }); })(i);
-      return { show: total > size, start: start, end: end, info: 'Hiển thị ' + (total ? start + 1 : 0) + '–' + end + ' / ' + total, pages: list,
+      return { show: pages > 1, start: start, end: end, info: 'Hiển thị ' + (total ? start + 1 : 0) + '–' + end + ' / ' + total, pages: list,
         prev: function () { if (p > 0) go(p - 1); }, next: function () { if (p < pages - 1) go(p + 1); },
         prevStyle: B + (p > 0 ? en : dis), nextStyle: B + (p < pages - 1 ? en : dis) };
     }
@@ -534,7 +545,7 @@ class Component extends DCLogic {
     var FL = [['all', 'Tất cả'], ['todo', 'Cần xử lý'], ['done', 'Đã có log'], ['skipped', 'Đã bỏ qua'], ['upcoming', 'Sắp họp']];
     var filters = FL.map(function (f) {
       var on = st.filter === f[0];
-      return { label: f[1], count: String(counts[f[0]]), selected: on ? 'true' : 'false', pick: function () { self.setState({ filter: f[0], page: 0 }); },
+      return { label: f[1], count: String(counts[f[0]]), selected: on ? 'true' : 'false', pick: function () { self.setState({ filter: f[0], page: null }); },
         style: 'height:32px;padding:0 11px;border-radius:999px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;' + (on ? 'background:#E7E9EE;color:#0E1014;border:1px solid #E7E9EE' : 'background:#12141A;color:#C9CED8;border:1px solid #2A2F3A') };
     });
     function rowOf(x) {
@@ -550,8 +561,12 @@ class Component extends DCLogic {
         rowStyle: 'display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:11px 18px;border-bottom:1px solid #1E222B;' + (on ? 'background:rgba(91,155,255,0.07);box-shadow:inset 3px 0 0 #5B9BFF' : (k === 'failed' ? 'background:rgba(255,143,143,0.05)' : ''))
       };
     }
-    var listed = all.filter(matches).slice().sort(function (a, b) { var pa = a.date.split('/'), pb = b.date.split('/'); var va = +pa[1] * 100 + +pa[0] + a.start / 100, vb = +pb[1] * 100 + +pb[0] + b.start / 100; return vb - va; });
-    var listPager = pager(listed.length, st.page, 8, function (i) { self.setState({ page: i }); });
+    function cmp(a, b) { var da = iso(a), db = iso(b); return da < db ? -1 : (da > db ? 1 : a.start - b.start); }
+    var listed = all.filter(matches).slice().sort(cmp);
+    if (st.sort === 'desc') listed.reverse();
+    var TODAY = '2026-11-20';
+    var anchor = listed.findIndex(function (y) { return st.sort === 'desc' ? iso(y) <= TODAY : iso(y) >= TODAY; });
+    var listPager = pagerAround(listed.length, 8, anchor < 0 ? listed.length : anchor, st.page, function (i) { self.setState({ page: i }); });
     var pageItems = listed.slice(listPager.start, listPager.end);
     var gmap = {}, gorder = [];
     pageItems.forEach(function (x) { var mo = 'Tháng ' + x.date.split('/')[1] + '/2026'; if (!gmap[mo]) { gmap[mo] = []; gorder.push(mo); } gmap[mo].push(rowOf(x)); });
@@ -653,18 +668,20 @@ class Component extends DCLogic {
       saveNote: function () { var t = (self.state.noteText || '').trim(); if (!t) return; self.setState({ noting: null, logTab: 'summary' }); runPipeline(x.id, 'note', { note: t }); },
       hasFailed: failedList.length > 0, failedCount: String(failedList.length),
       pg: listPager,
+      sort: { value: st.sort, options: [{ value: 'asc', label: 'Sớm → muộn' }, { value: 'desc', label: 'Muộn → sớm' }],
+        onChange: function (e) { self.setState({ sort: e.target.value, page: null }); } },
       q: st.q || '', from: st.from || '', to: st.to || '',
-      onQ: function (e) { self.setState({ q: e.target.value, page: 0 }); },
-      onFrom: function (e) { self.setState({ from: e.target.value, page: 0 }); },
-      onTo: function (e) { self.setState({ to: e.target.value, page: 0 }); },
+      onQ: function (e) { self.setState({ q: e.target.value, page: null }); },
+      onFrom: function (e) { self.setState({ from: e.target.value, page: null }); },
+      onTo: function (e) { self.setState({ to: e.target.value, page: null }); },
       isSearching: !!((st.q || '').trim() || st.from || st.to),
       resultInfo: 'Tìm thấy ' + listed.length + ' cuộc họp' + (st.from || st.to ? ' · ' + (st.from ? st.from.split('-').reverse().slice(0, 2).join('/') : '…') + ' → ' + (st.to ? st.to.split('-').reverse().slice(0, 2).join('/') : '…') : ''),
       ranges: [['Tuần này', '2026-11-16', '2026-11-20'], ['Tháng 11', '2026-11-01', '2026-11-30'], ['Tháng 10', '2026-10-01', '2026-10-31'], ['Cả kỳ', '', '']].map(function (r) {
         var on = (st.from || '') === r[1] && (st.to || '') === r[2];
-        return { label: r[0], pressed: on ? 'true' : 'false', pick: function () { self.setState({ from: r[1], to: r[2], page: 0 }); },
+        return { label: r[0], pressed: on ? 'true' : 'false', pick: function () { self.setState({ from: r[1], to: r[2], page: null }); },
           style: 'height:36px;padding:0 11px;border-radius:9px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;' + (on ? 'background:rgba(91,155,255,0.16);color:#9CC2FF;border:1px solid rgba(91,155,255,0.5)' : 'background:#12141A;color:#C9CED8;border:1px solid #2A2F3A') };
       }),
-      showFailed: function () { self.setState({ filter: 'todo', page: 0, selected: failedList[0].id, week: failedList[0].week >= 0 ? failedList[0].week : self.state.week }); },
+      showFailed: function () { self.setState({ filter: 'todo', page: null, selected: failedList[0].id, week: failedList[0].week >= 0 ? failedList[0].week : self.state.week }); },
       hasPending: counts.todo > 0, pendingCount: String(counts.todo),
       fetchAllLabel: heldCount ? 'Lấy transcript các cuộc họp bạn tạo (' + heldCount + ')' : 'Không còn cuộc họp bạn tạo chờ lấy log',
       fetchAllStyle: 'height:44px;padding:0 16px;border-radius:12px;border:0;font:inherit;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px;cursor:pointer;' + (heldCount ? 'background:#5B9BFF;color:#0B0D11;box-shadow:0 10px 24px -12px rgba(91,155,255,0.8)' : 'background:#262B36;color:#6B7385'),
