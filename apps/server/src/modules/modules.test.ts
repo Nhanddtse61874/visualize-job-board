@@ -255,6 +255,17 @@ describe('teams', () => {
     expect((await app.server.inject({ method: 'GET', url: '/api/teams' })).json()).toHaveLength(2);
   });
 
+  it('refuses a folder that holds no agent and adds no team', async () => {
+    const app = await start();
+    const empty = temp.create();
+    const response = await post(app, '/api/teams', { folder: empty });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().error.message).toContain('agents/');
+    mkdirSync(path.join(empty, 'agents'));
+    expect((await post(app, '/api/teams', { folder: empty })).statusCode).toBe(400);
+    expect((await app.server.inject({ method: 'GET', url: '/api/teams' })).json()).toEqual([]);
+  });
+
   it('rescans a plugin after it was edited', async () => {
     const pluginDir = makePlugin('aidd-game');
     const app = await start();

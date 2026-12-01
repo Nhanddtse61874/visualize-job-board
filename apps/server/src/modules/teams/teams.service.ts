@@ -3,7 +3,7 @@ import type { Clock } from '../../clock.js';
 import type { DbHandle, Migration } from '../../db/database.js';
 import type { EventBus } from '../../realtime/event-bus.js';
 import { toDisplayPath } from '../../storage/display.js';
-import { requireDirectory, resolveFolderInput } from '../../storage/folder-path.js';
+import { FolderError, requireDirectory, resolveFolderInput } from '../../storage/folder-path.js';
 import type { SystemBridge } from '../../system/system.js';
 import { scanPlugin, toAgentDisplayName } from './plugin-scan.js';
 
@@ -114,6 +114,12 @@ export class TeamsService {
     const pluginDir = resolveFolderInput(input);
     requireDirectory(pluginDir);
     const scan = scanPlugin(pluginDir);
+    // The design asks for the plugin root, "nơi có thư mục agents/"; a folder without agents is no team.
+    if (scan.agents.length === 0) {
+      throw new FolderError(
+        'Thư mục này không có agent nào (agents/*.md). Chọn thư mục gốc của plugin, nơi có thư mục agents/.',
+      );
+    }
 
     const taken = new Set(this.rows().map((team) => team.id));
     const base = slugOf(scan.plugin);
