@@ -173,16 +173,15 @@ export function buildJiraView(
       : null;
   const scopeProject = data.scope === 'project';
   const whoOf = (ticket: BoardTicket): string => (ticket.mine ? 'Bạn' : (ticket.assignee ?? 'Chưa giao'));
-  // Done tickets older than the 14 days the screen covers (resolved >= -14d) are neither shown nor counted;
+  // Done tickets older than the 14 days the screen covers (today-13 … today, as the chart) are neither shown nor counted;
   // they only count in the progress of their parent. The server reads every sub-task of my tickets, whatever its age.
-  const oldestDone = addDays(today, -14);
+  const oldestDone = addDays(today, -13);
   const tooOld = (ticket: BoardTicket): boolean =>
     ticket.statusCategory === 'done' &&
     ticket.resolvedAt !== null &&
     localDate(ticket.resolvedAt) < oldestDone;
-  const inScope = data.tickets.filter(
-    (ticket) => !tooOld(ticket) && (!scopeProject || !ui.who || whoOf(ticket) === ui.who),
-  );
+  const recent = data.tickets.filter((ticket) => !tooOld(ticket));
+  const inScope = recent.filter((ticket) => !scopeProject || !ui.who || whoOf(ticket) === ui.who);
 
   function dueBucket(ticket: BoardTicket): DueBucket {
     if (!ticket.due) return 'none';
@@ -309,7 +308,7 @@ export function buildJiraView(
     });
   }
   const statuses = [
-    ...new Map(data.tickets.map((ticket) => [ticket.status, ticket.statusCategory])).entries(),
+    ...new Map(recent.map((ticket) => [ticket.status, ticket.statusCategory])).entries(),
   ].sort((a, b) => CATEGORY_ORDER[a[1]] - CATEGORY_ORDER[b[1]]);
   const agentGroups: [string, WorkStatus][] = [
     ['Chưa chạy', 'idle'],
@@ -395,6 +394,7 @@ export function buildJiraView(
     });
   // ---- Parent → sub-task ------------------------------------------------------------------------
   const byKey = new Map(data.tickets.map((ticket) => [ticket.key, ticket]));
+  const shownKeys = new Set(recent.map((ticket) => ticket.key));
   const kidsOf = (key: string, list: BoardTicket[]): BoardTicket[] =>
     list.filter((entry) => entry.parentKey === key);
   const parentTitleOf = (ticket: BoardTicket): string | null =>
@@ -493,7 +493,7 @@ export function buildJiraView(
     ...foldOf(key, true),
     key,
     title: parentTitleOf(sample) ?? '',
-    ghostNote: byKey.has(key) ? 'Ticket cha · không khớp bộ lọc' : 'Ticket cha · ngoài phạm vi đang xem',
+    ghostNote: shownKeys.has(key) ? 'Ticket cha · không khớp bộ lọc' : 'Ticket cha · ngoài phạm vi đang xem',
     url: sample.url.replace(/[^/]+$/, key),
     linkLabel: `Mở ${key} trong Jira`,
     rowStyle:

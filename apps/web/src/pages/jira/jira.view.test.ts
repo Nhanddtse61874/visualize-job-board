@@ -542,10 +542,19 @@ describe('old finished tickets', () => {
     });
   });
 
-  it('keep a finished ticket of the last 14 days, and one whose date Jira did not send', () => {
-    const recent = old('PROJ-122', { resolvedAt: new Date(2026, 10, 6, 9).toISOString() });
+  it('keep a finished ticket of the last 14 days (today-13 … today), and one whose date Jira did not send', () => {
+    const edge = old('PROJ-122', { resolvedAt: new Date(2026, 10, 7, 9).toISOString() });
+    const dayBefore = old('PROJ-124', { resolvedAt: new Date(2026, 10, 6, 9).toISOString() });
     const undated = old('PROJ-123', { resolvedAt: null });
-    const v = view(board({ tickets: [recent, undated] }));
+    const v = view(board({ tickets: [edge, dayBefore, undated] }));
     expect(v.tree.map((row) => row.key)).toEqual(['PROJ-122', 'PROJ-123']);
+    expect(v.doneFrom).toBe('07/11');
+  });
+
+  it('leave no empty column and no empty bar for a status only they have', () => {
+    const closed = old('PROJ-125', { status: 'Closed' });
+    const v = view(board({ tickets: [...TICKETS.filter((entry) => entry.mine), closed] }));
+    expect(v.cols.map((col) => col.name)).toEqual(['TO DO', 'IN PROGRESS', 'DONE']);
+    expect(v.bars[0]?.rows.map((row) => row.label)).not.toContain('Closed');
   });
 });
