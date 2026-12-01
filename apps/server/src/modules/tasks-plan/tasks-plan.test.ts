@@ -588,6 +588,38 @@ describe('daily log and the Planner proposal', () => {
     expect((await task(id)).plan?.fields).toEqual({});
   });
 
+  it('keeps one idea per line in frame sections and one line per Planner item', async () => {
+    const llm = new DemoLlmClient();
+    llm.register(PROPOSE_TASK, () => ({
+      output: {
+        done: [],
+        add: [{ phase: 'D', text: 'Bật cache\nđo lại build' }],
+        phaseTo: null,
+        frame: [
+          { field: 'current', text: '- p50 2,8s\n- p95 5,1s' },
+          { field: 'causes', text: '1. Tải cả lịch sử ván\n2. 6 request tuần tự' },
+        ],
+      },
+    }));
+    const { app, call, task, withPlan } = await start({ llm });
+    const id = await withPlan();
+    await call('POST', `/api/tasks/${id}/logs`, { text: LOG });
+    await app.tasks.idle();
+
+    const proposal = (await task(id)).plan?.proposal;
+    expect(proposal?.rows.map((row) => row.text)).toEqual([
+      'Hiện trạng (số liệu): p50 2,8s; p95 5,1s',
+      'Nguyên nhân gốc: Tải cả lịch sử ván; 6 request tuần tự',
+      'Bật cache; đo lại build',
+    ]);
+
+    await call('POST', `/api/tasks/${id}/proposal/apply`, draftOf(await task(id)));
+    expect((await task(id)).plan?.fields).toEqual({
+      current: 'p50 2,8s\np95 5,1s',
+      causes: ['Tải cả lịch sử ván', '6 request tuần tự'],
+    });
+  });
+
   it('rejects a log for a task without plan and an empty log', async () => {
     const { call, withPlan } = await start();
     const group = await call<TasksCreated>('POST', '/api/task-groups', { name: 'G', kind: 'Khác' });

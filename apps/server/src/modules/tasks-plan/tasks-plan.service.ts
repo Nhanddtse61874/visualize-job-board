@@ -4,6 +4,7 @@ import {
   PDCA_PHASES,
   PHASE_NAMES,
   formatDayMonth,
+  planLines,
   planMarkdown,
   planProgress,
   shortText,
@@ -616,14 +617,9 @@ export class TasksPlanService {
     }
     if (row.kind === 'frame') {
       const section = FRAME_SECTIONS[plan.template].find((candidate) => candidate.key === row.refId);
-      const value = (row.value ?? '').trim();
-      if (!section || !value) return;
-      plan.fields[section.key] = section.list
-        ? value
-            .split('\n')
-            .map((line) => line.trim())
-            .filter(Boolean)
-        : value;
+      const ideas = planLines(row.value ?? '');
+      if (!section || !ideas.length) return;
+      plan.fields[section.key] = section.list ? ideas : ideas.join('\n');
       changes.push(`~ ${shortText(text, 60)}`);
       return;
     }
@@ -795,21 +791,22 @@ export class TasksPlanService {
     }
     for (const entry of output.frame) {
       const section = input.frame.find((candidate) => candidate.field === entry.field);
-      const value = entry.text.trim().slice(0, MAX_FRAME_CHARS);
+      const ideas = planLines(entry.text.slice(0, MAX_FRAME_CHARS));
+      const value = ideas.join('\n');
       if (!section || section.content !== null || !value || seen.has(`frame:${entry.field}`)) continue;
       seen.add(`frame:${entry.field}`);
       rows.push({
         rid: randomUUID(),
         kind: 'frame',
         phase: 'P',
-        text: `${section.label}: ${value.replace(/\s*\n\s*/g, '; ')}`,
+        text: `${section.label}: ${ideas.join('; ')}`,
         include: true,
         refId: section.field,
         value,
       });
     }
     for (const entry of output.add) {
-      const text = entry.text.trim().slice(0, MAX_ITEM_CHARS);
+      const text = entry.text.replace(/\s*\n\s*/g, '; ').trim().slice(0, MAX_ITEM_CHARS);
       if (text) rows.push(this.addRow(entry.phase, text));
     }
     return rows.slice(0, MAX_PROPOSAL_ROWS);
