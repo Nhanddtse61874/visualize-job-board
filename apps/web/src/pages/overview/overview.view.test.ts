@@ -284,6 +284,23 @@ describe('Jira board', () => {
     expect(view(data).sprint).toBe('Sprint 23');
   });
 
+  it('counts a sub-task card without a parent on the board as a sub-task, not as a ticket', () => {
+    const [first] = data.jira.columns;
+    const orphan = {
+      key: 'PROJ-8',
+      title: 'Sub của việc ngoài bảng',
+      type: 'Sub-task',
+      priority: 'TB' as const,
+      status: 'you' as const,
+      text: 'Bạn làm',
+      subtasks: [],
+    };
+    const withOrphan = overview({
+      jira: { sprint: null, columns: first ? [{ ...first, tickets: [...first.tickets, orphan] }] : [] },
+    });
+    expect(view(withOrphan).jiraCols[0]?.count).toBe('2 · 3 sub');
+  });
+
   it('colours a card by the state of its work', () => {
     const [waiting, idle] = view(data).jiraCols[0]?.cards ?? [];
     expect(waiting?.cardStyle).toContain('border-top:3px solid #F2B33D');
