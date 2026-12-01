@@ -130,6 +130,7 @@ export class StorageService {
           size: `${repos.length} repo`,
         },
       ],
+      workspaceFolders: workspaces.map((dir) => toDisplayPath(dir, { directory: true })),
       logFolders: Object.fromEntries(
         LOG_CATEGORY_IDS.map((id) => [id, toDisplayPath(this.logCategoryDir(id), { directory: true })]),
       ) as Record<LogCategoryId, string>,

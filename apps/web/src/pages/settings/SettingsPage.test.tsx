@@ -63,6 +63,7 @@ const STORAGE: StorageInfo = {
     { id: 'exports', path: '~/dev-cockpit/exports/', size: '6 file' },
     { id: 'workspace', path: 'E:/work/api', size: '1 repo' },
   ],
+  workspaceFolders: ['E:/work/'],
   logFolders: {
     meeting: '~/dev-cockpit/logs/meeting/',
     sharing: '~/dev-cockpit/logs/sharing/',

@@ -4,6 +4,7 @@ import type { ServerEvent, StorageInfo, Team } from '@dev-cockpit/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type App } from '../app.js';
 import type { SystemBridge } from '../system/system.js';
+import { toDisplayPath } from '../storage/display.js';
 import { makeTempHome } from '../test/temp-home.js';
 
 const temp = makeTempHome();
@@ -174,6 +175,7 @@ describe('storage', () => {
 
     const info = (await changeFolder(app, 'workspace', workspace)).json() as StorageInfo;
     expect(rowOf(info, 'workspace')?.size).toBe('2 repo');
+    expect(info.workspaceFolders).toEqual([toDisplayPath(workspace, { directory: true })]);
     expect(rowOf(info, 'workspace')?.path.split(' · ')).toHaveLength(2);
     expect(app.storage.repos()).toEqual([path.join(workspace, 'api'), path.join(workspace, 'web')]);
   });

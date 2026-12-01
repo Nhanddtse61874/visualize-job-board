@@ -15,6 +15,7 @@ const storage: StorageInfo = {
     { id: 'exports', path: '~/dev-cockpit/exports/', size: '6 file' },
     { id: 'workspace', path: 'E:/work/api · E:/work/web', size: '2 repo' },
   ],
+  workspaceFolders: ['E:/work/'],
   logFolders: {
     meeting: '~/dev-cockpit/logs/meeting/',
     sharing: '~/dev-cockpit/logs/sharing/',
@@ -67,10 +68,10 @@ describe('folderPickOf', () => {
     const of = (target: Parameters<typeof folderPickOf>[0], info = storage) => folderPickOf(target, info);
     expect(of('database')).toMatchObject({ name: 'Cơ sở dữ liệu', start: '~/dev-cockpit/' });
     expect(of('logs')).toMatchObject({ name: 'Thư mục logs', start: '~/dev-cockpit/logs/' });
-    expect(of('workspace')).toMatchObject({ name: 'Workspace AIDD', start: 'E:/work/api' });
+    expect(of('workspace')).toMatchObject({ name: 'Workspace AIDD', start: 'E:/work/' });
     const empty: StorageInfo = {
       ...storage,
-      rows: storage.rows.map((row) => (row.id === 'workspace' ? { ...row, path: '' } : row)),
+      workspaceFolders: [],
     };
     expect(of('workspace', empty).start).toBeNull();
     expect(of('log:oneonone')).toMatchObject({ name: 'Log 1on1', start: '~/dev-cockpit/logs/1on1/' });

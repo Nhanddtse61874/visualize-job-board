@@ -13,6 +13,8 @@ export interface StorageRow {
 
 export interface StorageInfo {
   rows: StorageRow[];
+  /** Display path of each folder chosen for the workspace; empty until one is chosen. The rows show the repos found in it. */
+  workspaceFolders: string[];
   /** Display path of each log category folder. */
   logFolders: Record<LogCategoryId, string>;
   /** Display path of the logs inbox. */

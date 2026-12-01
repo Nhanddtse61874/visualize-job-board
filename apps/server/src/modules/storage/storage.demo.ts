@@ -13,6 +13,7 @@ export const DEMO_STORAGE_INFO: StorageInfo = {
     { id: 'exports', path: '~/dev-cockpit/exports/', size: '6 file' },
     { id: 'workspace', path: 'E:/work/gameboard-api · E:/work/gameboard-web', size: '2 repo' },
   ],
+  workspaceFolders: ['E:/work/'],
   logFolders: Object.fromEntries(
     LOG_CATEGORY_IDS.map((id) => [id, `~/dev-cockpit/logs/${LOG_FOLDER_NAMES[id]}/`]),
   ) as Record<LogCategoryId, string>,

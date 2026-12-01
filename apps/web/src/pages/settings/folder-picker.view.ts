@@ -58,7 +58,7 @@ export function folderPickOf(target: FolderPickTarget, storage: StorageInfo): Fo
     return {
       name,
       note: 'Dashboard đọc các repo trong thư mục này, hoặc chính thư mục nếu nó là một repo.',
-      start: rowPath('workspace').split(' · ')[0] || null,
+      start: storage.workspaceFolders[0] ?? null,
     };
   }
   if (target === 'logs' || target === 'exports')

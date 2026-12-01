@@ -67,7 +67,7 @@ export const EMPTY_JIRA_BOARD: JiraBoard = {
 /** Well-formed empty answers of the API, by URL. Anything not listed answers with an empty list. */
 const DEFAULTS: Record<string, unknown> = {
   '/api/settings': DEFAULT_SETTINGS,
-  '/api/storage': { rows: [], logFolders: {}, inbox: '' },
+  '/api/storage': { rows: [], workspaceFolders: [], logFolders: {}, inbox: '' },
   '/api/health': { status: 'ok', version: 'test', demo: false, address: '127.0.0.1:4000', now: null },
   '/api/overview': EMPTY_OVERVIEW,
   '/api/grade': EMPTY_GRADE,
