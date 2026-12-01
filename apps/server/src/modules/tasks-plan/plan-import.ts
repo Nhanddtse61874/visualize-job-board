@@ -96,7 +96,10 @@ export function parsePlanMarkdown(markdown: string): ImportedPlan {
     if (found) result.cycle = Math.min(MAX_CYCLE, Math.max(1, Number(found[1])));
   };
 
-  for (const raw of markdown.replace(/^﻿/, '').normalize('NFC').split(/\r?\n/)) {
+  for (const raw of markdown
+    .replace(/^\uFEFF/, '')
+    .normalize('NFC')
+    .split(/\r?\n/)) {
     const line = raw.trimEnd();
     const heading = line.match(HEADING);
     if (heading) {

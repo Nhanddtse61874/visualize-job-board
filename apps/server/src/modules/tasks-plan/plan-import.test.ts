@@ -158,7 +158,9 @@ describe('parsePlanMarkdown', () => {
   });
 
   it('reads Windows line ends, a byte order mark and decomposed accents', () => {
-    const imported = parsePlanMarkdown(`﻿## Vấn đề\r\nA\r\n## ${'Mục tiêu cải thiện'.normalize('NFD')}\r\nB`);
+    const imported = parsePlanMarkdown(
+      `\uFEFF## Vấn đề\r\nA\r\n## ${'Mục tiêu cải thiện'.normalize('NFD')}\r\nB`,
+    );
     expect(imported.sections.map((section) => [section.key, section.lines])).toEqual([
       ['problem', ['A']],
       ['target', ['B']],
