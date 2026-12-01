@@ -545,3 +545,181 @@ test.describe('real data', () => {
     await expect(page.getByRole('button', { name: /^Việc 1/ })).toHaveCount(0);
   });
 });
+
+const BLOG_MD = [
+  '# Viết blog kỹ thuật',
+  '',
+  '> Template: Purpose-driven + PDCA · Chu kỳ 1 · Pha: Do',
+  '',
+  '## Mục đích (Why)',
+  'Chia sẻ kinh nghiệm với cộng đồng',
+  '',
+  '## Tiêu chí thành công',
+  '- 12 bài mỗi năm',
+  '- Mỗi bài từ 200 lượt đọc',
+  '',
+  '## PDCA · Chu kỳ 1',
+  '',
+  '### Plan (Lập kế hoạch)',
+  '- [x] Chọn 12 chủ đề',
+  '',
+  '### Do (Thực hiện)',
+  '- [ ] Viết bài về caching _(đang làm)_',
+].join('\n');
+const mdFile = (name: string, text: string) => ({
+  name,
+  mimeType: 'text/markdown',
+  buffer: Buffer.from(text, 'utf8'),
+});
+const LONG_CHECK =
+  'So sánh số bình luận trên mỗi PR trước và sau khi dùng checklist để biết checklist có giúp review nhanh hơn không';
+
+test.describe('long plans and "Nhập .md"', () => {
+  let fresh: TestServer;
+  let disk: TestServer;
+  test.beforeAll(async () => {
+    fresh = await startTestServer(4122, { DEMO: '1' });
+    disk = await startTestServer(4123);
+  });
+  test.afterAll(async () => {
+    await fresh.dispose();
+    await disk.dispose();
+  });
+
+  test('a long plan shows one idea per line and shortens PDCA items, with the full text on hover', async ({
+    page,
+  }) => {
+    await page.goto(`${fresh.url}/tasks`);
+    await page.getByRole('button', { name: /Chuẩn hóa quy trình code review/ }).click();
+
+    const section = page.locator('#sec-frame > div').filter({ hasText: 'Hiện trạng (số liệu)' });
+    await expect(section.locator('li')).toHaveText(['Chờ review 2,5 ngày', '41% PR sửa từ 3 vòng trở lên']);
+
+    const long = phaseCard(page, 'Đánh giá').getByRole('button', { name: `Sửa: ${LONG_CHECK}` });
+    await expect(long).toHaveAttribute('title', LONG_CHECK);
+    const clamped = long.locator('span').first();
+    await expect(clamped).toHaveCSS('-webkit-line-clamp', '3');
+    expect(await clamped.evaluate((el) => el.scrollHeight > el.clientHeight + 1)).toBe(true);
+    await expect(long.locator('xpath=..')).toHaveCSS('background-color', 'rgb(22, 25, 32)');
+
+    const heights = await Promise.all(
+      ['Lập kế hoạch', 'Thực hiện', 'Đánh giá', 'Cải tiến'].map((vn) =>
+        phaseCard(page, vn).evaluate((el) => Math.round(el.getBoundingClientRect().height)),
+      ),
+    );
+    expect(new Set(heights).size).toBe(1);
+
+    const bubble = page.getByText(/^Tổng hợp số liệu 2 tuần áp dụng checklist\./);
+    await expect(bubble).toHaveCSS('white-space', 'pre-line');
+    expect(await bubble.innerText()).toContain('\n');
+    await expect(page.getByText('Chuẩn hóa quy trình code review', { exact: true }).first()).toHaveAttribute(
+      'title',
+      'Chuẩn hóa quy trình code review',
+    );
+    await page.screenshot({ path: 'test-results/tasks-long-plan.png', fullPage: true });
+
+    await page.getByRole('button', { name: /Onboarding 2 bạn mới tháng 12/ }).click();
+    const criteria = page.locator('#sec-frame > div').filter({ hasText: 'Tiêu chí thành công' });
+    await expect(criteria.locator('li')).toHaveText([
+      'Khảo sát cuối tuần 2 đạt từ 4/5',
+      'Setup môi trường không quá 1 ngày',
+    ]);
+  });
+
+  test('an edited export is imported over the plan, undone, and a file it cannot take is explained', async ({
+    page,
+  }) => {
+    await page.goto(`${fresh.url}/tasks`);
+    await page.getByRole('button', { name: /Giảm thời gian vào lobby/ }).click();
+    await page.getByRole('button', { name: 'Xuất .md' }).click();
+    const exported = (await page.locator('pre').textContent()) ?? '';
+    const edited = exported.replace(
+      '### Act (Cải tiến)\n',
+      '### Act (Cải tiến)\n- [ ] Viết tài liệu cho endpoint bootstrap\n',
+    );
+    expect(edited).not.toBe(exported);
+    const choose = (name: string, text: string) =>
+      page.getByLabel('Chọn file plan (.md)').setInputFiles(mdFile(name, text));
+
+    await choose('plan-lobby.md', edited);
+    await expect(page.getByText('Phiên bản v15', { exact: true })).toBeVisible();
+    await expect(phaseCard(page, 'Cải tiến')).toContainText('Viết tài liệu cho endpoint bootstrap');
+    await expect(page.getByText('Tiến độ 46%')).toBeVisible();
+    await expect(page.getByText('p50 2,8s · p95 5,1s · tỉ lệ thoát 18%', { exact: true })).toBeVisible();
+    await expect(historyList(page)).toContainText('Nhập plan từ plan-lobby.md');
+    await expect(page.locator('pre')).toContainText('Phiên bản v15');
+
+    await page.getByRole('button', { name: '↶ Hoàn tác' }).click();
+    await expect(page.getByText('Phiên bản v16', { exact: true })).toBeVisible();
+    await expect(phaseCard(page, 'Cải tiến')).not.toContainText('Viết tài liệu cho endpoint bootstrap');
+
+    // The export of the plan as it is now has nothing new.
+    await choose('plan-lobby.md', exported);
+    await expect(page.getByRole('alert')).toContainText(
+      'Plan trong file giống plan hiện tại, không có gì để nhập',
+    );
+    await expect(page.getByText('Phiên bản v16', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Đóng' }).click();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    await choose('ghi-chu.md', 'Ghi chú linh tinh, không có tiêu đề');
+    await expect(page.getByRole('alert')).toContainText('File không có nội dung plan');
+    await choose('plan-blog.md', BLOG_MD);
+    await expect(page.getByRole('alert')).toContainText(
+      'File là plan Purpose-driven, plan của task này là Problem-driven. Template không đổi sau khi tạo.',
+    );
+    await expect(page.getByText('Phiên bản v16', { exact: true })).toBeVisible();
+  });
+
+  test('a "việc đơn" becomes a plan from a markdown file, kept on disk and after a restart', async ({
+    page,
+  }) => {
+    await page.goto(`${disk.url}/tasks`);
+    await page.getByRole('button', { name: 'Tạo group' }).click();
+    await page.getByLabel('Tên group').fill('Phát triển bản thân');
+    await page.getByLabel('Loại').selectOption('Cá nhân');
+    await page.getByRole('button', { name: 'Tạo', exact: true }).click();
+    await page.getByLabel('Tên task mới').fill('Viết blog kỹ thuật');
+    await page.getByRole('button', { name: 'Thêm', exact: true }).click();
+    await expect(planTitle(page)).toHaveText('Viết blog kỹ thuật');
+    const choose = (name: string, text: string) =>
+      page.getByLabel('Chọn file plan (.md)').setInputFiles(mdFile(name, text));
+
+    await choose('plan-blog.md', BLOG_MD);
+    await expect(page.getByText('Template · Purpose-driven')).toBeVisible();
+    await expect(page.getByText('Phiên bản v1')).toBeVisible();
+    await expect(page.getByText('Chia sẻ kinh nghiệm với cộng đồng')).toBeVisible();
+    await expect(page.locator('#sec-frame li')).toHaveText(['12 bài mỗi năm', 'Mỗi bài từ 200 lượt đọc']);
+    const doCard = phaseCard(page, 'Thực hiện');
+    await expect(doCard).toContainText('Đang ở đây');
+    await expect(doCard.getByRole('button', { name: 'Trạng thái: đang làm. Bấm để đổi' })).toHaveText('●');
+    await expect(historyList(page)).toContainText('Nhập plan từ plan-blog.md');
+    await expect(page.getByRole('button', { name: '↶ Hoàn tác' })).toHaveCount(0);
+
+    const folder = path.join(disk.home, 'logs', 'plan');
+    const files = readdirSync(folder).filter((name) => /^plan_viet-blog-ky-thuat_\d{8}\.md$/.test(name));
+    expect(files).toHaveLength(1);
+    const file = files[0] ?? '';
+    const written = readFileSync(path.join(folder, file), 'utf8');
+    expect(written).toContain('## Tiêu chí thành công\n- 12 bài mỗi năm\n- Mỗi bài từ 200 lượt đọc');
+
+    // Edit the file the app wrote and bring it back.
+    const changed = written.replace(
+      '- [ ] Viết bài về caching _(đang làm)_',
+      '- [x] Viết bài về caching\n- [ ] Viết bài về queue',
+    );
+    expect(changed).not.toBe(written);
+    await choose(file, changed);
+    await expect(page.getByText('Phiên bản v2')).toBeVisible();
+    await expect(historyList(page)).toContainText(`Nhập plan từ ${file}`);
+    await expect(doCard).toContainText('Viết bài về queue');
+    await expect(doCard.getByRole('button', { name: 'Trạng thái: xong. Bấm để đổi' })).toHaveText('✓');
+    await expect(page.getByRole('button', { name: '↶ Hoàn tác' })).toHaveCount(1);
+
+    await disk.stop();
+    await disk.restart();
+    await page.reload();
+    await expect(page.getByText('Phiên bản v2')).toBeVisible();
+    await expect(phaseCard(page, 'Thực hiện')).toContainText('Viết bài về queue');
+  });
+});
