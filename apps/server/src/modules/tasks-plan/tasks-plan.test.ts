@@ -1,7 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
+  FRAME_EMPTY_TEXT,
+  PLAN_IMPORT_MAX_CHARS,
   formatDayMonth,
+  planMarkdown,
   toIsoDate,
   type AgentRunsOverview,
   type ProposalDraft,
@@ -16,6 +19,7 @@ import { DemoLlmClient } from '../../llm/demo-llm.client.js';
 import { LlmError } from '../../llm/llm-client.js';
 import { makeTempHome } from '../../test/temp-home.js';
 import { PROPOSE_TASK, demoPlannerAnswer, parsePlannerPrompt } from './planner.js';
+import { IMPORT_EMPTY, IMPORT_SAME } from './plan-import.js';
 
 const temp = makeTempHome();
 const apps: App[] = [];
@@ -802,5 +806,176 @@ describe('service API for other modules', () => {
     ]);
     expect(todos[2]).toMatchObject({ due: '2026-11-21', groupName: 'Phòng Kỹ thuật', phase: null });
     expect(todos[5]?.checks).toEqual({ done: 1, total: 3 });
+  });
+});
+
+const BLOG_MD = [
+  '# Viết blog kỹ thuật',
+  '',
+  '> Template: Purpose-driven + PDCA · Chu kỳ 1 · Pha: Do',
+  '',
+  '## Mục đích (Why)',
+  'Chia sẻ kinh nghiệm với cộng đồng',
+  '',
+  '## Tiêu chí thành công',
+  '- 12 bài mỗi năm',
+  '- Mỗi bài từ 200 lượt đọc',
+  '',
+  '## PDCA · Chu kỳ 1',
+  '',
+  '### Plan (Lập kế hoạch)',
+  '- [x] Chọn 12 chủ đề',
+  '',
+  '### Do (Thực hiện)',
+  '- [ ] Viết bài về caching _(đang làm)_',
+].join('\n');
+
+describe('"Nhập .md"', () => {
+  const LOG = 'Xong phần liệt kê việc trong tuần, p50 còn 1,1s';
+
+  it('creates the plan of a "việc đơn" from a file as version 1 and files it', async () => {
+    const { app, home, call, task } = await start();
+    const events: ServerEvent[] = [];
+    app.bus.subscribe((event) => events.push(event));
+    const group = await call<TasksCreated>('POST', '/api/task-groups', { name: 'Cá nhân', kind: 'Cá nhân' });
+    const id = (
+      await call<TasksCreated>('POST', `/api/task-groups/${group.body.id}/tasks`, { title: 'Viết blog' })
+    ).body.id;
+    await call('PATCH', `/api/tasks/${id}`, { note: 'Ghi chú' });
+    await call('POST', `/api/tasks/${id}/checks`, { text: 'Chọn đề tài' });
+
+    const response = await call<TasksBoard>('POST', `/api/tasks/${id}/plan/import`, {
+      name: 'plan-blog.md',
+      content: BLOG_MD,
+    });
+    expect(response.status).toBe(200);
+
+    const imported = await task(id);
+    expect(imported).toMatchObject({ st: 'active', note: 'Ghi chú', checks: [{ text: 'Chọn đề tài' }] });
+    expect(imported.plan).toMatchObject({
+      template: 'purpose',
+      cycle: 1,
+      phase: 'D',
+      version: 1,
+      fields: {
+        purpose: 'Chia sẻ kinh nghiệm với cộng đồng',
+        criteria: '12 bài mỗi năm\nMỗi bài từ 200 lượt đọc',
+      },
+    });
+    expect(imported.plan?.pdca.P).toMatchObject([{ text: 'Chọn 12 chủ đề', st: 'done', isNew: false }]);
+    expect(imported.plan?.pdca.D).toMatchObject([{ text: 'Viết bài về caching', st: 'active' }]);
+    expect(imported.plan?.history).toMatchObject([
+      { version: 1, who: 'Bạn', label: 'Nhập plan từ plan-blog.md', canUndo: false },
+    ]);
+    expect(readFileSync(planFile(home, `plan_viet-blog_${compactToday}.md`), 'utf8')).toContain(
+      '- 12 bài mỗi năm',
+    );
+    expect(events.some((event) => event.type === 'tasks.changed')).toBe(true);
+  });
+
+  it('replaces the plan with an edited export as one version that "Hoàn tác" undoes', async () => {
+    const { call, task, withPlan } = await start();
+    const id = await withPlan();
+    await call('POST', `/api/tasks/${id}/plan/items`, { phase: 'D', text: 'Bật cache' });
+    const before = (await task(id)).plan;
+    const exported = planMarkdown('Mission', await task(id));
+    const edited = exported
+      .replace('- [ ] Bật cache', '- [x] Bật cache')
+      .replace(`## Vấn đề\n${FRAME_EMPTY_TEXT}`, '## Vấn đề\nBuild chậm\nTest chậm');
+    expect(edited).not.toBe(exported);
+
+    await call('POST', `/api/tasks/${id}/plan/import`, { name: 'plan-x.md', content: edited });
+    const plan = (await task(id)).plan;
+    expect(plan).toMatchObject({ version: 3, fields: { problem: 'Build chậm\nTest chậm' } });
+    expect(plan?.history[0]).toMatchObject({ label: 'Nhập plan từ plan-x.md', who: 'Bạn', canUndo: true });
+    expect(plan?.pdca.D[0]).toMatchObject({ text: 'Bật cache', st: 'done', id: before?.pdca.D[0]?.id });
+    expect(plan?.pdca.P.map((item) => item.id)).toEqual(before?.pdca.P.map((item) => item.id));
+
+    await call('POST', `/api/tasks/${id}/plan/undo`);
+    const undone = (await task(id)).plan;
+    expect(undone).toMatchObject({ version: 4, fields: {} });
+    expect(undone?.pdca.D[0]).toMatchObject({ text: 'Bật cache', st: 'todo' });
+  });
+
+  it('settles a waiting proposal as replaced, and the file wins over it', async () => {
+    const { app, call, task, withPlan } = await start();
+    const id = await withPlan();
+    await call('POST', `/api/tasks/${id}/logs`, { text: LOG });
+    await app.tasks.idle();
+    expect((await task(id)).plan?.proposal?.base).toBe(1);
+    expect(app.ownRuns.list().map((run) => [run.status, run.end])).toEqual([['waiting', 'Chờ bạn duyệt']]);
+
+    await call('POST', `/api/tasks/${id}/plan/import`, {
+      name: 'plan-x.md',
+      content: '## Vấn đề\nBuild chậm\n### Plan\n- [ ] Đo build',
+    });
+
+    const plan = (await task(id)).plan;
+    expect(plan).toMatchObject({ version: 2, proposal: null });
+    expect(plan?.logs).toHaveLength(1);
+    expect(app.ownRuns.list().map((run) => [run.status, run.end])).toEqual([['done', 'Đề xuất đã được thay']]);
+    expect(app.ownRuns.waiting('plan')).toEqual([]);
+  });
+
+  it('refuses a file without plan content, of the other template, or equal to the plan', async () => {
+    const { call, task, withPlan } = await start();
+    const id = await withPlan();
+    const send = (content: string) =>
+      call<{ error: { message: string } }>('POST', `/api/tasks/${id}/plan/import`, { name: 'f.md', content });
+
+    const empty = await send('Ghi chú thôi');
+    expect(empty.status).toBe(400);
+    expect(empty.body.error.message).toBe(IMPORT_EMPTY);
+
+    const other = await send(BLOG_MD);
+    expect(other.status).toBe(400);
+    expect(other.body.error.message).toBe(
+      'File là plan Purpose-driven, plan của task này là Problem-driven. Template không đổi sau khi tạo.',
+    );
+
+    // What the app exports is what it already has.
+    const same = await send(planMarkdown('Mission', await task(id)));
+    expect(same.status).toBe(400);
+    expect(same.body.error.message).toBe(IMPORT_SAME);
+    expect((await task(id)).plan?.version).toBe(1);
+  });
+
+  it('takes its own export back as "giống plan hiện tại" after items, logs and a state change', async () => {
+    const { app, call, task, withPlan } = await start();
+    const id = await withPlan();
+    await call('POST', `/api/tasks/${id}/plan/items`, { phase: 'C', text: 'p50: 2,8s → 1,4s' });
+    const itemId = (await task(id)).plan?.pdca.C[0]?.id;
+    await call('POST', `/api/tasks/${id}/plan/items/${itemId}/cycle`);
+    await call('POST', `/api/tasks/${id}/logs`, { text: 'Dòng 1\nDòng 2' });
+    await app.tasks.idle();
+    const version = (await task(id)).plan?.version;
+
+    const response = await call<{ error: { message: string } }>('POST', `/api/tasks/${id}/plan/import`, {
+      name: 'f.md',
+      content: planMarkdown('Mission', await task(id)),
+    });
+    expect(response.body.error.message).toBe(IMPORT_SAME);
+    expect((await task(id)).plan?.version).toBe(version);
+  });
+
+  it('rejects invalid bodies and unknown tasks', async () => {
+    const { call, withPlan } = await start();
+    const id = await withPlan();
+    const url = `/api/tasks/${id}/plan/import`;
+    expect((await call('POST', url, { content: BLOG_MD })).status).toBe(400);
+    const tooLong = { name: 'f.md', content: 'x'.repeat(PLAN_IMPORT_MAX_CHARS + 1) };
+    expect((await call('POST', url, tooLong)).status).toBe(400);
+    expect((await call('POST', url, { name: 'f.md', content: BLOG_MD, extra: 1 })).status).toBe(400);
+    const unknown = await call('POST', '/api/tasks/nope/plan/import', { name: 'f.md', content: BLOG_MD });
+    expect(unknown.status).toBe(404);
+  });
+
+  it('imports in demo mode without writing to disk', async () => {
+    const { app, home, call, task } = await start({ demo: true });
+    await call('POST', '/api/tasks/t6/plan/import', { name: 'plan-blog.md', content: BLOG_MD });
+    const plan = (await task('t6')).plan;
+    expect(plan?.version).toBe(1);
+    expect(app.logs.read('plan', plan?.file ?? '')).toContain('# Viết blog kỹ thuật mỗi tháng');
+    expect(existsSync(planFile(home, plan?.file ?? ''))).toBe(false);
   });
 });

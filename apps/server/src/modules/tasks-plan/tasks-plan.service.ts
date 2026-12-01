@@ -10,6 +10,7 @@ import {
   shortText,
   slugify,
   toIsoDate,
+  TEMPLATE_NAMES,
   type GroupKind,
   type PdcaItem,
   type PdcaPhase,
@@ -39,6 +40,14 @@ import {
   type PlannerInput,
   type PlannerProposal,
 } from './planner.js';
+import {
+  IMPORT_EMPTY,
+  IMPORT_SAME,
+  importedFields,
+  importedPdca,
+  parsePlanMarkdown,
+  sameContent,
+} from './plan-import.js';
 import type {
   PlanSnapshot,
   StoredLog,
@@ -349,20 +358,14 @@ export class TasksPlanService {
   createPlan(taskId: string, template: PlanTemplate): TasksBoard {
     const task = this.taskOf(taskId);
     if (this.store.plan(taskId)) throw new TaskError('Task đã có plan', 400);
-    const at = this.now();
-    const stem = this.uniqueStem(task.title);
     const first =
       template === 'purpose' ? 'Viết rõ mục đích và kết quả mong muốn' : 'Mô tả vấn đề bằng số liệu hiện tại';
-    this.store.transaction(() => {
-      this.store.saveTask({ ...task, status: 'active', updatedAt: at });
-      this.store.insertPlan({
-        taskId,
-        template,
+    this.insertNewPlan(
+      task,
+      template,
+      {
         cycle: 1,
         phase: 'P',
-        version: 1,
-        stem,
-        file: this.deps.logs.fileName('plan', stem, this.today()),
         fields: {},
         pdca: {
           P: [
@@ -373,17 +376,97 @@ export class TasksPlanService {
           C: [],
           A: [],
         },
+      },
+      { who: APPROVED, label: createdLabel(template) },
+    );
+    return this.changed();
+  }
+
+  /** Stores a new plan as version 1 (not undoable) and files it; the task becomes "đang làm". */
+  private insertNewPlan(
+    task: StoredTask,
+    template: PlanTemplate,
+    content: PlanSnapshot,
+    first: { who: string; label: string },
+  ): void {
+    const at = this.now();
+    const stem = this.uniqueStem(task.title);
+    this.store.transaction(() => {
+      this.store.saveTask({ ...task, status: 'active', updatedAt: at });
+      this.store.insertPlan({
+        taskId: task.id,
+        template,
+        version: 1,
+        stem,
+        file: this.deps.logs.fileName('plan', stem, this.today()),
+        ...content,
       });
       this.store.insertVersion({
-        taskId,
+        taskId: task.id,
         version: 1,
         at,
-        who: APPROVED,
-        label: createdLabel(template),
+        who: first.who,
+        label: first.label,
         snapshot: null,
       });
     });
-    this.writePlanFile(taskId);
+    this.writePlanFile(task.id);
+  }
+
+  /**
+   * "Nhập .md": a task without plan gets a plan from the file (version 1). A plan is replaced by what the
+   * file says (the frame sections it names, the whole PDCA when it has one, phase and cycle from its
+   * header) as one new version that "Hoàn tác" can undo. A proposal waiting for the old plan is replaced
+   * too: it was made for content that is gone, so it is dropped and its Planner run is settled.
+   */
+  importPlan(taskId: string, fileName: string, markdown: string): TasksBoard {
+    const task = this.taskOf(taskId);
+    const imported = parsePlanMarkdown(markdown);
+    if (!imported.sections.length && !imported.pdca) throw new TaskError(IMPORT_EMPTY, 400);
+    const label = `Nhập plan từ ${shortText(fileName.trim(), 60)}`;
+    const current = this.store.plan(taskId);
+    if (!current) {
+      const template = imported.template ?? 'purpose';
+      this.insertNewPlan(
+        task,
+        template,
+        {
+          cycle: imported.cycle ?? 1,
+          phase: imported.phase ?? 'P',
+          fields: importedFields(imported, template, {}),
+          pdca: imported.pdca ? importedPdca(imported.pdca, null) : { P: [], D: [], C: [], A: [] },
+        },
+        { who: YOU, label },
+      );
+      return this.changed();
+    }
+    if (imported.template && imported.template !== current.template) {
+      throw new TaskError(
+        `File là plan ${TEMPLATE_NAMES[imported.template]}, plan của task này là ${TEMPLATE_NAMES[current.template]}. Template không đổi sau khi tạo.`,
+        400,
+      );
+    }
+    const next: PlanSnapshot = {
+      fields: importedFields(imported, current.template, current.fields),
+      pdca: imported.pdca ? importedPdca(imported.pdca, current.pdca) : current.pdca,
+      phase: imported.phase ?? current.phase,
+      cycle: imported.cycle ?? current.cycle,
+    };
+    if (sameContent(current.template, next, current)) throw new TaskError(IMPORT_SAME, 400);
+    const runId = this.store.proposal(taskId)?.runId;
+    this.mutate(
+      taskId,
+      label,
+      YOU,
+      (plan) => {
+        plan.fields = next.fields;
+        plan.pdca = next.pdca;
+        plan.phase = next.phase;
+        plan.cycle = next.cycle;
+      },
+      () => this.store.deleteProposal(taskId),
+    );
+    if (runId) this.deps.ownRuns.settle(runId, REPLACED_END);
     return this.changed();
   }
 
