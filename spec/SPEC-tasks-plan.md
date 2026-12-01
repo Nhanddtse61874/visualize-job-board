@@ -6,7 +6,8 @@ Màn hình "Việc cá nhân & Plan" (`design/prototype/Tasks.dc.html`) chạy t
 
 - **Group và task:** tạo group (tên, loại Department / Mission / Cá nhân / Khác), thêm task vào group. Mỗi group 4 task một trang; ô "Sắp xếp" chung: "Cần làm trước" (mặc định: chưa xong theo hạn gần nhất, không hạn sau, đã xong cuối) / "Thứ tự thêm"; group mở ở trang có task đang chọn.
 - **Việc đơn** (task chưa có plan): trạng thái, ghi chú, checklist; tạo plan từ template Purpose-driven hoặc Problem-driven. Template không đổi sau khi tạo.
-- **Plan:** 4 mục khung của template, vòng PDCA (đổi trạng thái, sửa, xóa, thêm mục), chu kỳ, pha, hạn, tiến độ, phiên bản. Mỗi thay đổi là một phiên bản trong lịch sử. "Hoàn tác" chỉ áp dụng cho phiên bản mới nhất, và bản hoàn tác không hoàn tác được nữa.
+- **Plan:** 4 mục khung của template, vòng PDCA (đổi trạng thái, sửa, xóa, thêm mục), chu kỳ, pha, hạn, tiến độ, phiên bản. Mỗi thay đổi là một phiên bản trong lịch sử. "Hoàn tác" chỉ áp dụng cho phiên bản mới nhất, và bản hoàn tác không hoàn tác được nữa. Mục khung có nhiều ý hiện mỗi ý một dòng (gạch đầu dòng). Mỗi mục PDCA là một ô riêng, hiện tối đa 3 dòng; di chuột để xem đủ nội dung.
+- **Nhập plan (.md):** "Nhập .md" ở plan, "+ Nhập plan có sẵn (.md)" ở việc đơn. Đọc bản Xuất .md / file trong `logs/plan` và markdown thường (dòng việc ngoài pha vào Plan). Việc đơn: tạo plan v1. Plan có sẵn: thay mục khung có trong file và cả PDCA khi file có, thành một phiên bản "Nhập plan từ <file>", hoàn tác được.
 - **Nhật ký hằng ngày:** gửi nhật ký thì lưu ngay, rồi Planner chạy nền và trả về một đề xuất. Màn hình nhận đề xuất qua kênh realtime.
 - **Đề xuất:** chọn / bỏ chọn từng dòng, sửa nội dung và pha, thêm dòng, bỏ dòng, dòng chuyển pha, cảnh báo khi plan đã đổi sau lúc đề xuất ("Làm mới đề xuất"), "Bỏ đề xuất", áp dụng. "Mở chu kỳ mới" tạo đề xuất từ các mục Act chưa xong, không gọi agent.
 - **File plan:** mỗi phiên bản mới ghi plan dạng markdown vào mục log `plan` (`plan_<mô tả>_yyyymmdd.md`) khi mục này đang bật "Tự động". Đề xuất còn chờ thì lần chạy của Planner "Chờ bạn" (END "Chờ bạn duyệt"); duyệt thì lần chạy ghi thêm tên file và "Bạn đã duyệt · plan vN", bỏ đề xuất thì "Bạn đã bỏ đề xuất", cả hai đều "Hoàn tất".
@@ -26,6 +27,13 @@ Màn hình "Việc cá nhân & Plan" (`design/prototype/Tasks.dc.html`) chạy t
 - **Task được chọn khi mở màn hình** là task thay đổi gần nhất.
 - **Planner không có công cụ nào:** nó chỉ nhận plan và nhật ký dưới dạng JSON, và câu trả lời phải đúng dạng đã khai báo.
 - **Model của session** lấy từ Module & cài đặt (design ghi cứng "Sonnet 5.5").
+- **Một ý một dòng:** "một ý" là một dòng khác rỗng, bỏ dấu đầu dòng `- * • +` và số `1.` `1)`; hàm `planLines()` (shared) dùng cho hiển thị, file `.md`, nhập file, dữ liệu Planner (Planner được dặn mỗi ý một dòng; server chuẩn hóa khi áp dụng, mục PDCA từ Planner luôn một dòng) và note họp. Nhật ký giữ xuống dòng; trong `.md` các dòng sau của nhật ký thụt 2 dấu cách.
+- **Rút gọn mục PDCA:** tối đa 3 dòng rồi "…", `title` hiện đủ nội dung; bấm vẫn mở ô sửa với nội dung đầy đủ.
+- **Nhập một chiều, bấm tay:** file → app; chiều app → file đã có (file tự ghi mỗi phiên bản, Xuất .md). Không theo dõi file, không đồng bộ tự động hai chiều.
+- **Định dạng nhận:** `.md`/`.markdown`/`.txt`. Đọc đúng định dạng Xuất .md (dòng `> … Template … Chu kỳ … Pha …`, `## <mục khung>`, `### Plan/Do/Check/Act`, `- [ ]`/`- [x]`, `_(đang làm)_`) và markdown thường; tiêu đề `#` cấp 1 là tên tài liệu; "Nhật ký" và "Lịch sử phiên bản" trong file không được nhập.
+- **Thay, không trộn:** mục khung có trong file thay mục tương ứng (file ghi "Chưa có…" thì xóa), mục không có trong file giữ nguyên; file có PDCA thì thay cả 4 pha. Mục không đổi nội dung trong cùng pha giữ id cũ; mọi mục nhập vào không "MỚI". File thắng, hoàn tác được. Đề xuất đang chờ của plan bị thay (nó làm từ nội dung đã mất): bị bỏ, lần chạy PLAN của nó "Hoàn tất" với END "Đề xuất đã được thay".
+- **Từ chối:** file khác template ("Template không đổi sau khi tạo"), file giống hệt plan hiện tại (so theo nội dung, không theo id; nhập lại chính bản Xuất .md thì bị từ chối), file không có gì là plan. Lỗi hiện ở dải cảnh báo dưới thẻ tiêu đề.
+- **File đọc trong trình duyệt**, gửi nội dung lên `POST /api/tasks/:taskId/plan/import` `{ name, content }` (tối đa 200.000 ký tự, 100 mục mỗi pha, 500 ký tự mỗi mục, 2.000 ký tự mỗi mục khung); server không đọc đường dẫn do client gửi, chạy được ở chế độ demo.
 - **Chế độ demo:** dữ liệu mẫu của design; "Gửi cho session" trả về đúng đề xuất mà design tạo ra.
 
 ## Success Criteria
@@ -37,10 +45,13 @@ Màn hình "Việc cá nhân & Plan" (`design/prototype/Tasks.dc.html`) chạy t
 5. Sửa plan khi đang có đề xuất thì hiện cảnh báo "Plan đã thay đổi (vA → vB)"; "Làm mới đề xuất" cho đề xuất mới trên bản mới nhất.
 6. Tắt Planner hoặc Planner lỗi: nhật ký vẫn được lưu, không có đề xuất, Claude không bị gọi khi Planner tắt.
 7. Tab thứ hai thấy thay đổi trong vòng 2 giây.
+8. Mục khung nhiều dòng hiện thành danh sách; nhật ký giữ xuống dòng; mục PDCA dài hiện 3 dòng có "…", di chuột thấy đủ.
+9. Nhập bản Xuất .md đã sửa tạo một phiên bản "Nhập plan từ <file>" và hoàn tác được; nhập vào việc đơn tạo plan v1; file khác template, file không có plan, file giống plan: báo lỗi, plan không đổi; chạy được ở chế độ demo.
 
 ## Out of Scope (Deferred)
 
-- Sửa hạn của task và nội dung khung bằng tay: design không có chỗ nhập. API nhận `due` để module khác dùng.
+- Sửa hạn của task và nội dung khung bằng tay: design không có chỗ nhập (nội dung khung sửa được qua Xuất .md → sửa → Nhập .md). API nhận `due` để module khác dùng.
+- Đồng bộ tự động hai chiều với file plan; công cụ ghi plan qua MCP.
 - Xóa, đổi tên, kéo thả sắp xếp lại group và task bằng tay: design không có.
 - "Chat trong session →" chỉ dẫn sang màn hình Agent & phase; trò chuyện với session thuộc module `sessions`.
 - Danh sách việc cá nhân trên Tổng quan và công cụ `list_tasks`, `get_plan` của MCP server: module `overview`, `mcp-server`.
