@@ -4,7 +4,7 @@ import type { Clock } from '../../clock.js';
 import { DbHandle, IN_MEMORY, migrate } from '../../db/database.js';
 import { KvRepo, kvMigrations } from '../../db/kv.repo.js';
 import { DemoLlmClient } from '../../llm/demo-llm.client.js';
-import { LlmError } from '../../llm/llm-client.js';
+import { LlmError, LlmTimeoutError } from '../../llm/llm-client.js';
 import { EventBus } from '../../realtime/event-bus.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { AgentRunner, type AgentJob } from './agent-runner.js';
@@ -140,6 +140,31 @@ describe('continued sessions', () => {
     expect(second.run.id).not.toBe(first.run.id);
     expect(h.runs.get(first.run.id)).toMatchObject({ status: 'done', error: null, tokens: 1_000 });
     expect(second.run).toMatchObject({ status: 'done', sessionId: 's-2' });
+  });
+
+  it('does not retry an agent that was given up on: that would only wait again', async () => {
+    const h = harness();
+    await h.ask('câu 1', CHAT);
+    h.llm.register('assistant.chat', () => {
+      throw new LlmTimeoutError('Agent không phản hồi trong 10 phút');
+    });
+    const error = await h.ask('câu 2', CHAT).catch((caught: unknown) => caught);
+
+    expect((error as Error).message).toBe('Agent không phản hồi trong 10 phút');
+    // One attempt in the continued session, none in a new one.
+    expect(h.llm.requests.map((request) => request.resume)).toEqual([undefined, 's-1']);
+    expect(h.runs.list().filter((run) => run.status === 'failed')).toHaveLength(1);
+    // The session is kept, so the next message can still continue it.
+    h.llm.register('assistant.chat', (request) => ({
+      output: { reply: 'ok' },
+      sessionId: request.resume ?? 's-9',
+      tokens: 1,
+      costUsd: 0,
+      durationMs: 1,
+      contextPercent: 1,
+    }));
+    await h.ask('câu 3', CHAT);
+    expect(h.llm.requests.at(-1)?.resume).toBe('s-1');
   });
 
   it('starts a new session every time when the job does not ask to continue one', async () => {

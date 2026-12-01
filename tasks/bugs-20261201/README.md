@@ -95,8 +95,8 @@ Làm cùng đợt và theo cùng mô hình trạng thái của KAN-26 (`KAN-26.m
 
 `apps/server/src/llm/claude-agent-sdk.client.ts`:
 - Mỗi `complete()` tạo một `AbortController` và truyền vào `options.abortController` của `query` trong `@anthropic-ai/claude-agent-sdk`. Kiểm tên option trong file `.d.ts` của SDK trong `node_modules`.
-- Hạn chờ mặc định 20 phút. Đặt là hằng `REQUEST_TIMEOUT_MS`, inject được qua constructor để test.
-- Hết hạn: abort, rồi ném `LlmError('Agent không trả lời sau 20 phút')`. Xoá timer trong `finally`.
+- Hạn chờ (sửa sau khi review): 10 phút im lặng (mỗi tin nhắn của SDK đặt lại đồng hồ, `INACTIVITY_TIMEOUT_MS`) và trần 2 giờ (`MAX_REQUEST_MS`), inject được qua constructor để test; lần đánh giá Grade mẫu chạy 19 phút nên hạn tổng 20 phút là quá chặt.
+- Hết hạn: abort, rồi ném `LlmTimeoutError('Agent không phản hồi trong 10 phút' | 'Agent chạy quá 2 giờ nên bị dừng')`; agent-runner không chạy lại lỗi này. Xoá timer trong `finally`.
 - `agent-runner.ts` đã biến `LlmError` thành lần chạy lỗi và nhả cờ đang chạy. Kiểm lại điều đó, kể cả các cờ "đang chạy" riêng của grade, meetings và tasks-plan: chúng phải được nhả khi `complete()` ném lỗi.
 - Không áp hạn chờ cho `apps/server/src/modules/sessions/session-messenger.ts`, vì đó là session Claude Code thật của người dùng.
 - **Test:** client giả, hoặc test của chính `ClaudeAgentSdkClient` với `query` được mock nếu cấu trúc cho phép. Kiểm: treo thì báo lỗi sau hạn, lần chạy ở trạng thái "Lỗi", cờ đang chạy được nhả. Dùng fake timer của Vitest.

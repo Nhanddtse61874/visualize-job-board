@@ -1,12 +1,13 @@
 import type { query } from '@anthropic-ai/claude-agent-sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ClaudeAgentSdkClient, REQUEST_TIMEOUT_MS } from './claude-agent-sdk.client.js';
-import { LlmError, type LlmRequest } from './llm-client.js';
+import { ClaudeAgentSdkClient, INACTIVITY_TIMEOUT_MS, MAX_REQUEST_MS } from './claude-agent-sdk.client.js';
+import { LlmError, LlmTimeoutError, type LlmRequest } from './llm-client.js';
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
+const MINUTE = 60_000;
 const REQUEST: LlmRequest = {
   task: 'test.job',
   model: 'claude-haiku-5-5',
@@ -20,8 +21,8 @@ const REQUEST: LlmRequest = {
 type Query = typeof query;
 type Given = Parameters<Query>[0];
 
-/** A `query` that never answers; it ends only when the controller it was given is aborted. */
-function hangingQuery(seen: { options?: Given['options'] }): Query {
+/** A `query` that says nothing; it ends only when the controller it was given is aborted. */
+function silentQuery(seen: { options?: Given['options'] }): Query {
   return ((given: Given) => {
     seen.options = given.options;
     return {
@@ -36,6 +37,12 @@ function hangingQuery(seen: { options?: Given['options'] }): Query {
     };
   }) as unknown as Query;
 }
+
+const ASSISTANT = {
+  type: 'assistant',
+  parent_tool_use_id: null,
+  message: { usage: { input_tokens: 10, output_tokens: 5 } },
+};
 
 const SUCCESS = {
   type: 'result',
@@ -57,27 +64,43 @@ const SUCCESS = {
   },
 };
 
+/** A `query` that sends a message every `everyMs`, `count` times (or for ever), then the result. */
+function busyQuery(everyMs: number, count: number): Query {
+  return ((given: Given) =>
+    (async function* () {
+      for (let sent = 0; sent < count && !given.options?.abortController?.signal.aborted; sent++) {
+        await new Promise((resolve) => setTimeout(resolve, everyMs));
+        yield ASSISTANT;
+      }
+      yield SUCCESS;
+    })()) as unknown as Query;
+}
+
+const outcomeOf = (promise: Promise<unknown>) =>
+  promise.then(
+    (value) => ({ value }),
+    (error: unknown) => ({ error }),
+  );
+
 describe('ClaudeAgentSdkClient', () => {
-  it('waits 20 minutes by default', () => {
-    expect(REQUEST_TIMEOUT_MS).toBe(20 * 60_000);
+  it('gives up after 10 minutes of silence, or 2 hours in all, by default', () => {
+    expect(INACTIVITY_TIMEOUT_MS).toBe(10 * MINUTE);
+    expect(MAX_REQUEST_MS).toBe(120 * MINUTE);
   });
 
-  it('gives up on an agent that does not answer, and stops it', async () => {
+  it('gives up on an agent that goes silent, and stops it', async () => {
     vi.useFakeTimers();
     const seen: { options?: Given['options'] } = {};
-    const client = new ClaudeAgentSdkClient({ query: hangingQuery(seen) });
+    const client = new ClaudeAgentSdkClient({ query: silentQuery(seen) });
 
-    const outcome = client.complete(REQUEST).then(
-      () => null,
-      (error: unknown) => error,
-    );
-    await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+    const outcome = outcomeOf(client.complete(REQUEST));
+    await vi.advanceTimersByTimeAsync(INACTIVITY_TIMEOUT_MS - 1);
     expect(seen.options?.abortController?.signal.aborted).toBe(false);
 
     await vi.advanceTimersByTimeAsync(1);
-    const error = await outcome;
-    expect(error).toBeInstanceOf(LlmError);
-    expect((error as LlmError).message).toBe('Agent không trả lời sau 20 phút');
+    const { error } = (await outcome) as { error: LlmError };
+    expect(error).toBeInstanceOf(LlmTimeoutError);
+    expect(error.message).toBe('Agent không phản hồi trong 10 phút');
     expect(seen.options?.abortController?.signal.aborted).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -87,16 +110,36 @@ describe('ClaudeAgentSdkClient', () => {
     const stuck = (() => ({
       [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => undefined) }),
     })) as unknown as Query;
-    const client = new ClaudeAgentSdkClient({ query: stuck, timeoutMs: 5 * 60_000 });
-    const outcome = client.complete(REQUEST).then(
-      () => null,
-      (error: unknown) => error,
-    );
-    await vi.advanceTimersByTimeAsync(5 * 60_000);
-    expect(((await outcome) as LlmError).message).toBe('Agent không trả lời sau 5 phút');
+    const client = new ClaudeAgentSdkClient({ query: stuck, inactivityMs: 5 * MINUTE });
+    const outcome = outcomeOf(client.complete(REQUEST));
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(((await outcome) as { error: LlmError }).error.message).toBe('Agent không phản hồi trong 5 phút');
   });
 
-  it('returns the answer and clears the timer when the agent answers in time', async () => {
+  it('keeps waiting while the agent is working: every message restarts the silence clock', async () => {
+    vi.useFakeTimers();
+    // 6 messages, 6 minutes apart: 36 minutes in all, never 10 minutes of silence.
+    const client = new ClaudeAgentSdkClient({ query: busyQuery(6 * MINUTE, 6) });
+    const outcome = outcomeOf(client.complete(REQUEST));
+    await vi.advanceTimersByTimeAsync(36 * MINUTE);
+    expect(await outcome).toMatchObject({ value: { output: { reply: 'xin chào' }, tokens: 120 } });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('stops an agent that is busy for ever at the hard cap, and says which limit fired', async () => {
+    vi.useFakeTimers();
+    const client = new ClaudeAgentSdkClient({ query: busyQuery(5 * MINUTE, Number.POSITIVE_INFINITY) });
+    const outcome = outcomeOf(client.complete(REQUEST));
+    await vi.advanceTimersByTimeAsync(MAX_REQUEST_MS);
+    const { error } = (await outcome) as { error: LlmError };
+    expect(error).toBeInstanceOf(LlmTimeoutError);
+    expect(error.message).toBe('Agent chạy quá 2 giờ nên bị dừng');
+    // The fake agent is still sleeping between two messages; it notices the abort and ends.
+    await vi.runOnlyPendingTimersAsync();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('returns the answer and clears the timers when the agent answers in time', async () => {
     vi.useFakeTimers();
     const answering = (() =>
       (async function* () {
@@ -108,14 +151,16 @@ describe('ClaudeAgentSdkClient', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('clears the timer when the agent fails', async () => {
+  it('clears the timers when the agent fails, and does not call that a timeout', async () => {
     vi.useFakeTimers();
     const failing = (() =>
       (async function* () {
         yield { ...SUCCESS, subtype: 'error_during_execution', errors: ['hết hạn mức'] };
       })()) as unknown as Query;
     const client = new ClaudeAgentSdkClient({ query: failing });
-    await expect(client.complete(REQUEST)).rejects.toThrow('hết hạn mức');
+    const error = await client.complete(REQUEST).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(LlmError);
+    expect(error).not.toBeInstanceOf(LlmTimeoutError);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

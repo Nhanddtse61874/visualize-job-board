@@ -145,7 +145,7 @@ describe('AgentRunner', () => {
     const hanging = (() => ({
       [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => undefined) }),
     })) as unknown as typeof query;
-    const { app } = await start({ llm: new ClaudeAgentSdkClient({ query: hanging, timeoutMs: 60_000 }) });
+    const { app } = await start({ llm: new ClaudeAgentSdkClient({ query: hanging, inactivityMs: 60_000 }) });
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 
     const outcome = app.agents.run(job).catch((caught: unknown) => caught);
@@ -154,10 +154,10 @@ describe('AgentRunner', () => {
     vi.useRealTimers();
 
     expect(error).toBeInstanceOf(AgentRunError);
-    expect((error as AgentRunError).message).toBe('Agent không trả lời sau 1 phút');
+    expect((error as AgentRunError).message).toBe('Agent không phản hồi trong 1 phút');
     expect(app.ownRuns.list()[0]).toMatchObject({
       status: 'failed',
-      error: 'Agent không trả lời sau 1 phút',
+      error: 'Agent không phản hồi trong 1 phút',
     });
     expect(app.ownRuns.list().filter((run) => run.status === 'running')).toEqual([]);
   });
