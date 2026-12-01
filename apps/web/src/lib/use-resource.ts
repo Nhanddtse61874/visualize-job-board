@@ -22,11 +22,22 @@ export function useResource<T>(url: string, event?: ServerEventType): Resource<T
   const [version, setVersion] = useState(0);
   const loading = useRef<AbortController | null>(null);
 
-  // Data that arrives from elsewhere (an event, a write) is newer than any fetch still in flight.
-  const setData = useCallback((next: T) => {
-    loading.current?.abort();
-    setState(next);
-  }, []);
+  const reload = useCallback(() => setVersion((value) => value + 1), []);
+
+  // Data that arrives from elsewhere (an event, a write) shows at once. A fetch still in flight started
+  // before it or after it, and nobody can tell which: it is dropped and a fresh one starts, whose answer
+  // is newer than both. With nothing in flight there is no extra request.
+  const setData = useCallback(
+    (next: T) => {
+      setState(next);
+      if (loading.current) {
+        loading.current.abort();
+        loading.current = null;
+        reload();
+      }
+    },
+    [reload],
+  );
 
   useEffect(() => {
     // A new load, another URL or unmount aborts the request in flight; its result is never used.
@@ -37,7 +48,10 @@ export function useResource<T>(url: string, event?: ServerEventType): Resource<T
       .then((next) => {
         if (!controller.signal.aborted) setState(next);
       })
-      .catch(() => undefined); // an AbortError is expected here; other errors keep the data as it was
+      .catch(() => undefined) // an AbortError is expected here; other errors keep the data as it was
+      .finally(() => {
+        if (loading.current === controller) loading.current = null;
+      });
     return () => controller.abort();
   }, [url, version]);
 
@@ -46,6 +60,5 @@ export function useResource<T>(url: string, event?: ServerEventType): Resource<T
     if (event) setData(payload as T);
   });
 
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
   return { data, setData, reload };
 }

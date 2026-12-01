@@ -93,12 +93,32 @@ describe('useResource', () => {
     expect(result.current.data).toBe('from the event' as never);
   });
 
-  it('keeps data written locally when an older fetch answers afterwards', async () => {
+  it('starts a fresh fetch when data is applied while one is in flight, and shows its answer', async () => {
     const { result } = renderHook(() => useResource<string>('/a'));
     act(() => result.current.setData('written'));
+    // The fetch in flight may predate or follow the write: it is dropped and read again.
+    expect(pending).toHaveLength(2);
+    expect(pending[0]?.signal?.aborted).toBe(true);
+    expect(pending[1]?.signal?.aborted).toBe(false);
+    expect(result.current.data).toBe('written');
+
     await act(async () => {
       pending[0]?.resolve('older fetch');
     });
+    expect(result.current.data).toBe('written');
+    await act(async () => {
+      pending[1]?.resolve('latest on the server');
+    });
+    expect(result.current.data).toBe('latest on the server');
+  });
+
+  it('makes no extra request when data is applied and nothing is in flight', async () => {
+    const { result } = renderHook(() => useResource<string>('/a'));
+    await act(async () => {
+      pending[0]?.resolve('first');
+    });
+    act(() => result.current.setData('written'));
+    expect(pending).toHaveLength(1);
     expect(result.current.data).toBe('written');
   });
 });
