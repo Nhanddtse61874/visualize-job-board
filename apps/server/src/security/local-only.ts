@@ -16,16 +16,26 @@ function portOfHost(hostHeader: string): string {
   return afterHost.startsWith(':') && afterHost.length > 1 ? afterHost.slice(1) : '80';
 }
 
-/** Port of the Vite dev server (apps/web/vite.config.ts); its proxy keeps the browser's Origin. */
-const VITE_DEV_PORT = '5173';
+const portOf = (url: URL): string => url.port || (url.protocol === 'https:' ? '443' : '80');
 
-/** An Origin is accepted when it is this server's own page, or the Vite dev server of the dashboard. */
-function isOwnOrigin(origin: string, hostHeader: string): boolean {
+/** The port of the configured dev origin, or null when there is none (or it is not a local address). */
+function devPortOf(devOrigin: string | undefined): string | null {
+  if (!devOrigin) return null;
+  try {
+    const url = new URL(devOrigin);
+    return LOCAL_HOSTNAMES.has(url.hostname.toLowerCase().replace(/^::1$/, '[::1]')) ? portOf(url) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** An Origin is accepted when it is this server's own page, or the configured dev server's. */
+function isOwnOrigin(origin: string, hostHeader: string, devPort: string | null): boolean {
   try {
     const url = new URL(origin);
     if (!LOCAL_HOSTNAMES.has(url.hostname.toLowerCase().replace(/^::1$/, '[::1]'))) return false;
-    const port = url.port || (url.protocol === 'https:' ? '443' : '80');
-    return port === portOfHost(hostHeader) || port === VITE_DEV_PORT;
+    const port = portOf(url);
+    return port === portOfHost(hostHeader) || port === devPort;
   } catch {
     return false;
   }
@@ -36,15 +46,16 @@ function isOwnOrigin(origin: string, hostHeader: string): boolean {
  * Binding to 127.0.0.1 keeps other machines out; this keeps other *websites* out: a page on the
  * internet can make the browser call http://127.0.0.1 (CSRF) or point its own domain at 127.0.0.1
  * (DNS rebinding). Both are stopped by checking the Origin and Host headers. The Origin must be the
- * dashboard itself: the same port as the Host (or 5173 in development), so another app on localhost
- * cannot call the API either.
+ * dashboard itself: the same port as the Host, or the port of `options.devOrigin` (the Vite dev server,
+ * only when `npm run dev` named it), so another app on localhost cannot call the API either.
  */
-export function registerLocalOnlyGuard(server: FastifyInstance): void {
+export function registerLocalOnlyGuard(server: FastifyInstance, options: { devOrigin?: string } = {}): void {
+  const devPort = devPortOf(options.devOrigin);
   server.addHook('onRequest', async (request, reply) => {
     const host = request.headers.host;
     const origin = request.headers.origin;
     const hostOk = typeof host === 'string' && LOCAL_HOSTNAMES.has(hostnameOf(host));
-    const originOk = origin === undefined || (typeof host === 'string' && isOwnOrigin(origin, host));
+    const originOk = origin === undefined || (typeof host === 'string' && isOwnOrigin(origin, host, devPort));
     if (hostOk && originOk) return;
     return reply
       .status(403)

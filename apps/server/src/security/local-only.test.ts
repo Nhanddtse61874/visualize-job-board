@@ -4,10 +4,10 @@ import { registerLocalOnlyGuard } from './local-only.js';
 
 const servers: FastifyInstance[] = [];
 
-async function status(headers: Record<string, string>): Promise<number> {
+async function status(headers: Record<string, string>, devOrigin?: string): Promise<number> {
   const server = Fastify();
   servers.push(server);
-  registerLocalOnlyGuard(server);
+  registerLocalOnlyGuard(server, { devOrigin });
   server.get('/ping', async () => ({ ok: true }));
   return (await server.inject({ method: 'GET', url: '/ping', headers })).statusCode;
 }
@@ -23,8 +23,16 @@ describe('local-only guard', () => {
     expect(await status({ host: '[::1]:4000', origin: 'http://[::1]:4000' })).toBe(200);
   });
 
-  it('accepts the Vite dev server on port 5173', async () => {
-    expect(await status({ host: '127.0.0.1:4000', origin: 'http://localhost:5173' })).toBe(200);
+  it('accepts the Vite dev server only when the server was told its origin', async () => {
+    const dev = 'http://127.0.0.1:5173';
+    for (const origin of ['http://127.0.0.1:5173', 'http://localhost:5173']) {
+      expect(await status({ host: '127.0.0.1:4000', origin }, dev)).toBe(200);
+    }
+    // npm start and tests name no dev origin, so an unrelated app on port 5173 is refused.
+    expect(await status({ host: '127.0.0.1:4000', origin: 'http://127.0.0.1:5173' })).toBe(403);
+    // Naming the dev origin does not open the door to other ports.
+    expect(await status({ host: '127.0.0.1:4000', origin: 'http://127.0.0.1:5174' }, dev)).toBe(403);
+    expect(await status({ host: '127.0.0.1:4000', origin: 'http://evil.example:5173' }, dev)).toBe(403);
   });
 
   it('accepts a request without an Origin', async () => {

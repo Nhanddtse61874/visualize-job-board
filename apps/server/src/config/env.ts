@@ -13,6 +13,7 @@ const envSchema = z.object({
   DEV_COCKPIT_HOME: optionalText,
   DEMO: z.enum(['0', '1']).default('0'),
   DEV_COCKPIT_OFFLINE: z.enum(['0', '1']).default('0'),
+  DEV_COCKPIT_DEV_ORIGIN: z.url().optional(),
   ATLASSIAN_MCP_URL: z.url().default(DEFAULT_ATLASSIAN_MCP_URL),
   ATLASSIAN_EMAIL: optionalText,
   ATLASSIAN_API_TOKEN: optionalText,
@@ -65,6 +66,11 @@ export interface AppConfig {
    * desktop notification, terminal or native dialog. Browser tests run this way.
    */
   offline?: boolean;
+  /**
+   * Origin of the Vite dev server (`npm run dev` sets it). The only page other than the server's own that
+   * may call the API; unset under `npm start` and in tests, where no other origin is trusted.
+   */
+  devOrigin?: string;
   atlassian?: AtlassianConfig;
   /** Projects of the "Cả project" scope on the Jira screen; empty when not configured. */
   jira?: { projects: string[] };
@@ -88,6 +94,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     home: path.resolve(parsed.data.DEV_COCKPIT_HOME ?? path.join(os.homedir(), 'dev-cockpit')),
     demo: parsed.data.DEMO === '1',
     offline: parsed.data.DEV_COCKPIT_OFFLINE === '1',
+    devOrigin: parsed.data.DEV_COCKPIT_DEV_ORIGIN,
     atlassian: {
       mcpUrl: parsed.data.ATLASSIAN_MCP_URL,
       email: parsed.data.ATLASSIAN_EMAIL,

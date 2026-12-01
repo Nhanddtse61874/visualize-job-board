@@ -41,7 +41,7 @@ describe('local-only guard', () => {
     const app = await start();
     for (const headers of [
       { host: '127.0.0.1:4000' },
-      { host: 'localhost:4000', origin: 'http://localhost:5173' },
+      { host: 'localhost:4000', origin: 'http://localhost:4000' },
       { host: '[::1]:4000', origin: 'http://127.0.0.1:4000' },
     ]) {
       expect((await app.server.inject({ method: 'GET', url: '/api/health', headers })).statusCode).toBe(200);

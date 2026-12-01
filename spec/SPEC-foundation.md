@@ -75,7 +75,7 @@ Test unit nằm cạnh file nguồn: `foo.ts` ↔ `foo.test.ts`.
 ### 1. Server
 
 - Chỉ lắng nghe trên `127.0.0.1`, cổng mặc định `4000` (đổi bằng `PORT` trong `.env`).
-- **Bảo mật (local-only):** mọi yêu cầu phải có `Host` là localhost. `Origin` (nếu có) phải là chính dashboard: hostname localhost và cổng bằng cổng trong `Host`, hoặc cổng 5173 của Vite khi chạy `npm run dev`. Trang khác trên localhost (cổng khác) và mọi website khác bị 403 (KAN-28), vì API nhận đường dẫn thư mục và liệt kê thư mục. Không có `Origin` thì nhận.
+- **Bảo mật (local-only):** mọi yêu cầu phải có `Host` là localhost. `Origin` (nếu có) phải là chính dashboard: hostname localhost và cổng bằng cổng trong `Host`, hoặc Origin của Vite khi chạy `npm run dev`: script dev đặt `DEV_COCKPIT_DEV_ORIGIN=http://127.0.0.1:5173` cho server (cả spelling `localhost`), và Vite chạy với `strictPort` để không nhảy sang cổng khác. Dưới `npm start` và trong test không có biến này nên không origin nào khác được tin. Trang khác trên localhost (cổng khác) và mọi website khác bị 403 (KAN-28), vì API nhận đường dẫn thư mục và liệt kê thư mục. Không có `Origin` thì nhận.
 - `GET /api/health` trả về trạng thái server và phiên bản.
 - Ở chế độ `npm start`, server phục vụ giao diện đã build; mọi đường dẫn không phải `/api`, `/ws`, `/hooks` trả về `index.html`.
 - Lỗi API trả về một dạng duy nhất: `{ "error": { "code": string, "message": string } }`.

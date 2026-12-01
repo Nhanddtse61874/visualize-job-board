@@ -617,7 +617,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     sessionsBackground.stop();
     db.close();
   });
-  registerLocalOnlyGuard(server);
+  registerLocalOnlyGuard(server, { devOrigin: config.devOrigin });
 
   server.setErrorHandler((error: unknown, _request, reply) => {
     if (error instanceof ZodError) {
