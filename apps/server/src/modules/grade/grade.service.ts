@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import {
   CriteriaEditError,
+  criteriaLoss,
   GRADE_TAB_IDS,
   criteriaEditProblems,
   gradeReqKey,
@@ -224,6 +225,7 @@ export class GradeService {
       criteria,
       criteriaIsSample: isSample,
       criteriaRev: this.repo.criteriaRev(),
+      criteriaUsage: this.repo.criteriaUsage(criteria),
       members,
       evaluation: {
         running: runs.some((run) => run.status === 'running'),
@@ -404,6 +406,20 @@ export class GradeService {
       if (error instanceof CriteriaEditError) throw new GradeError(error.message, 400);
       throw error;
     }
+    // Whatever holds data and would go must be what the user was shown: the data may have changed since.
+    const loss = criteriaLoss(change, this.repo.criteriaUsage(saved));
+    const accepted = {
+      requirements: new Set(input.accepted.requirements),
+      topics: new Set(input.accepted.topics),
+    };
+    const unseen =
+      loss.requirements.filter((key) => !accepted.requirements.has(key)).length +
+      loss.topics.filter((id) => !accepted.topics.has(id)).length;
+    if (unseen > 0)
+      throw new GradeError(
+        `Dữ liệu sẽ bị bỏ khác với cảnh báo bạn đã xem (${loss.requirements.length} yêu cầu và ${loss.topics.length} topic có dữ liệu). Xem lại cảnh báo rồi lưu tiếp`,
+        409,
+      );
     this.repo.applyCriteriaChange(saved, change, this.clock.now().toISOString());
     // A proposal for a topic that is gone leaves nothing for its run to wait for.
     this.settleAnsweredRuns();

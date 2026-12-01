@@ -1,6 +1,7 @@
 import {
   criteriaKeys,
   type GradeCriteria,
+  type GradeCriteriaUsage,
   type CriteriaChange,
   type GradeAction,
   type GradeEvidence,
@@ -344,6 +345,38 @@ export class GradeRepo {
   /** How many times the criteria were saved (or imported); 0 while the sample is in use. */
   criteriaRev(): number {
     return Number(this.config('criteria_rev') ?? 0) || 0;
+  }
+
+  /**
+   * Which requirements and topics of `criteria` hold data in any period and any table, i.e. what removing
+   * them would lose: results, discussions and notes; scores, general notes, proposals and step links.
+   */
+  criteriaUsage(criteria: GradeCriteria): GradeCriteriaUsage {
+    const db = this.db.get();
+    const known = criteriaKeys(criteria);
+    const topics = new Set(
+      [...criteria.tabs.org.topics, ...criteria.tabs.prod.topics].map((topic) => topic.id),
+    );
+    const column = (sql: string, name: string): string[] =>
+      (db.prepare(sql).all() as Record<string, string>[]).map((row) => row[name] ?? '');
+    const reqKeys = new Set([
+      ...column('SELECT DISTINCT req_key FROM grade_results', 'req_key'),
+      ...column('SELECT DISTINCT req_key FROM grade_thread_messages', 'req_key'),
+      ...column('SELECT DISTINCT req_key FROM grade_req_notes', 'req_key'),
+    ]);
+    const topicIds = new Set([
+      ...column(
+        'SELECT DISTINCT topic_id FROM grade_scores WHERE cur IS NOT NULL OR target IS NOT NULL',
+        'topic_id',
+      ),
+      ...column("SELECT DISTINCT topic_id FROM grade_notes WHERE TRIM(text) <> ''", 'topic_id'),
+      ...column('SELECT DISTINCT topic_id FROM grade_proposals', 'topic_id'),
+      ...column('SELECT DISTINCT topic_id FROM grade_steps WHERE topic_id IS NOT NULL', 'topic_id'),
+    ]);
+    return {
+      reqKeys: [...reqKeys].filter((key) => known.has(key)).sort(),
+      topicIds: [...topicIds].filter((id) => topics.has(id)).sort(),
+    };
   }
 
   /** Stores criteria without moving any data, e.g. the ones imported from the old file. */

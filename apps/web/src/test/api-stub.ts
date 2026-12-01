@@ -43,6 +43,7 @@ export const EMPTY_GRADE: GradeState = {
   criteria: { levels: ['PE2'], tracks: ['Dev'], tabs: { org: EMPTY_TAB, prod: EMPTY_TAB } },
   criteriaIsSample: true,
   criteriaRev: 0,
+  criteriaUsage: { reqKeys: [], topicIds: [] },
   members: [],
   evaluation: {
     running: false,

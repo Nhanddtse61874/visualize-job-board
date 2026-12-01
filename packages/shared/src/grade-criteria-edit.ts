@@ -4,6 +4,7 @@ import {
   gradeCriteriaSchema,
   gradeReqKey,
   type GradeCriteria,
+  type GradeCriteriaUsage,
   type GradeTabId,
 } from './grade.js';
 
@@ -36,6 +37,11 @@ const editTab = z.strictObject({
 export const gradeCriteriaEditSchema = z.strictObject({
   /** `criteriaRev` of the state the draft was made from; a save on top of newer criteria is refused. */
   revision: z.number().int().min(0),
+  /** What the user was shown as lost (and accepted): a save that would lose anything else is refused. */
+  accepted: z.strictObject({
+    requirements: z.array(z.string().max(300)).max(5000),
+    topics: z.array(z.string().max(40)).max(500),
+  }),
   levels: z.array(editRow).max(HARD_ITEMS),
   tracks: z.array(editRow).max(HARD_ITEMS),
   tabs: z.strictObject({ org: editTab, prod: editTab }),
@@ -148,6 +154,23 @@ export interface CriteriaChange {
   /** Old requirement key to new key; null when the requirement is gone. Only keys that change. */
   keyMap: Record<string, string | null>;
   removedTopics: string[];
+}
+
+/** What a change removes that holds data, in any period. */
+export interface CriteriaLoss {
+  requirements: string[];
+  topics: string[];
+}
+
+export function criteriaLoss(change: CriteriaChange, usage: GradeCriteriaUsage): CriteriaLoss {
+  const reqs = new Set(usage.reqKeys);
+  const topics = new Set(usage.topicIds);
+  return {
+    requirements: Object.entries(change.keyMap)
+      .filter(([key, to]) => to === null && reqs.has(key))
+      .map(([key]) => key),
+    topics: change.removedTopics.filter((id) => topics.has(id)),
+  };
 }
 
 function renamesOf(old: string[], rows: GradeCriteriaEditRow[]): Record<string, string> {

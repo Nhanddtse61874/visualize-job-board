@@ -55,6 +55,12 @@ export type GradeCriteria = z.infer<typeof gradeCriteriaSchema>;
 export type GradeCriteriaTab = GradeCriteria['tabs'][GradeTabId];
 export type GradeTopic = GradeCriteriaTab['topics'][number];
 
+/** Requirement keys with a result, a discussion or a note, and topic ids with a score, a general note, a proposal or a step linked to them. */
+export interface GradeCriteriaUsage {
+  reqKeys: string[];
+  topicIds: string[];
+}
+
 export interface GradeScore {
   cur: number | null;
   target: number | null;
@@ -211,6 +217,8 @@ export interface GradeState {
   criteriaIsSample: boolean;
   /** Grows with every save of the criteria; a save made on top of an older one is refused. */
   criteriaRev: number;
+  /** What holds data, in any period: the loss a save of the criteria can cause. */
+  criteriaUsage: GradeCriteriaUsage;
   members: GradeMember[];
   evaluation: GradeEvaluation;
   /** The report template of "Xuất báo cáo"; null until the user writes one. */

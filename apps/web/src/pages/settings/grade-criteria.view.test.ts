@@ -6,6 +6,7 @@ import {
   addTopic,
   addTopicReq,
   buildCriteriaEditorView,
+  criteriaLossOf,
   criteriaLossText,
   draftOf,
   NO_STORED_DATA,
@@ -81,34 +82,26 @@ const rid = (draft: CriteriaDraft, name: string): string =>
   draft.levels.find((row) => row.name === name)!.rid;
 
 describe('stored data', () => {
-  it('collects what holds a score, note, result, discussion or proposal', () => {
+  it('takes what holds data, in any period, from the usage the server reports', () => {
     const data = storedDataOf({
       ...EMPTY_GRADE,
-      members: [
-        {
-          id: 'me',
-          name: 'Tôi',
-          track: 'Dev',
-          level: 'PE2',
-          full: true,
-          color: '#fff',
-          window: null,
-          scores: { o1: { cur: 3, target: null }, o2: { cur: null, target: null } },
-          oneOnOnes: [],
-          extract: null,
-        },
-      ],
-      evaluation: {
-        ...EMPTY_GRADE.evaluation,
-        results: { 'o1|PE2|0': { status: 'met', evidence: [], summary: [] } },
-        threads: { 'o1|PE2|1': [{ who: 'me', text: 'x', pending: false }], 'o1|PE2|2': [] },
-        reqNotes: { 'o2|PE2|0': { text: 'n', by: 'me' } },
-        notes: { o3: 'ghi chú', o4: '  ' },
-        proposals: { o5: { score: 4, conf: '70%', reason: '' } },
-      },
+      criteriaUsage: { reqKeys: ['o1|PE2|0', 'o2|PE2|0'], topicIds: ['o1', 'o3'] },
     });
-    expect([...data.reqKeys].sort()).toEqual(['o1|PE2|0', 'o1|PE2|1', 'o2|PE2|0']);
-    expect([...data.topicIds].sort()).toEqual(['o1', 'o3', 'o5']);
+    expect([...data.reqKeys]).toEqual(['o1|PE2|0', 'o2|PE2|0']);
+    expect([...data.topicIds]).toEqual(['o1', 'o3']);
+  });
+
+  it('hands the loss that was shown to the save', () => {
+    const base = draftOf(CRITERIA);
+    const draft = removeTopic(base, 'org', base.tabs.org.topics[1]!.rid);
+    const data: StoredData = { reqKeys: new Set(['o2|PE2|0']), topicIds: new Set(['o2']) };
+    expect(criteriaLossOf(CRITERIA, inputOf(draft), data)).toEqual({
+      requirements: ['o2|PE2|0'],
+      topics: ['o2'],
+    });
+    const { view, ops } = editor(draft, { data });
+    view.save();
+    expect(ops.save).toHaveBeenCalledWith({ requirements: ['o2|PE2|0'], topics: ['o2'] });
   });
 });
 
@@ -192,7 +185,7 @@ describe('criteria draft', () => {
     const draft = removeTopic(base, 'org', topic.rid);
     const data: StoredData = { reqKeys: new Set(['o2|PE2|1']), topicIds: new Set(['o2']) };
     expect(criteriaLossText(CRITERIA, inputOf(draft), data)).toBe(
-      'Lưu sẽ bỏ 1 topic có điểm hoặc note chung: “Topic o2” · 1 yêu cầu có kết quả, trao đổi hoặc note: “o2 hai” (Topic o2 · PE2).',
+      'Lưu sẽ bỏ 1 topic có điểm, note, đề xuất hoặc bước đã gắn: “Topic o2” · 1 yêu cầu có kết quả, trao đổi hoặc note: “o2 hai” (Topic o2 · PE2).',
     );
     expect(editor(draft, { data }).view.loss).toContain('Lưu sẽ bỏ 1 topic');
     // A topic with nothing stored on it goes without a warning.
@@ -218,7 +211,7 @@ describe('criteria draft', () => {
       topicIds: new Set(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7']),
     };
     const text = criteriaLossText(many, inputOf(gone), data) ?? '';
-    expect(text).toContain('6 topic có điểm hoặc note chung');
+    expect(text).toContain('6 topic có điểm, note, đề xuất hoặc bước đã gắn');
     expect(text).toContain('… (+1)');
     expect(text).not.toContain('Topic a7');
   });

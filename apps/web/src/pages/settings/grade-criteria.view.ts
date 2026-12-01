@@ -2,6 +2,8 @@ import {
   DEFAULT_TAB_NAMES,
   GRADE_TAB_IDS,
   criteriaEditProblems,
+  criteriaLoss,
+  type CriteriaLoss,
   planCriteriaChange,
   type GradeCriteria,
   type GradeCriteriaEdit,
@@ -136,6 +138,7 @@ export function inputOf(draft: CriteriaDraft): GradeCriteriaEdit {
   };
   return {
     revision: draft.revision,
+    accepted: { requirements: [], topics: [] },
     levels: draft.levels.map((row) => ({ from: row.from, name: row.name })),
     tracks: draft.tracks.map((row) => ({ from: row.from, name: row.name })),
     tabs: { org: tab('org'), prod: tab('prod') },
@@ -147,43 +150,43 @@ export function isDirty(draft: CriteriaDraft, criteria: GradeCriteria): boolean 
   return JSON.stringify(inputOf(draft)) !== JSON.stringify(inputOf(draftOf(criteria, draft.revision)));
 }
 
-/** What is stored on requirements and topics, so a warning names only what holds something. */
+/** What holds data in any period (from the server), so a warning names only what holds something. */
 export interface StoredData {
-  /** Requirement keys with a result, a discussion or a note. */
+  /** Requirement keys with a result, a discussion or a note, in any period. */
   reqKeys: ReadonlySet<string>;
-  /** Topic ids with a score, a proposal or a general note. */
+  /** Topic ids with a score, a proposal, a general note or a step linked to them. */
   topicIds: ReadonlySet<string>;
 }
 
 export const NO_STORED_DATA: StoredData = { reqKeys: new Set(), topicIds: new Set() };
 
 export function storedDataOf(state: GradeState): StoredData {
-  const { evaluation } = state;
-  const reqKeys = new Set([
-    ...Object.keys(evaluation.results),
-    ...Object.entries(evaluation.threads)
-      .filter(([, messages]) => messages.length > 0)
-      .map(([key]) => key),
-    ...Object.keys(evaluation.reqNotes),
-  ]);
-  const topicIds = new Set([
-    ...Object.keys(evaluation.proposals),
-    ...Object.entries(evaluation.notes)
-      .filter(([, text]) => text.trim() !== '')
-      .map(([id]) => id),
-    ...state.members.flatMap((member) =>
-      Object.entries(member.scores)
-        .filter(([, score]) => score.cur !== null || score.target !== null)
-        .map(([id]) => id),
-    ),
-  ]);
-  return { reqKeys, topicIds };
+  return {
+    reqKeys: new Set(state.criteriaUsage.reqKeys),
+    topicIds: new Set(state.criteriaUsage.topicIds),
+  };
 }
 
 const SHOWN = 5;
 const short = (text: string): string => (text.length > 60 ? `${text.slice(0, 57)}…` : text);
 const listed = (items: string[]): string =>
   items.slice(0, SHOWN).join(', ') + (items.length > SHOWN ? `, … (+${items.length - SHOWN})` : '');
+
+/** The requirement keys and topic ids that hold data and would go: what the user is shown and accepts. */
+export function criteriaLossOf(
+  criteria: GradeCriteria,
+  input: GradeCriteriaEdit,
+  data: StoredData,
+): CriteriaLoss {
+  try {
+    return criteriaLoss(planCriteriaChange(criteria, input), {
+      reqKeys: [...data.reqKeys],
+      topicIds: [...data.topicIds],
+    });
+  } catch {
+    return { requirements: [], topics: [] };
+  }
+}
 
 /**
  * What saving would remove for good, listing only what holds data (a score, a note, a result, a
@@ -215,7 +218,7 @@ export function criteriaLossText(
       return `“${short(text)}” (${topic?.name ?? id} · ${level})`;
     });
   const parts = [
-    topics.length ? `${topics.length} topic có điểm hoặc note chung: ${listed(topics)}` : '',
+    topics.length ? `${topics.length} topic có điểm, note, đề xuất hoặc bước đã gắn: ${listed(topics)}` : '',
     requirements.length
       ? `${requirements.length} yêu cầu có kết quả, trao đổi hoặc note: ${listed(requirements)}`
       : '',
@@ -426,7 +429,8 @@ export interface CriteriaEditorOps {
   setDraft(draft: CriteriaDraft): void;
   setTab(tab: GradeTabId): void;
   setOpen(rid: string | null): void;
-  save(): void;
+  /** `accepted` is the loss that was shown. */
+  save(accepted: CriteriaLoss): void;
   reset(): void;
   /** Drops the draft and reads the criteria again. */
   reload(): void;
@@ -569,7 +573,7 @@ export function buildCriteriaEditorView(input: CriteriaEditorInput, ops: Criteri
     saveDisabled: canSave ? 'false' : 'true',
     saveStyle: canSave ? SAVE_ON : SAVE_OFF,
     save: () => {
-      if (canSave) ops.save();
+      if (canSave) ops.save(criteriaLossOf(input.criteria, edited, input.data));
     },
     reset: ops.reset,
     hasReload: input.stale,

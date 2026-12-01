@@ -207,9 +207,9 @@ export function SettingsPage() {
               setCriteriaOpen(null);
             },
             setOpen: setCriteriaOpen,
-            save: () => {
+            save: (accepted) => {
               api
-                .put<GradeState>('/api/grade/criteria', inputOf(draft))
+                .put<GradeState>('/api/grade/criteria', { ...inputOf(draft), accepted })
                 .then((state) => {
                   setGrade(state);
                   setStoredDraft(null);
@@ -221,7 +221,11 @@ export function SettingsPage() {
                   // Only the server's own Vietnamese reasons are shown as they are.
                   const known = error instanceof ApiError && (error.status === 400 || error.status === 409);
                   setCriteriaError(known ? error.message : 'Không lưu được bộ tiêu chí');
-                  setCriteriaStale(error instanceof ApiError && error.status === 409);
+                  const conflict = error instanceof ApiError && error.status === 409;
+                  // The data may have changed under the warning: read it again so the warning shows what is real.
+                  if (conflict) grade.reload();
+                  // Only criteria changed elsewhere need the draft dropped; a changed loss just asks again.
+                  setCriteriaStale(conflict && error.message.includes('tải lại'));
                 });
             },
             reset: () => {

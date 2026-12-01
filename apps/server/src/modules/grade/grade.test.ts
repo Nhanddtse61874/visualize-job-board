@@ -2,6 +2,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   GRADE_REPORT_SAMPLE,
+  criteriaLoss,
+  planCriteriaChange,
   type GradeCriteria,
   type GradeCriteriaEdit,
   type GradeSources,
@@ -505,10 +507,18 @@ function editOf(criteria: GradeCriteria, revision = 0): GradeCriteriaEdit {
   });
   return {
     revision,
+    accepted: { requirements: [], topics: [] },
     levels: criteria.levels.map((name) => ({ from: name, name })),
     tracks: criteria.tracks.map((name) => ({ from: name, name })),
     tabs: { org: tab('org'), prod: tab('prod') },
   };
+}
+
+/** The edit with the loss the user would be shown (and accept): what holds data and goes. */
+function accepting(app: App, input: GradeCriteriaEdit): GradeCriteriaEdit {
+  const state = app.grade.state();
+  const loss = criteriaLoss(planCriteriaChange(state.criteria, input), state.criteriaUsage);
+  return { ...input, accepted: { requirements: loss.requirements, topics: loss.topics } };
 }
 
 describe('criteria', () => {
@@ -606,7 +616,7 @@ describe('criteria', () => {
       req: { L2: [{ text: 'Yêu cầu mới', origKey: null }] },
     });
 
-    const response = await call(app, 'PUT', '/api/grade/criteria', input);
+    const response = await call(app, 'PUT', '/api/grade/criteria', accepting(app, input));
     expect(response.status).toBe(200);
     const state = response.body;
     expect(state.members[0]).toMatchObject({ level: 'L2', track: 'Developer', window: ['L2', 'PE3'] });
@@ -649,7 +659,7 @@ describe('criteria', () => {
 
     const removed = editOf(state.criteria, state.criteriaRev);
     removed.tabs.org.topics[0]!.req.PE2!.shift();
-    state = (await call(app, 'PUT', '/api/grade/criteria', removed)).body;
+    state = (await call(app, 'PUT', '/api/grade/criteria', accepting(app, removed))).body;
     expect(state.evaluation.reqNotes).toEqual({ 'o1|PE2|0': { text: 'Ghi chú 0', by: 'me' } });
 
     const added = editOf(state.criteria, state.criteriaRev);
@@ -796,6 +806,50 @@ describe('criteria: leftovers, versions and messages', () => {
     expect(state.evaluation.results['zz|PE2|0']).toBeUndefined();
     expect(state.members[0]?.scores.zz).toBeUndefined();
     expect(state.criteriaRev).toBe(1);
+  });
+
+  it('counts the data of every period and the step links in what a save would lose, and refuses what was not shown (409)', async () => {
+    const { app } = await start();
+    const before = app.grade.state();
+    const last = before.previousPeriod.id;
+    // Nothing at all in the current period: the data is of the previous one, and of a step link.
+    insertOrphans(app, [
+      resultOf('o1|PE2|1', 'kỳ trước', last),
+      threadOf('o1|PE2|1', 'kỳ trước', last),
+      `INSERT INTO grade_actions (id, period, name, src_type, src, extracting, position) VALUES ('x1', '${last}', 'Việc', 'log', 'a.md', 0, 0)`,
+      "INSERT INTO grade_steps (id, action_id, position, phase, text, cite, topic_id) VALUES ('x1s0', 'x1', 0, '•', 'Bước', 'a.md', 'o3')",
+    ]);
+    const usage = app.grade.state().criteriaUsage;
+    expect(usage.reqKeys).toEqual(['o1|PE2|1']);
+    expect(usage.topicIds).toEqual(['o3']);
+    expect(app.grade.state().evaluation.results).toEqual({});
+
+    const input = editOf(SAMPLE_CRITERIA);
+    input.tabs.org.topics[0]!.req.PE2!.pop();
+    input.tabs.org.topics.splice(2, 1);
+    const refused = await call<{ error: { message: string } }>(app, 'PUT', '/api/grade/criteria', input);
+    expect(refused.status).toBe(409);
+    expect(refused.body.error.message).toContain('1 yêu cầu và 1 topic có dữ liệu');
+    expect((await getState(app)).criteria).toEqual(SAMPLE_CRITERIA);
+
+    // Shown only half of it: still refused, nothing changes.
+    const half = { ...input, accepted: { requirements: ['o1|PE2|1'], topics: [] } };
+    expect((await call(app, 'PUT', '/api/grade/criteria', half)).status).toBe(409);
+
+    const done = await call(app, 'PUT', '/api/grade/criteria', accepting(app, input));
+    expect(done.status).toBe(200);
+    expect(done.body.criteriaUsage).toEqual({ reqKeys: [], topicIds: [] });
+    expect(done.body.links[last]?.[0]?.steps[0]?.topic).toBeNull();
+  });
+
+  it('does not count what holds nothing, or leftovers the criteria do not have', async () => {
+    const { app } = await start();
+    insertOrphans(app, [
+      resultOf('zz|PE2|0', 'mồ côi', period(app)),
+      "INSERT INTO grade_scores (member_id, topic_id, cur, target) VALUES ('me', 'o1', NULL, NULL)",
+      "INSERT INTO grade_notes (member_id, topic_id, text) VALUES ('me', 'o2', '  ')",
+    ]);
+    expect(app.grade.state().criteriaUsage).toEqual({ reqKeys: [], topicIds: [] });
   });
 
   it('refuses a save made on top of criteria that were saved since (409)', async () => {

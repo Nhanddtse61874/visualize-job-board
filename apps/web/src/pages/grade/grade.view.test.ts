@@ -140,6 +140,7 @@ function state(change: Partial<GradeState> = {}): GradeState {
     criteria: CRITERIA,
     criteriaIsSample: true,
     criteriaRev: 0,
+    criteriaUsage: { reqKeys: [], topicIds: [] },
     members: [me, minhAnh],
     evaluation: {
       running: false,
