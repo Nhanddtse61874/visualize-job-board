@@ -671,6 +671,26 @@ test.describe('long plans and "Nhập .md"', () => {
     await expect(page.getByText('Phiên bản v16', { exact: true })).toBeVisible();
   });
 
+  test('a PDCA item longer than 3.000 characters is refused with the reason, and the editor stays open', async ({
+    page,
+  }) => {
+    await page.goto(`${fresh.url}/tasks`);
+    await page.getByRole('button', { name: /Chuẩn hóa quy trình code review/ }).click();
+    const plan = phaseCard(page, 'Lập kế hoạch');
+    await plan.getByRole('button', { name: '+ Thêm mục' }).click();
+    await plan.getByLabel('Nội dung mục mới').fill('x'.repeat(3001));
+    await plan.getByRole('button', { name: 'Thêm', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Mục dài tối đa 3.000 ký tự');
+    await expect(plan.getByLabel('Nội dung mục mới')).toBeVisible();
+
+    const ok = 'y'.repeat(2000);
+    await plan.getByLabel('Nội dung mục mới').fill(ok);
+    await plan.getByRole('button', { name: 'Thêm', exact: true }).click();
+    await expect(plan.getByRole('button', { name: `Sửa: ${ok}` })).toBeVisible();
+    await expect(plan.getByLabel('Nội dung mục mới')).toHaveCount(0);
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+
   test('a "việc đơn" becomes a plan from a markdown file, kept on disk and after a restart', async ({
     page,
   }) => {

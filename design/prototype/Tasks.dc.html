@@ -291,6 +291,12 @@ Nhập .md<input type="file" accept=".md,.markdown,.txt" onChange="{{importPlan}
 <button type="button" onClick="{{proposeCycle}}" style="height: 34px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px dashed #4A5160; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">Mở chu kỳ mới (tùy chọn)</button>
 </div>
 </div>
+<sc-if value="{{itemError.show}}" hint-placeholder-val="{{false}}">
+<div role="alert" style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 18px 12px; padding: 10px 12px; border-radius: 10px; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.45); font-size: 12px; color: #F2D08A">
+<span style="flex: 1; min-width: 200px">⚠ {{itemError.text}}</span>
+<button type="button" onClick="{{itemError.close}}" style="height: 32px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid rgba(242,179,61,0.45); color: #F2D08A; font: inherit; font-size: 12px; cursor: pointer">Đóng</button>
+</div>
+</sc-if>
 <div style="overflow-x: auto; border-top: 1px solid #232731; background-color: #0D0F13; background-image: radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1.3px); background-size: 22px 22px">
 <div style="position: relative; width: 760px; margin: 0 auto; padding: 18px 0 6px">
 <div style="display: grid; grid-template-columns: repeat(4, 164px); column-gap: 32px; padding: 0 6px; align-items: stretch">
@@ -530,7 +536,7 @@ class Component extends DCLogic {
     this.state = {
       selected: 't3', collapsed: {}, showNewGroup: false, newGroup: '', newGroupKind: 'Department',
       addingTo: null, newTask: '', log: '', updating: false, showMd: false, seq: 100,
-      editing: null, editText: '', adding: null, addText: '', proposal: null, histPage: 0, logPage: 0, taskPages: {}, taskSort: 'todo', logSort: 'desc', histSort: 'desc', navOpen: false, importNote: '',
+      editing: null, editText: '', adding: null, addText: '', proposal: null, histPage: 0, logPage: 0, taskPages: {}, taskSort: 'todo', logSort: 'desc', histSort: 'desc', navOpen: false, importNote: '', itemError: '',
       groups: [
         { id: 'g1', name: 'Phòng Kỹ thuật', kind: 'Department', color: '#7FB2FF', tasks: [
           { id: 't1', title: 'Chuẩn hóa quy trình code review', due: '30/11', st: 'active', plan: { type: 'problem', cycle: 1, phase: 'C', version: 6, session: 'Chuẩn hóa quy trình code review · Planner', file: 'plan_code-review_20261119.md',
@@ -694,7 +700,7 @@ class Component extends DCLogic {
             barStyle: 'display:block;height:100%;border-radius:999px;width:' + pct + '%;background:' + pc,
             dotStyle: 'display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0;background:' + (t.st === 'active' ? '#7FB2FF;animation:dcpulse 1.6s ease-out infinite' : '#6B7385'),
             style: 'display:block;width:100%;text-align:left;padding:10px 12px;border-radius:11px;font:inherit;color:#E7E9EE;cursor:pointer;box-sizing:border-box;' + (on ? 'background:#1E2633;border:1px solid ' + g.color + ';box-shadow:0 0 0 3px ' + hexA(g.color, 0.2) : 'background:#1B1F28;border:1px solid #2A2F3A'),
-            pick: function () { self.setState({ selected: t.id, importNote: '', showMd: false, log: '', editing: null, adding: null, taskPages: shownPages, histPage: 0, logPage: 0, logFrom: '', logTo: '', histFrom: '', histTo: '' }); }
+            pick: function () { self.setState({ selected: t.id, importNote: '', itemError: '', showMd: false, log: '', editing: null, adding: null, taskPages: shownPages, histPage: 0, logPage: 0, logFrom: '', logTo: '', histFrom: '', histTo: '' }); }
           };
         })
       };
@@ -754,7 +760,7 @@ class Component extends DCLogic {
         var isAdd = st.adding === k;
         return {
           letter: k, name: p.name, vn: p.vn, state: state, isAdding: isAdd, notAdding: !isAdd,
-          startAdd: function () { self.setState({ adding: k, addText: '', editing: null }); },
+          startAdd: function () { self.setState({ adding: k, addText: '', editing: null, itemError: '' }); },
           avatarStyle: 'width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-family:JetBrains Mono,monospace;color:' + p.c + ';background:' + hexA(p.c, 0.15) + ';border:1.5px solid ' + hexA(p.c, 0.6) + (isCur ? ';animation:dcpulse 1.6s ease-out infinite' : ''),
           chipStyle: 'align-self:flex-start;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;color:' + (isCur ? p.c : (i < cur ? '#5FD49C' : '#8A93A2')) + ';background:' + (isCur ? hexA(p.c, 0.15) : (i < cur ? 'rgba(76,195,138,0.12)' : 'rgba(138,147,162,0.12)')),
           cardStyle: 'display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;box-sizing:border-box;min-height:200px;background:linear-gradient(180deg,' + (isCur ? '#232A38' : '#1E222C') + ' 0%,#181B23 100%);border-top:3px solid ' + p.c + ';' + (isCur ? 'border-left:1px solid ' + p.c + ';border-right:1px solid ' + p.c + ';border-bottom:1px solid ' + p.c + ';box-shadow:0 0 0 3px ' + hexA(p.c, 0.18) + ',0 14px 32px -12px ' + hexA(p.c, 0.5) : 'border-left:1px solid #2A2F3A;border-right:1px solid #2A2F3A;border-bottom:1px solid #2A2F3A;box-shadow:0 10px 24px -16px rgba(0,0,0,0.95)'),
@@ -768,7 +774,7 @@ class Component extends DCLogic {
               textStyle: 'flex:1;min-width:0;padding:0;background:transparent;border:0;text-align:left;font:inherit;font-size:12px;line-height:1.45;cursor:text;color:' + (x.st === 'done' ? '#C9CED8' : '#E7E9EE'),
               rowStyle: 'display:flex;align-items:flex-start;gap:7px;border-radius:7px;padding:5px 6px;margin:0 -6px;' + (x.isNew ? 'background:rgba(91,155,255,0.08);border:1px solid rgba(91,155,255,0.35)' : 'background:#161920;border:1px solid #2A2F3A'),
               cycle: function () { mutate('Đổi trạng thái (' + p.name + '): ' + short(x.text, 40) + ' → ' + STLABEL[NEXT[x.st]], 'Bạn', function (pl) { pl.pdca[k].forEach(function (y) { if (y.id === x.id) y.st = NEXT[y.st]; }); }); },
-              edit: function () { self.setState({ editing: x.id, editText: x.text, adding: null }); },
+              edit: function () { self.setState({ editing: x.id, editText: x.text, adding: null, itemError: '' }); },
               remove: function () { mutate('Xóa mục ' + p.name + ': ' + short(x.text, 40), 'Bạn', function (pl) { pl.pdca[k] = pl.pdca[k].filter(function (y) { return y.id !== x.id; }); }); }
             };
           })
@@ -1063,15 +1069,17 @@ class Component extends DCLogic {
       saveEdit: function () {
         var id = self.state.editing, txt = (self.state.editText || '').trim();
         if (!id || !txt) { self.setState({ editing: null }); return; }
-        mutate('Sửa mục: ' + short(txt, 50), 'Bạn', function (p) { ORDER.forEach(function (k) { p.pdca[k].forEach(function (y) { if (y.id === id) y.text = txt; }); }); }, { editing: null, editText: '' });
+        if (txt.length > 3000) { self.setState({ itemError: 'Mục dài tối đa 3.000 ký tự' }); return; }
+        mutate('Sửa mục: ' + short(txt, 50), 'Bạn', function (p) { ORDER.forEach(function (k) { p.pdca[k].forEach(function (y) { if (y.id === id) y.text = txt; }); }); }, { editing: null, editText: '', itemError: '' });
       },
-      cancelEdit: function () { self.setState({ editing: null, editText: '' }); },
+      cancelEdit: function () { self.setState({ editing: null, editText: '', itemError: '' }); },
       saveAdd: function () {
         var k = self.state.adding, txt = (self.state.addText || '').trim();
         if (!k || !txt) { self.setState({ adding: null }); return; }
-        mutate('Thêm mục ' + PH[k].name + ': ' + short(txt, 50), 'Bạn', function (p) { p.pdca[k].push({ id: 'u' + self.state.seq, text: txt, st: k === 'C' ? 'done' : 'todo', isNew: false }); }, { adding: null, addText: '' });
+        if (txt.length > 3000) { self.setState({ itemError: 'Mục dài tối đa 3.000 ký tự' }); return; }
+        mutate('Thêm mục ' + PH[k].name + ': ' + short(txt, 50), 'Bạn', function (p) { p.pdca[k].push({ id: 'u' + self.state.seq, text: txt, st: k === 'C' ? 'done' : 'todo', isNew: false }); }, { adding: null, addText: '', itemError: '' });
       },
-      cancelAdd: function () { self.setState({ adding: null, addText: '' }); },
+      cancelAdd: function () { self.setState({ adding: null, addText: '', itemError: '' }); },
       undo: function () {
         var gs = clone(self.state.groups);
         var f = findTask(gs, self.state.selected);
@@ -1111,6 +1119,7 @@ class Component extends DCLogic {
       toggleMd: function () { self.setState({ showMd: !self.state.showMd }); },
       importNote: { show: !!st.importNote, text: st.importNote || '', close: function () { self.setState({ importNote: '' }); } },
       importPlan: importPlan,
+      itemError: { show: !!st.itemError, text: st.itemError || '', close: function () { self.setState({ itemError: '' }); } },
       submitLog: submitLog,
       submitLabel: st.updating ? 'Session đang đọc nhật ký…' : 'Gửi cho session',
       submitStyle: 'height:44px;padding:0 18px;border-radius:10px;border:0;font:inherit;font-size:14px;font-weight:600;cursor:pointer;' + (st.updating ? 'background:#262B36;color:#9CC2FF' : 'background:#5B9BFF;color:#0B0D11;box-shadow:0 10px 24px -12px rgba(91,155,255,0.8)')

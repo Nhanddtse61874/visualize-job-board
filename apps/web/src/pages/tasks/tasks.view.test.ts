@@ -320,6 +320,7 @@ describe('groups and tasks', () => {
     expect(act.set).toHaveBeenCalledWith({
       selected: 't7',
       importNote: null,
+      itemError: null,
       showMd: false,
       log: '',
       editing: null,
@@ -395,7 +396,7 @@ describe('groups and tasks', () => {
     const act = actions();
     const v = view({ histSort: 'asc', editing: 'i1', editText: 'đổi' }, board(), act);
     v.saveEdit();
-    expect(act.set).toHaveBeenCalledWith({ editing: null, editText: '', histPage: Number.MAX_SAFE_INTEGER });
+    expect(act.set).toHaveBeenCalledWith({ histPage: Number.MAX_SAFE_INTEGER });
   });
 
   it('creates groups and tasks only with a name', () => {
@@ -572,15 +573,45 @@ describe('plan', () => {
     expect(act.removeItem).toHaveBeenCalledWith('t3', 'i2');
     expect(act.editItem).toHaveBeenCalledWith('t3', 'i2', 'Lazy-load v2');
     expect(act.addItem).toHaveBeenCalledWith('t3', 'C', 'p50: 1,1s');
-    expect(act.set).toHaveBeenCalledWith({ editing: null, editText: '', histPage: 0 });
-    expect(act.set).toHaveBeenCalledWith({ adding: null, addText: '', histPage: 0 });
+    // The editors close when the server has the item (the page does that), not before.
+    expect(act.set).not.toHaveBeenCalledWith(expect.objectContaining({ editing: null, editText: '' }));
+    expect(act.set).not.toHaveBeenCalledWith(expect.objectContaining({ adding: null }));
     expect(act.undo).toHaveBeenCalledWith('t3');
     expect(act.proposeCycle).toHaveBeenCalledWith('t3');
 
     v.pdca[3]?.startAdd();
-    expect(act.set).toHaveBeenLastCalledWith({ adding: 'A', addText: '', editing: null });
+    expect(act.set).toHaveBeenLastCalledWith({ adding: 'A', addText: '', editing: null, itemError: null });
     v.pdca[0]?.items[0]?.edit();
-    expect(act.set).toHaveBeenLastCalledWith({ editing: 'i1', editText: 'Gộp 6 request', adding: null });
+    expect(act.set).toHaveBeenLastCalledWith({
+      editing: 'i1',
+      editText: 'Gộp 6 request',
+      adding: null,
+      itemError: null,
+    });
+  });
+
+  it('keeps the editor open and says so when an item is longer than the app holds', () => {
+    const act = actions();
+    const long = 'x'.repeat(3001);
+    const v = view({ editing: 'i2', editText: long, adding: 'C', addText: long }, board(), act);
+    v.saveEdit();
+    v.saveAdd();
+    expect(act.editItem).not.toHaveBeenCalled();
+    expect(act.addItem).not.toHaveBeenCalled();
+    expect(act.set).toHaveBeenCalledWith({ itemError: { taskId: 't3', text: 'Mục dài tối đa 3.000 ký tự' } });
+
+    // An item of exactly 3.000 characters goes to the server.
+    view({ editing: 'i2', editText: 'y'.repeat(3000) }, board(), act).saveEdit();
+    expect(act.editItem).toHaveBeenCalledWith('t3', 'i2', 'y'.repeat(3000));
+  });
+
+  it('shows the reason an item was refused for the selected task only, and closes it', () => {
+    const act = actions();
+    const note = { taskId: 't3', text: 'Lỗi' };
+    expect(view({ itemError: note }, board(), act).itemError).toMatchObject({ show: true, text: 'Lỗi' });
+    expect(view({ selected: 't7', itemError: note }).itemError.show).toBe(false);
+    view({ itemError: note }, board(), act).itemError.close();
+    expect(act.set).toHaveBeenCalledWith({ itemError: null });
   });
 
   it('does not save an empty edit or an empty new item', () => {

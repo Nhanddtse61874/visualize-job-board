@@ -13,6 +13,7 @@ import {
   planExportName,
   planMarkdown,
   planProgress,
+  PLAN_ITEM_MAX_CHARS,
   shortText,
   toIsoDate,
   type GroupKind,
@@ -99,6 +100,8 @@ export interface TasksUi {
   note: { taskId: string; text: string } | null;
   /** Why "Nhập .md" refused a file, for the task it was chosen for. */
   importNote: { taskId: string; text: string } | null;
+  /** Why a PDCA item could not be saved; the editor stays open. */
+  itemError: { taskId: string; text: string } | null;
   /** The user's edits to a proposal, ahead of what the server has stored. */
   draft: ({ proposalId: string } & ProposalDraft) | null;
 }
@@ -130,6 +133,7 @@ export const INITIAL_TASKS_UI: TasksUi = {
   checkText: '',
   note: null,
   importNote: null,
+  itemError: null,
   draft: null,
 };
 
@@ -184,6 +188,7 @@ const FRAME_COLORS: Record<PlanTemplate, readonly string[]> = {
   problem: ['#FF8F8F', '#F2B33D', '#B3A6FF', '#5FD49C'],
   purpose: ['#7FB2FF', '#B3A6FF', '#5FD49C', '#F2B33D'],
 };
+const ITEM_TOO_LONG = 'Mục dài tối đa 3.000 ký tự';
 const TASKS_PER_PAGE = 4;
 const VERSIONS_PER_PAGE = 4;
 const LOGS_PER_PAGE = 3;
@@ -394,6 +399,7 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
             actions.set({
               selected: t.id,
               importNote: null,
+              itemError: null,
               showMd: false,
               log: '',
               editing: null,
@@ -468,7 +474,7 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
             state: i < cur ? 'Xong' : isCur ? 'Đang ở đây' : 'Sắp tới',
             isAdding: isAdd,
             notAdding: !isAdd,
-            startAdd: () => actions.set({ adding: k, addText: '', editing: null }),
+            startAdd: () => actions.set({ adding: k, addText: '', editing: null, itemError: null }),
             avatarStyle:
               `width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-family:JetBrains Mono,monospace;color:${c};background:${hexA(c, 0.15)};border:1.5px solid ${hexA(c, 0.6)}` +
               (isCur ? ';animation:dcpulse 1.6s ease-out infinite' : ''),
@@ -512,7 +518,7 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
                   actions.set({ histPage: pageShowingNewest(ui.histSort) });
                   actions.cycleItem(t0.id, x.id);
                 },
-                edit: () => actions.set({ editing: x.id, editText: x.text, adding: null }),
+                edit: () => actions.set({ editing: x.id, editText: x.text, adding: null, itemError: null }),
                 remove: () => {
                   actions.set({ histPage: pageShowingNewest(ui.histSort) });
                   actions.removeItem(t0.id, x.id);
@@ -879,10 +885,15 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
         actions.set({ editing: null });
         return;
       }
-      actions.set({ editing: null, editText: '', histPage: pageShowingNewest(ui.histSort) });
+      if (text.length > PLAN_ITEM_MAX_CHARS) {
+        actions.set({ itemError: { taskId: t0.id, text: ITEM_TOO_LONG } });
+        return;
+      }
+      // The editor closes when the server has the new text; a refusal leaves it open with the reason.
+      actions.set({ histPage: pageShowingNewest(ui.histSort) });
       actions.editItem(t0.id, id, text);
     },
-    cancelEdit: () => actions.set({ editing: null, editText: '' }),
+    cancelEdit: () => actions.set({ editing: null, editText: '', itemError: null }),
     saveAdd: () => {
       const phase = ui.adding;
       const text = ui.addText.trim();
@@ -890,10 +901,14 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
         actions.set({ adding: null });
         return;
       }
-      actions.set({ adding: null, addText: '', histPage: pageShowingNewest(ui.histSort) });
+      if (text.length > PLAN_ITEM_MAX_CHARS) {
+        actions.set({ itemError: { taskId: t0.id, text: ITEM_TOO_LONG } });
+        return;
+      }
+      actions.set({ histPage: pageShowingNewest(ui.histSort) });
       actions.addItem(t0.id, phase, text);
     },
-    cancelAdd: () => actions.set({ adding: null, addText: '' }),
+    cancelAdd: () => actions.set({ adding: null, addText: '', itemError: null }),
     undo: () => {
       if (!t0) return;
       actions.set({ histPage: pageShowingNewest(ui.histSort) });
@@ -922,6 +937,11 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
       show: !!t0 && ui.importNote?.taskId === t0.id,
       text: t0 && ui.importNote?.taskId === t0.id ? ui.importNote.text : '',
       close: () => actions.set({ importNote: null }),
+    },
+    itemError: {
+      show: !!t0 && ui.itemError?.taskId === t0.id,
+      text: t0 && ui.itemError?.taskId === t0.id ? ui.itemError.text : '',
+      close: () => actions.set({ itemError: null }),
     },
     importPlan: (event: ChangeEvent<HTMLInputElement>) => {
       const input = event.target;

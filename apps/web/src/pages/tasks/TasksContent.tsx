@@ -843,6 +843,27 @@ export function TasksContent({ v }: { v: TasksView }) {
                         </button>
                       </div>
                     </div>
+                    {v.itemError.show && (
+                      <>
+                        <div
+                          role="alert"
+                          style={css(
+                            'display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 18px 12px; padding: 10px 12px; border-radius: 10px; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.45); font-size: 12px; color: #F2D08A',
+                          )}
+                        >
+                          <span style={css('flex: 1; min-width: 200px')}>⚠ {v.itemError.text}</span>
+                          <button
+                            type="button"
+                            onClick={v.itemError.close}
+                            style={css(
+                              'height: 32px; padding: 0 12px; border-radius: 8px; background: transparent; border: 1px solid rgba(242,179,61,0.45); color: #F2D08A; font: inherit; font-size: 12px; cursor: pointer',
+                            )}
+                          >
+                            Đóng
+                          </button>
+                        </div>
+                      </>
+                    )}
                     <div
                       style={css(
                         'overflow-x: auto; border-top: 1px solid #232731; background-color: #0D0F13; background-image: radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1.3px); background-size: 22px 22px',

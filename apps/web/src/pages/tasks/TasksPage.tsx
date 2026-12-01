@@ -1,5 +1,6 @@
 import {
   PLAN_IMPORT_MAX_CHARS,
+  PLAN_IMPORT_TOO_LARGE,
   type ProposalDraft,
   type TasksBoard,
   type TasksCreated,
@@ -66,6 +67,23 @@ export function TasksPage() {
         })
         .catch(() => undefined);
     };
+    // An item the server refused keeps its editor open, and the screen says why.
+    const saveItem = (request: Promise<TasksBoard>, taskId: string, closed: Partial<TasksUi>): void => {
+      request
+        .then((next) => {
+          accept(next);
+          setUi((current) => ({
+            ...current,
+            ...closed,
+            itemError: null,
+          }));
+        })
+        .catch((error: unknown) =>
+          set({
+            itemError: { taskId, text: error instanceof ApiError ? error.message : 'Không lưu được mục' },
+          }),
+        );
+    };
     const create = (request: Promise<TasksCreated>, after: (id: string) => void): void => {
       request
         .then((created) => {
@@ -112,7 +130,7 @@ export function TasksPage() {
       createPlan: (taskId, template) => run(api.post<TasksBoard>(taskUrl(taskId, '/plan'), { template })),
       importPlan: (taskId, file) => {
         if (file.size > PLAN_IMPORT_MAX_CHARS) {
-          set({ importNote: { taskId, text: 'File lớn hơn 200 KB, không phải file plan' } });
+          set({ importNote: { taskId, text: PLAN_IMPORT_TOO_LARGE } });
           return;
         }
         set({ importNote: null });
@@ -139,9 +157,16 @@ export function TasksPage() {
           );
       },
       addItem: (taskId, phase, text) =>
-        run(api.post<TasksBoard>(taskUrl(taskId, '/plan/items'), { phase, text })),
+        saveItem(api.post<TasksBoard>(taskUrl(taskId, '/plan/items'), { phase, text }), taskId, {
+          adding: null,
+          addText: '',
+        }),
       editItem: (taskId, itemId, text) =>
-        run(api.patch<TasksBoard>(taskUrl(taskId, `/plan/items/${encodeURIComponent(itemId)}`), { text })),
+        saveItem(
+          api.patch<TasksBoard>(taskUrl(taskId, `/plan/items/${encodeURIComponent(itemId)}`), { text }),
+          taskId,
+          { editing: null, editText: '' },
+        ),
       cycleItem: (taskId, itemId) =>
         run(api.post<TasksBoard>(taskUrl(taskId, `/plan/items/${encodeURIComponent(itemId)}/cycle`))),
       removeItem: (taskId, itemId) =>
