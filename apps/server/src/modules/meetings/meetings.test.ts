@@ -556,16 +556,75 @@ describe('manual path (the source shipped today reports "not available")', () =>
     expect(h.meetings.saveNote('a6', note)).toMatchObject({ state: 'spell', source: 'note', note });
     await h.meetings.idle();
 
+    // Every line of the note is a line of the log and an item of the summary (it was joined into one line).
     const detail = h.meetings.detail('a6');
     expect(detail.meeting).toMatchObject({ state: 'done', source: 'note' });
-    const corrected = 'Chốt demo cho khách hàng ngày 27/11, ưu tiên màn hình kết quả.';
-    expect(detail.log?.lines).toEqual([{ time: 'note', speaker: 'Bạn', text: corrected }]);
-    expect(detail.log?.summary).toEqual([{ title: 'Ý CHÍNH (TỪ NOTE)', items: [corrected] }]);
+    const ideas = ['Chốt demo cho khách hàng ngày 27/11,', 'ưu tiên màn hình kết quả.'];
+    expect(detail.log?.lines).toEqual(ideas.map((text) => ({ time: 'note', speaker: 'Bạn', text })));
+    expect(detail.log?.summary).toEqual([{ title: 'Ý CHÍNH (TỪ NOTE)', items: ideas }]);
     expect(parseScribePrompt(h.llm.requests[0]?.prompt ?? '')?.meeting.material).toBe('note');
 
     // "Bổ sung log" puts it back in the queue and keeps the note for the form.
     expect(h.meetings.reopen('a6')).toMatchObject({ state: 'held', source: null, note });
     expect(h.meetings.detail('a6').log).toBeNull();
+  });
+});
+
+describe('a note with several lines', () => {
+  const FILE = 'meeting_lookback-sprint-23_20261119.md';
+  const noteLine = (text: string) => ({ time: 'note', speaker: 'Bạn', text });
+
+  async function saveNote(note: string, scribeLines?: string[]) {
+    const h = harness({ transcripts: new UnavailableTranscriptSource() });
+    h.seedWeek();
+    if (scribeLines) {
+      h.llm.register('scribe.meeting-log', (request) => {
+        const answer = demoScribeAnswer(request);
+        const lines = scribeLines.map((text) => ({ time: null, speaker: 'Bạn', text }));
+        return { ...answer, output: { ...(answer.output as object), lines } };
+      });
+    }
+    h.meetings.saveNote('a6', note);
+    await h.meetings.idle();
+    return { h, detail: h.meetings.detail('a6') };
+  }
+
+  it('gives a log line and a summary item for every line, without bullets or numbers', async () => {
+    const { h, detail } = await saveNote(
+      '- Chốt demo ngày 27/11\n\n2. Ưu tiên màn hình kết quả\n* Gửi lại tài liệu',
+    );
+    const ideas = ['Chốt demo ngày 27/11', 'Ưu tiên màn hình kết quả', 'Gửi lại tài liệu'];
+    expect(detail.log?.lines).toEqual(ideas.map(noteLine));
+    expect(detail.log?.summary).toEqual([{ title: 'Ý CHÍNH (TỪ NOTE)', items: ideas }]);
+    // The log file keeps them on separate lines.
+    expect(h.logs.read('meeting', FILE)).toContain(ideas.map((text) => `[note] Bạn: ${text}`).join('\n'));
+  });
+
+  it('keeps a one-line note as it was: one log line, one summary item', async () => {
+    const text = 'Chốt demo cho khách hàng ngày 27/11, ưu tiên màn hình kết quả.';
+    const { detail } = await saveNote(text);
+    expect(detail.log?.lines).toEqual([noteLine(text)]);
+    expect(detail.log?.summary).toEqual([{ title: 'Ý CHÍNH (TỪ NOTE)', items: [text] }]);
+
+    // Lines Scribe split out of one sentence are joined back, as before.
+    const split = await saveNote(text, ['Chốt demo cho khách hàng ngày 27/11,', 'ưu tiên màn hình kết quả.']);
+    expect(split.detail.log?.lines).toEqual([noteLine(text)]);
+  });
+
+  it('still gives every line when Scribe answers with a single line', async () => {
+    const { detail } = await saveNote('Ý một\nÝ hai\nÝ ba', ['Ý một Ý hai Ý ba']);
+    expect(detail.log?.lines.map((line) => line.text)).toEqual(['Ý một', 'Ý hai', 'Ý ba']);
+    expect(detail.log?.summary[0]?.items).toEqual(['Ý một', 'Ý hai', 'Ý ba']);
+  });
+
+  it('keeps the corrected lines of Scribe when it keeps the lines apart', async () => {
+    const { detail } = await saveNote('y mot\ny hai', ['Ý một', 'Ý hai']);
+    expect(detail.log?.lines.map((line) => line.text)).toEqual(['Ý một', 'Ý hai']);
+  });
+
+  it('does not take fewer lines from Scribe than the note has', async () => {
+    const { detail } = await saveNote('Ý một\nÝ hai\nÝ ba', ['Ý một Ý hai', 'Ý ba']);
+    expect(detail.log?.lines.map((line) => line.text)).toEqual(['Ý một', 'Ý hai', 'Ý ba']);
   });
 });
 

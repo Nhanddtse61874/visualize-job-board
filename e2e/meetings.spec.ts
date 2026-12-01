@@ -449,15 +449,19 @@ test.describe('flows on demo data', () => {
     // An empty note is not saved.
     await panel.getByRole('button', { name: 'Lưu note và dùng thay log' }).click();
     await expect(note).toBeVisible();
-    await note.fill('Chốt tách API đăng nhập cho mobile, backend làm trước ngày 25/11.');
+    await note.fill(
+      'Chốt tách API đăng nhập cho mobile, backend làm trước ngày 25/11.\n- Mobile làm sau khi API xong',
+    );
     await panel.getByRole('button', { name: 'Lưu note và dùng thay log' }).click();
 
     await expect(panel.getByText('DÙNG NOTE THAY LOG')).toBeVisible();
     await expect(panel.getByRole('tab', { name: 'Bản tóm tắt' })).toHaveAttribute('aria-selected', 'true');
     await expect(panel.getByText('Ý CHÍNH (TỪ NOTE)')).toBeVisible();
+    // Each line of the note is its own item of the summary (they were joined into one).
     await expect(
-      panel.getByText('• Chốt tách API đăng nhập cho mobile, backend làm trước ngày 25/11.'),
+      panel.getByText('• Chốt tách API đăng nhập cho mobile, backend làm trước ngày 25/11.', { exact: true }),
     ).toBeVisible();
+    await expect(panel.getByText('• Mobile làm sau khi API xong', { exact: true })).toBeVisible();
     await expect(panel.getByText('note thay log', { exact: true })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
 
@@ -467,7 +471,7 @@ test.describe('flows on demo data', () => {
     await panel.getByRole('button', { name: 'Bỏ qua log' }).click();
     await panel.getByRole('button', { name: 'Có, ghi note' }).click();
     await expect(panel.getByLabel('Note thay cho log')).toHaveValue(
-      'Chốt tách API đăng nhập cho mobile, backend làm trước ngày 25/11.',
+      'Chốt tách API đăng nhập cho mobile, backend làm trước ngày 25/11.\n- Mobile làm sau khi API xong',
     );
     await panel.getByRole('button', { name: 'Hủy' }).click();
 

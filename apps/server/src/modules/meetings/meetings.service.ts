@@ -6,6 +6,7 @@ import {
   meetingFilterOf,
   meetingStatusKey,
   periodOf,
+  planLines,
   slugify,
   toIsoDate,
   type LogCategoryId,
@@ -143,6 +144,18 @@ const DEFAULT_PAGE_SIZE = 8;
 const REMIND_MINUTES = 10;
 const MAX_STEM_LENGTH = 80;
 const NOTE_SUMMARY_TITLE = 'Ý CHÍNH (TỪ NOTE)';
+
+/**
+ * The ideas of a note, one per line of the log and one per item of the summary. A note of one line stays
+ * one idea. A note of several lines keeps them apart: Scribe's corrected lines when it kept at least as
+ * many apart, else the lines of the note itself.
+ */
+function noteIdeas(note: string, scribeLines: string[]): string[] {
+  const own = planLines(note);
+  if (own.length < 2) return [scribeLines.join(' ') || note.replace(/\s+/g, ' ')];
+  const corrected = scribeLines.flatMap(planLines);
+  return corrected.length >= own.length ? corrected : own;
+}
 
 const two = (value: number): string => String(value).padStart(2, '0');
 const clock24 = (date: Date): string => `${two(date.getHours())}:${two(date.getMinutes())}`;
@@ -653,9 +666,12 @@ export class MeetingsService {
     let lines = normaliseLines(output.lines);
     let sections = normaliseSummary(output.summary);
     if (source === 'note') {
-      const corrected = lines.map((line) => line.text).join(' ') || material.replace(/\s+/g, ' ');
-      lines = [{ time: 'note', speaker: 'Bạn', text: corrected }];
-      sections = [{ title: NOTE_SUMMARY_TITLE, items: [corrected] }];
+      const ideas = noteIdeas(
+        material,
+        lines.map((line) => line.text),
+      );
+      lines = ideas.map((text) => ({ time: 'note', speaker: 'Bạn', text }));
+      sections = [{ title: NOTE_SUMMARY_TITLE, items: ideas }];
     }
 
     let names: { full: string; summary: string | null };
