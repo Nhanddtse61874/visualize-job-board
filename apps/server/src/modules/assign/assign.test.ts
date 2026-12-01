@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import type { AssignDraft, AssignRequest, JiraIssue, PullRequest } from '@dev-cockpit/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type App } from '../../app.js';
 import { DemoLlmClient } from '../../llm/demo-llm.client.js';
 import { makeTempHome } from '../../test/temp-home.js';
@@ -12,6 +12,7 @@ const temp = makeTempHome();
 const apps: App[] = [];
 
 afterEach(async () => {
+  vi.useRealTimers();
   for (const app of apps.splice(0)) await app.server.close();
   temp.cleanup();
 });
@@ -218,6 +219,10 @@ describe('handing work to a Claude Code session', () => {
   });
 
   it('keeps work for later and starts it once when its time comes', async () => {
+    // The app reads the time from its clock: fix it at mid-morning, so that 23:59 is later and 00:00 has
+    // passed whatever the real time is.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 20, 10, 0));
     const { app, assign, opener } = await start();
     const response = await assign(request({ startAt: '23:59' }));
     expect(response.json()).toMatchObject({ state: 'scheduled', title: 'Đã lên lịch PROJ-150' });
