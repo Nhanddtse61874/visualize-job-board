@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { startTestServer, type TestServer } from './server';
@@ -6,16 +6,19 @@ import { startTestServer, type TestServer } from './server';
 /** `demo` is only looked at; `flows` is changed by the tests, in order; `real` starts empty. */
 let demo: TestServer;
 let flows: TestServer;
+let notes: TestServer;
 let real: TestServer;
 
 test.beforeAll(async () => {
   demo = await startTestServer(4150, { DEMO: '1' });
   flows = await startTestServer(4151, { DEMO: '1' });
+  notes = await startTestServer(4153, { DEMO: '1' });
   real = await startTestServer(4152);
 });
 test.afterAll(async () => {
   await demo.dispose();
   await flows.dispose();
+  await notes.dispose();
   await real.dispose();
 });
 
@@ -31,7 +34,7 @@ const topicHead = (page: Page, index: number, name: string): Locator =>
     name: new RegExp(`^#${index}\\s*${name}$`),
   });
 const linksSection = (page: Page): Locator => page.locator('section[aria-labelledby="link-title"]');
-const NOTE_LABEL = 'Note của bạn cho topic này · agent sẽ đọc khi đánh giá';
+const NOTE_LABEL = 'Note chung cho topic này · agent đọc khi đánh giá và map từng ý vào yêu cầu phù hợp';
 
 test.describe('demo data', () => {
   test('shows the Grade screen of the design', async ({ page }) => {
@@ -97,6 +100,20 @@ test.describe('demo data', () => {
     await expect(links.getByText('Chuỗi 1 · 9 topic')).toBeVisible();
     await expect(
       links.getByText('7 action từ plan, log, note · gắn topic cho từng bước để tạo liên kết'),
+    ).toBeVisible();
+
+    await expect(page.getByLabel('Track của Tôi')).toHaveValue('Dev');
+    await expect(page.getByLabel('Level hiện tại của Tôi')).toHaveValue('PE2');
+    await expect(page.getByText('NOTE · AGENT MAP TỪ NOTE CHUNG')).toBeVisible();
+    await expect(
+      page.getByText(
+        '• Tháng 11 đã kết nối team mobile và backend để thống nhất API lobby trước Sprint Review',
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', {
+        name: '+ Note cho yêu cầu này · Chia sẻ thông tin kịp thời cho các bên liên quan',
+      }),
     ).toBeVisible();
 
     await page.screenshot({ path: 'test-results/grade-demo.png', fullPage: true });
@@ -415,8 +432,10 @@ test.describe('demo data', () => {
     await open(page, flows);
     await page.getByRole('button', { name: '+ Thêm member' }).click();
     await page.getByLabel('Tên member').fill('Thu Trang');
-    await page.getByLabel('Track').selectOption('BSE');
-    await page.getByLabel('Level hiện tại').selectOption('PE3');
+    // The selects of the member row carry an aria-label; the two of the form do not.
+    const form = page.locator('#sec-members select:not([aria-label])');
+    await form.nth(0).selectOption('BSE');
+    await form.nth(1).selectOption('PE3');
     await page.getByRole('button', { name: 'Tạo member' }).click();
 
     await expect(member(page, 'Thu Trang')).toHaveText('TThu TrangBSE · PE3 · 1on1');
@@ -426,6 +445,58 @@ test.describe('demo data', () => {
       page.getByText('Chưa có buổi 1on1 nào. Bỏ log 1on1 vào folder logs rồi bấm “Trích từ log 1on1”.'),
     ).toBeVisible();
     await expect(page.getByText('0/11', { exact: true })).toBeVisible();
+  });
+});
+
+test.describe('notes and report on demo data', () => {
+  const FIRST = 'Chủ động phối hợp với thành viên trong team để hoàn thành công việc chung';
+  const SECOND = 'Chia sẻ thông tin kịp thời cho các bên liên quan';
+  const saved = (page: Page) =>
+    page.waitForResponse(
+      (response) => response.url().endsWith('/api/grade/req-notes') && response.request().method() === 'PUT',
+    );
+
+  test('a note is kept per requirement and the Supervisor never writes over it', async ({ page }) => {
+    await open(page, notes);
+    await page.getByRole('button', { name: `+ Note cho yêu cầu này · ${SECOND}` }).click();
+    const first = saved(page);
+    await page
+      .getByLabel(`Note cho yêu cầu: ${SECOND}`)
+      .fill('Gửi báo cáo tuần cho PM\nBáo rủi ro PROJ-142 sớm');
+    await first;
+    await page.getByRole('button', { name: 'Xong' }).click();
+    await expect(page.getByText('NOTE CỦA BẠN', { exact: true })).toBeVisible();
+    await expect(page.getByText('• Gửi báo cáo tuần cho PM')).toBeVisible();
+    await expect(page.getByText('• Báo rủi ro PROJ-142 sớm')).toBeVisible();
+
+    // The user rewrites the note the agent mapped: it is theirs from now on.
+    await page.getByRole('button', { name: `Sửa note · ${FIRST}` }).click();
+    const second = saved(page);
+    await page.getByLabel(`Note cho yêu cầu: ${FIRST}`).fill('Kết nối team mobile và backend');
+    await second;
+    await page.getByRole('button', { name: 'Xong' }).click();
+    await expect(page.getByText('NOTE · AGENT MAP TỪ NOTE CHUNG')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Chạy đánh giá' }).click();
+    await expect(page.getByText('Lần đánh giá #4 · 20/11 10:15')).toBeVisible();
+    await expect(page.getByText('• Kết nối team mobile và backend')).toBeVisible();
+    await expect(page.getByText('NOTE · AGENT MAP TỪ NOTE CHUNG')).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByText('• Kết nối team mobile và backend')).toBeVisible();
+    await expect(page.getByText('• Gửi báo cáo tuần cho PM')).toBeVisible();
+    await page.screenshot({ path: 'test-results/grade-demo-req-notes.png', fullPage: true });
+  });
+
+  test('"Xuất báo cáo · chưa có template" leads to the report template in Grade roles settings', async ({
+    page,
+  }) => {
+    await open(page, demo);
+    await page.getByRole('button', { name: 'Xuất báo cáo · chưa có template' }).click();
+    await expect(page).toHaveURL(/\/settings\?open=grade$/);
+    const dialog = page.getByRole('dialog', { name: 'Grade roles' });
+    await expect(dialog.getByText('Template báo cáo', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Chưa có template')).toBeVisible();
   });
 });
 
@@ -517,5 +588,36 @@ test.describe('real data', () => {
     await expect(links.getByText('1liên kết giữa topic')).toBeVisible();
     await expect(links.getByText('Chuỗi 1 · 2 topic')).toBeVisible();
     await expect(links.getByText('Topic chưa liên kết · 21')).toBeVisible();
+  });
+
+  // Last: these change the level of the user and the template, which the tests above do not expect.
+  test('the level and track of the user are changed on the screen', async ({ page }) => {
+    await open(page, real);
+    await page.getByLabel('Level hiện tại của Tôi').selectOption('PE3');
+    await expect(member(page, 'Tôi')).toHaveText('TTôiDev · PE3 · đầy đủ');
+    await page.reload();
+    await expect(member(page, 'Tôi')).toHaveText('TTôiDev · PE3 · đầy đủ');
+    await expect(page.getByLabel('Level hiện tại của Tôi')).toHaveValue('PE3');
+    await page.getByLabel('Track của Tôi').selectOption('BSE');
+    await expect(member(page, 'Tôi')).toHaveText('TTôiBSE · PE3 · đầy đủ');
+  });
+
+  test('the report is exported with the template set in Module & cài đặt', async ({ page }) => {
+    await page.goto(`${real.url}/settings`);
+    await page.getByRole('button', { name: 'Cài đặt Grade roles' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Grade roles' });
+    const stored = page.waitForResponse((response) => response.url().endsWith('/api/grade/report-template'));
+    await dialog.getByRole('button', { name: 'Dùng template gợi ý' }).click();
+    await stored;
+    await page.keyboard.press('Escape');
+
+    await open(page, real);
+    await page.getByRole('button', { name: 'Xuất báo cáo', exact: true }).click();
+    const done = page.getByText(/^Đã xuất .*grade_report_FY\d{4}_(1st|2nd)_toi_\d{8}\.md$/);
+    await expect(done).toBeVisible();
+    const name = /grade_report_[^/\\]+\.md$/.exec((await done.textContent()) ?? '')?.[0] ?? '';
+    const file = path.join(real.home, 'exports', name);
+    expect(existsSync(file)).toBe(true);
+    expect(readFileSync(file, 'utf8')).toContain('# Báo cáo grade roles · ');
   });
 });

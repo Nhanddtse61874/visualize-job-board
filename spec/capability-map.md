@@ -11,7 +11,7 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | 3 | Jira đọc qua MCP của Atlassian. Backend là MCP client, đăng nhập một lần qua trình duyệt, polling không tốn token Claude. |
 | 4 | Lịch họp đọc từ Outlook trên máy (Outlook classic đã cài, đọc qua COM), không cần token. |
 | 5 | PR & CI đọc từ GitHub bằng đăng nhập `gh` sẵn có trên máy. |
-| 6 | Tiêu chí Grade dùng nội dung mẫu trong design, lưu ở một file riêng để thay sau. |
+| 6 | Tiêu chí Grade bắt đầu bằng nội dung mẫu trong design, lưu trong SQLite và sửa ở popup Cài đặt của Grade roles (01/12/2026, KAN-22). |
 | 7 | "Mở session" mở terminal mới chạy `claude --resume <session-id>` trong thư mục repo. |
 | 8 | Có chế độ demo bật bằng `.env` để đối chiếu với design. Trạng thái trống chỉ hiện một dòng chữ theo style có sẵn. |
 | 9 | TypeScript toàn bộ · Node.js + Fastify tại `127.0.0.1:4000` · SQLite · WebSocket · React + Vite. |
@@ -23,6 +23,10 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 |---|---|---|
 | Phase dừng là "Hoàn tất" ngay. Chỉ bàn giao AIDD mới "chờ bạn". | Phase cuối của lần chạy và session "Giao cho agent" dừng mà bạn chưa chấp nhận là "Chờ bạn", có nút "Duyệt kết quả" (chỉ ghi trên dashboard); lần chạy PLAN/GRADE có đề xuất chưa xử lý cũng "Chờ bạn". Bản sao canvas trong `design/prototype/` (Agents, Main, Jira) đã cập nhật ngày 01/12/2026. | Bạn yêu cầu (KAN-26, KAN-29, 01/12/2026) |
 | Lần chạy PLAN/GRADE có đề xuất đang chờ: "Chờ bạn", END "Chờ bạn duyệt" | Trạng thái này chỉ hiện trên dữ liệu thật, không có mẫu trong design hay demo | Không canvas nào (Việc cá nhân, Grade) bắt đầu với một đề xuất của Planner hay Supervisor đang chờ, nên mẫu sẽ không bao giờ xử lý được (bạn yêu cầu 01/12/2026, KAN-29) |
+| Popup Grade roles, "Bộ tiêu chí": đường dẫn `grade-criteria.json`, các bậc, nút "Mở file tiêu chí" | Trình sửa bộ tiêu chí ngay trong popup (bậc, track, 2 mục, topic, yêu cầu theo bậc; mỗi yêu cầu một ô, có nút lên, xuống, bỏ) cùng khối "Template báo cáo"; tiêu chí lưu trong SQLite, nhập một lần từ file cũ | Bạn yêu cầu (01/12/2026, KAN-22) |
+| Grade: nút "Xuất báo cáo · chưa có template" không làm gì | Có template thì xuất `.md` vào thư mục xuất file; chưa có thì mở popup Grade roles | Bạn yêu cầu (01/12/2026, KAN-22) |
+| Grade: không sửa được track, level của thành viên | Hai select "Track", "Level hiện tại" ở hàng thành viên | Bạn yêu cầu (01/12/2026, KAN-22) |
+| Grade: chỉ có note chung theo topic | Note riêng cho từng yêu cầu; sau mỗi lần đánh giá Supervisor map ý từ note chung vào từng yêu cầu, không ghi đè note bạn viết | Bạn yêu cầu (01/12/2026, KAN-23) |
 | Thông báo "Kênh: Claude app" và chữ "desktop · Claude app" ở sơ đồ luồng | Bỏ kênh này; sơ đồ ghi "desktop" | Bạn yêu cầu bỏ |
 | Jira "REST · polling 2 phút", "REST API · …" | "MCP · polling 2 phút", "MCP Atlassian · …" | Jira đi qua MCP |
 | Lịch Teams "Graph · calendarView", "Microsoft Graph · /me/calendarView · …" và cảnh báo quyền Calendars.Read | "Outlook · trên máy", bỏ cảnh báo quyền | Lịch đọc từ Outlook |

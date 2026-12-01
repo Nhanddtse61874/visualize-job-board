@@ -77,12 +77,20 @@ test.describe('demo data', () => {
     await page.screenshot({ path: 'test-results/settings-demo.png', fullPage: true });
   });
 
-  test('the Grade roles popup holds its agent, criteria and log', async ({ page }) => {
+  test('the Grade roles popup holds its agent, criteria editor, report template and log', async ({
+    page,
+  }) => {
     await page.goto(`${demo.url}/settings`);
     const dialog = await openModule(page, 'Grade roles');
     await expect(dialog.getByText('Agent Supervisor', { exact: true })).toBeVisible();
-    await expect(dialog.getByText('~/dev-cockpit/grade-criteria.json')).toBeVisible();
+    await expect(dialog.getByText('~/dev-cockpit/grade-criteria.json')).toHaveCount(0);
     await expect(dialog.getByText('Đang dùng nội dung mẫu')).toBeVisible();
+    await expect(dialog.getByLabel('Tên bậc 1')).toHaveValue('PE1+');
+    await expect(dialog.getByText('TOPIC · 11')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Sửa topic Gắn kết & phối hợp' })).toBeVisible();
+    await expect(dialog.getByText('Template báo cáo', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('Chưa có template')).toBeVisible();
+    await expect(dialog.getByText('~/dev-cockpit/exports/')).toBeVisible();
     await expect(dialog.getByText('Đánh giá grade', { exact: true })).toBeVisible();
     await page.screenshot({ path: 'test-results/settings-grade-popup.png', fullPage: true });
 
@@ -230,6 +238,47 @@ test.describe('folder picker on real data', () => {
 });
 
 test.describe('real data', () => {
+  test('a level the user is on cannot be removed', async ({ page }) => {
+    await page.goto(`${real.url}/settings`);
+    const dialog = await openModule(page, 'Grade roles');
+    await dialog.getByRole('button', { name: 'Bỏ bậc PE2', exact: true }).click();
+    await expect(dialog.getByText('⚠ Không bỏ được bậc PE2: Tôi đang ở bậc này')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Lưu bộ tiêu chí' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await dialog.getByRole('button', { name: 'Huỷ thay đổi' }).click();
+    await expect(dialog.getByLabel('Tên bậc 2')).toHaveValue('PE2');
+    await expect(dialog.getByText('Chưa có thay đổi')).toBeVisible();
+  });
+
+  test('the criteria are edited in the popup and the Grade screen follows', async ({ page }) => {
+    await page.goto(`${real.url}/settings`);
+    const dialog = await openModule(page, 'Grade roles');
+    await dialog.getByLabel('Tên mục', { exact: true }).fill('Tổ chức');
+    await dialog.getByRole('button', { name: 'Sửa topic Gắn kết & phối hợp' }).click();
+    await dialog.getByLabel('Tên topic', { exact: true }).fill('Phối hợp liên team');
+    await dialog.getByLabel('Tên bậc 2').fill('L2');
+    await expect(dialog.getByText('Có thay đổi chưa lưu')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Lưu bộ tiêu chí' }).click();
+    await expect(dialog.getByText('Chưa có thay đổi')).toBeVisible();
+    await expect(dialog.getByText('Đang dùng nội dung mẫu')).toHaveCount(0);
+    await page.screenshot({ path: 'test-results/settings-grade-criteria-edited.png', fullPage: true });
+
+    await page.goto(`${real.url}/grade`);
+    await expect(page.getByRole('tab', { name: /Tổ chức/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('heading', { level: 2, name: 'Phối hợp liên team' })).toBeVisible();
+    await expect(page.locator('#sec-members').getByRole('button', { name: /Tôi/ })).toHaveText(
+      'TTôiDev · L2 · đầy đủ',
+    );
+    await expect(page.getByRole('button', { name: 'L2 · hiện tại' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByText('nội dung tiêu chí đang là mẫu')).toHaveCount(0);
+
+    await page.goto(`${real.url}/settings`);
+    const again = await openModule(page, 'Grade roles');
+    await expect(again.getByLabel('Tên mục', { exact: true })).toHaveValue('Tổ chức');
+  });
+
   test('switching a source off updates the diagram, the popup and survives a reload', async ({ page }) => {
     await page.goto(`${real.url}/settings`);
     const jiraNode = page.getByRole('button', { name: 'Tắt Jira' });

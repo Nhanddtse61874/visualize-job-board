@@ -225,13 +225,13 @@ claude mcp add --transport http --scope user dev-cockpit http://127.0.0.1:4000/m
 
 Dữ liệu không nằm trong repo. Mặc định nó ở `~/dev-cockpit/`:
 
-| Thành phần            | Chứa gì                                                              |
-| --------------------- | -------------------------------------------------------------------- |
-| `data.db`             | Việc cá nhân, cài đặt, team, lịch sử chạy agent, đăng nhập Atlassian |
-| `logs/`               | Log họp, plan, nhật ký, 1on1                                         |
-| `exports/`            | File đã xuất                                                         |
-| `grade-criteria.json` | Tiêu chí của Grade roles                                             |
-| `location.json`       | Chỉ có khi bạn đã đổi vị trí `data.db`: thư mục đang chứa `data.db`  |
+| Thành phần            | Chứa gì                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `data.db`             | Việc cá nhân, cài đặt, team, lịch sử chạy agent, đăng nhập Atlassian, tiêu chí và template Grade roles |
+| `logs/`               | Log họp, plan, nhật ký, 1on1                                                                           |
+| `exports/`            | File đã xuất                                                                                           |
+| `grade-criteria.json` | Chỉ có ở bản cũ. Đã được nhập vào `data.db` lần chạy đầu, không còn được đọc                           |
+| `location.json`       | Chỉ có khi bạn đã đổi vị trí `data.db`: thư mục đang chứa `data.db`                                    |
 
 1. Dừng `npm start` trên cả hai máy.
 2. Chép cả thư mục `~/dev-cockpit/` từ máy cũ sang cùng vị trí trên máy mới. Hoặc đặt nó ở chỗ khác và trỏ `DEV_COCKPIT_HOME` trong `.env` tới đó.
