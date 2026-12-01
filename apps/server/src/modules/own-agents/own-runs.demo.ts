@@ -5,7 +5,8 @@ const MINUTE = 60_000;
 const at = (day: number, hour: number, minute: number): string =>
   new Date(2026, 10, day, hour, minute).toISOString();
 
-type DemoRun = Pick<OwnRun, 'id' | 'agent' | 'kind' | 'key' | 'title' | 'job' | 'model' | 'effort'> &
+type DemoRun = Partial<Pick<OwnRun, 'status'>> &
+  Pick<OwnRun, 'id' | 'agent' | 'kind' | 'key' | 'title' | 'job' | 'model' | 'effort'> &
   Pick<OwnRun, 'startedAt' | 'durationMs' | 'tokens' | 'costUsd' | 'contextPercent' | 'outputs' | 'end'>;
 
 /** The dashboard-agent runs listed on design/prototype/Agents.dc.html. */
@@ -62,6 +63,59 @@ const DEMO_RUNS: DemoRun[] = [
     end: 'Bạn đã duyệt · plan v6',
   },
   {
+    id: 'pl3',
+    // Its proposal waits for the user on Việc cá nhân.
+    status: 'waiting',
+    agent: 'planner',
+    kind: 'plan',
+    key: 'PLAN',
+    job: 'Onboarding 2 bạn mới tháng 12',
+    title: 'Onboarding 2 bạn mới tháng 12 · đề xuất từ nhật ký 20/11',
+    model: 'Sonnet 5.5',
+    effort: 'medium',
+    startedAt: at(20, 10, 2),
+    durationMs: 3 * MINUTE,
+    tokens: 41_000,
+    costUsd: 0.33,
+    contextPercent: 7,
+    outputs: [],
+    end: 'Chờ bạn duyệt',
+  },
+  {
+    id: 'pl4',
+    agent: 'planner',
+    kind: 'plan',
+    key: 'PLAN',
+    job: 'Onboarding 2 bạn mới tháng 12',
+    title: 'Onboarding 2 bạn mới tháng 12 · đề xuất từ nhật ký 18/11',
+    model: 'Sonnet 5.5',
+    effort: 'medium',
+    startedAt: at(18, 14, 2),
+    durationMs: 3 * MINUTE,
+    tokens: 39_000,
+    costUsd: 0.31,
+    contextPercent: 7,
+    outputs: [],
+    end: 'Bạn đã bỏ đề xuất',
+  },
+  {
+    id: 'pl5',
+    agent: 'planner',
+    kind: 'plan',
+    key: 'PLAN',
+    job: 'Chuẩn hóa quy trình code review',
+    title: 'Chuẩn hóa quy trình code review · đề xuất từ nhật ký 17/11',
+    model: 'Sonnet 5.5',
+    effort: 'medium',
+    startedAt: at(17, 10, 11),
+    durationMs: 3 * MINUTE,
+    tokens: 44_000,
+    costUsd: 0.38,
+    contextPercent: 7,
+    outputs: [],
+    end: 'Đề xuất đã được thay',
+  },
+  {
     id: 'r6',
     agent: 'supervisor',
     kind: 'grade',
@@ -101,5 +155,5 @@ const DEMO_RUNS: DemoRun[] = [
 ];
 
 export function seedDemoOwnRuns(runs: OwnRunsService): void {
-  for (const run of DEMO_RUNS) runs.insert({ ...run, status: 'done', sessionId: null, error: null });
+  for (const run of DEMO_RUNS) runs.insert({ status: 'done', ...run, sessionId: null, error: null });
 }

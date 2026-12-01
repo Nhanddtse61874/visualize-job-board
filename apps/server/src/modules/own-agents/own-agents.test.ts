@@ -209,17 +209,25 @@ describe('own runs', () => {
     });
   });
 
-  it('demo mode lists the five runs of the design and never calls Claude', async () => {
+  it('demo mode lists the dashboard-agent runs of the design and never calls Claude', async () => {
     const { app } = await start({ demo: true });
     const list = app.ownRuns.list();
     expect(list.map((run) => [run.key, run.agent])).toEqual([
+      ['PLAN', 'planner'],
       ['ASSIST', 'assistant'],
       ['PLAN', 'planner'],
       ['PLAN', 'planner'],
       ['GRADE', 'supervisor'],
+      ['PLAN', 'planner'],
+      ['PLAN', 'planner'],
       ['LOG', 'scribe'],
     ]);
-    expect(list[3]).toMatchObject({ costUsd: 9.4, tokens: 880_000, contextPercent: 44 });
+    expect(list.filter((run) => run.status === 'waiting').map((run) => run.id)).toEqual(['pl3']);
+    expect(list.find((run) => run.key === 'GRADE')).toMatchObject({
+      costUsd: 9.4,
+      tokens: 880_000,
+      contextPercent: 44,
+    });
     await expect(app.agents.run(job)).rejects.toThrow('Không có dữ liệu mẫu cho scribe.meeting-log');
   });
 });

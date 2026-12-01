@@ -998,7 +998,8 @@ describe('demo mode', () => {
     expect(app.logs.overview().folders).toMatchObject({ meeting: 14, sharing: 3, oneonone: 6 });
     // Three sample 1on1 logs of this screen and two of "Grade roles"; the design counts six.
     expect(app.logs.list('oneonone').filter((file) => !file.summary)).toHaveLength(5);
-    expect(app.ownRuns.list()).toHaveLength(5);
+    // The five runs of the first design plus the three PLAN outcomes of "Agent & phase".
+    expect(app.ownRuns.list()).toHaveLength(8);
   });
 
   it('runs the actions over HTTP: skip, reopen, upload, and validation of every body', async () => {
