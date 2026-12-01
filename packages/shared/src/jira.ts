@@ -16,8 +16,10 @@ export interface JiraIssue {
   statusCategory: JiraStatusCategory;
   /** Due date, ISO `yyyy-mm-dd`. */
   due: string | null;
-  /** Key of the parent issue for a sub-task. */
+  /** Key of the parent of a sub-task; null for any other issue (the Epic of a story is not kept). */
   parentKey: string | null;
+  /** Summary of that parent, as Jira sends it with the sub-task; names a parent that is not in the list. Absent in lists cached before 01/12/2026. */
+  parentTitle?: string | null;
   /** ISO timestamp of resolution. */
   resolvedAt: string | null;
   /** Name of the active sprint; null when the team does not use sprints. */
