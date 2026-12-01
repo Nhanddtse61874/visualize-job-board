@@ -121,6 +121,8 @@ export interface TasksPlanDeps {
 const YOU = 'Bạn';
 const APPROVED = 'Planner · bạn duyệt';
 const PLANNER = 'Planner';
+/** END text of a Planner run whose proposal was replaced by a newer one. */
+const REPLACED_END = 'Đề xuất đã được thay';
 /** Colours given to new groups in turn, as in the prototype. */
 const GROUP_COLORS = ['#F2B33D', '#FF8F8F', '#7FB2FF', '#B3A6FF', '#5FD49C'];
 const NEXT_STATUS: Record<TaskStatus, TaskStatus> = { todo: 'active', active: 'done', done: 'todo' };
@@ -471,7 +473,7 @@ export class TasksPlanService {
       by: null,
       changes: [],
     };
-    this.releaseProposalRun(taskId);
+    this.releaseProposalRun(taskId, REPLACED_END);
     this.store.transaction(() => {
       this.store.insertLog(log);
       this.store.deleteProposal(taskId);
@@ -488,7 +490,7 @@ export class TasksPlanService {
       this.addRow('P', item.text.replace(/^Chu kỳ \d+:\s*/, '')),
     );
     if (!rows.length) rows.push(this.addRow('P', ''));
-    this.releaseProposalRun(taskId);
+    this.releaseProposalRun(taskId, REPLACED_END);
     this.store.putProposal({
       taskId,
       id: randomUUID(),
@@ -524,7 +526,7 @@ export class TasksPlanService {
     if (!log) throw new TaskError('Không tìm thấy nhật ký của đề xuất', 404);
     if (this.running.has(taskId)) throw new TaskError('Planner đang đọc nhật ký trước đó', 400);
     if (!this.deps.agents.isEnabled('planner')) throw new AgentDisabledError('planner');
-    this.releaseProposalRun(taskId);
+    this.releaseProposalRun(taskId, REPLACED_END);
     this.store.deleteProposal(taskId);
     this.startProposal(taskId, log);
     return this.changed();
@@ -588,7 +590,7 @@ export class TasksPlanService {
         result.file ? [`${result.file} (v${result.version})`] : [],
         `Bạn đã duyệt · plan v${result.version}`,
       );
-      this.deps.ownRuns.settle(proposal.runId);
+      this.deps.ownRuns.settle(proposal.runId, `Bạn đã duyệt · plan v${result.version}`);
     }
     return this.changed();
   }
@@ -596,7 +598,7 @@ export class TasksPlanService {
   // ---- Internals -----------------------------------------------------------------------------------
 
   /** The proposal of a task goes away: the Planner run behind it no longer waits for the user. */
-  private releaseProposalRun(taskId: string, end?: string): void {
+  private releaseProposalRun(taskId: string, end: string): void {
     const runId = this.store.proposal(taskId)?.runId;
     if (runId) this.deps.ownRuns.settle(runId, end);
   }
@@ -723,7 +725,7 @@ export class TasksPlanService {
       awaitsUser: () => true,
     });
     if (this.running.get(taskId) !== log.id) {
-      this.deps.ownRuns.settle(run.id);
+      this.deps.ownRuns.settle(run.id, REPLACED_END);
       return;
     }
     try {
@@ -741,7 +743,7 @@ export class TasksPlanService {
         runId: run.id,
       });
     } catch (error) {
-      this.deps.ownRuns.settle(run.id);
+      this.deps.ownRuns.fail(run.id, 'Không lưu được đề xuất', run.durationMs ?? 0);
       throw error;
     }
   }

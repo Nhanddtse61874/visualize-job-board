@@ -418,23 +418,39 @@ describe('daily log and the Planner proposal', () => {
     await call('DELETE', `/api/tasks/${first}/proposal`);
     expect(runs()).toEqual([['done', 'Bạn đã bỏ đề xuất']]);
 
-    // "Làm mới đề xuất": the old run is done, the new one waits.
+    // "Làm mới đề xuất": the old run is done and says it was replaced, the new one waits.
     await call('POST', `/api/tasks/${first}/logs`, { text: `${LOG} (2)` });
     await app.tasks.idle();
     await call('POST', `/api/tasks/${first}/proposal/refresh`);
     await app.tasks.idle();
-    expect(runs().map(([status]) => status)).toEqual(['waiting', 'done', 'done']);
+    expect(runs()).toEqual([
+      ['waiting', 'Chờ bạn duyệt'],
+      ['done', 'Đề xuất đã được thay'],
+      ['done', 'Bạn đã bỏ đề xuất'],
+    ]);
 
-    // A new daily log replaces the proposal: the run of the old one is done.
+    // A new daily log replaces the proposal: the run of the old one is done and says so.
     await call('POST', `/api/tasks/${first}/logs`, { text: `${LOG} (3)` });
     await app.tasks.idle();
-    expect(runs().map(([status]) => status)).toEqual(['waiting', 'done', 'done', 'done']);
+    expect(runs()).toEqual([
+      ['waiting', 'Chờ bạn duyệt'],
+      ['done', 'Đề xuất đã được thay'],
+      ['done', 'Đề xuất đã được thay'],
+      ['done', 'Bạn đã bỏ đề xuất'],
+    ]);
 
-    // Applying it finishes the run with its outcome.
+    // "Mở chu kỳ mới" replaces the proposal too.
+    await call('POST', `/api/tasks/${first}/plan/cycle-proposal`);
+    expect(runs()[0]).toEqual(['done', 'Đề xuất đã được thay']);
+
+    // Applying a Planner proposal finishes its run with the outcome.
+    await call('POST', `/api/tasks/${first}/logs`, { text: `${LOG} (4)` });
+    await app.tasks.idle();
+    expect(runs()[0]).toEqual(['waiting', 'Chờ bạn duyệt']);
     await call('POST', `/api/tasks/${first}/proposal/apply`, draftOf(await task(first)));
     expect(app.ownRuns.list()[0]).toMatchObject({
       status: 'done',
-      end: expect.stringMatching(/^Bạn đã duyệt/),
+      end: 'Bạn đã duyệt · plan v2',
     });
     expect(app.ownRuns.waiting('plan')).toEqual([]);
   });

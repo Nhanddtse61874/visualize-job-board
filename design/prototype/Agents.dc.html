@@ -340,10 +340,12 @@ class Component extends DCLogic {
         { id: 'r5', team: 'Team Game', plugin: 'aidd-game', loops: [{ from: 3, to: 2, at: '08:31', note: '2 test reconnect fail' }], key: 'PROJ-138', title: 'Fix reconnect khi mất mạng', type: 'Bug', date: '19/11', end: 'PR #212 đã merge',
           phases: [ph('lead', 'done', { start: '07:40', time: '9m', tokens: '58k', cost: '$0.55', ctx: 12, out: ['tasks.md'] }), ph('design', 'skipped'), ph('dev', 'done', { start: '07:50', time: '31m', tokens: '640k', cost: '$5.95', ctx: 52, rounds: 2, out: ['PR #212'] }), ph('qa', 'done', { start: '08:22', time: '12m', tokens: '110k', cost: '$0.64', ctx: 16, rounds: 2, out: ['test-report.md (18/18 pass)'] })],
           handoffs: [ho('skip', '', []), ho('done', '07:50', ['tasks.md']), ho('done', '08:22', ['PR #212'])] },
-        { id: 'pl1', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'PLAN', job: 'Giảm thời gian vào lobby dưới 1 giây', title: 'Giảm thời gian vào lobby dưới 1 giây · đề xuất từ nhật ký 19/11', type: 'Plan', date: '19/11', end: 'Chờ bạn duyệt',
-          phases: [ph('planner', 'waiting', { start: '21:01', time: '4m', tokens: '58k', cost: '$0.47', ctx: 9, out: [] })], handoffs: [] },
+        { id: 'pl1', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'PLAN', job: 'Giảm thời gian vào lobby dưới 1 giây', title: 'Giảm thời gian vào lobby dưới 1 giây · đề xuất từ nhật ký 19/11', type: 'Plan', date: '19/11', end: 'Bạn đã duyệt · plan v14',
+          phases: [ph('planner', 'done', { start: '21:01', time: '4m', tokens: '58k', cost: '$0.47', ctx: 9, out: ['plan_lobby-load_20261119.md (v14)'] })], handoffs: [] },
         { id: 'pl2', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'PLAN', job: 'Chuẩn hóa quy trình code review', title: 'Chuẩn hóa quy trình code review · đề xuất từ nhật ký 19/11', type: 'Plan', date: '19/11', end: 'Bạn đã duyệt · plan v6',
           phases: [ph('planner', 'done', { start: '17:36', time: '3m', tokens: '48k', cost: '$0.41', ctx: 8, out: ['plan_code-review_20261119.md (v6)'] })], handoffs: [] },
+        // END text of a PLAN run: 'Chờ bạn duyệt' while its proposal waits in Việc cá nhân (the run is 'Chờ bạn'), then
+        // 'Bạn đã duyệt · plan vN', 'Bạn đã bỏ đề xuất' or 'Đề xuất đã được thay' (a newer log or a refresh replaced it).
         { id: 'r6', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'GRADE', title: 'Đánh giá grade roles FY2026_2nd · lần #3', type: 'Grade', date: '18/11', end: 'Kết quả đánh giá',
           phases: [ph('supervisor', 'done', { start: '21:10', time: '19m', tokens: '880k', cost: '$9.40', ctx: 44, out: ['grade_eval_FY2026_2nd_toi_20261118.md'] })], handoffs: [] },
         { id: 'r7', team: 'Cá nhân', plugin: 'dev-cockpit', key: 'LOG', title: 'Log họp · Design review màn hình kết quả', type: 'Log', date: '16/11', end: 'Log đầy đủ + tóm tắt',

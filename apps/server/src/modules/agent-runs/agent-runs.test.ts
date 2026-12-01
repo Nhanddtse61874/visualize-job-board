@@ -826,7 +826,7 @@ describe('demo mode', () => {
       'r9',
       'r10',
     ]);
-    expect(overview.summary).toEqual({ openRuns: 7, runningPhases: 3, waitingPhases: 3, failedPhases: 1 });
+    expect(overview.summary).toEqual({ openRuns: 6, runningPhases: 3, waitingPhases: 2, failedPhases: 1 });
     expect(overview.today).toEqual({ tokens: 2_410_000, costUsd: 15.52 });
     expect(overview.roster.map((role) => `${role.name} · ${role.model}`)).toEqual([
       'Team Lead · Opus 5.5',
@@ -850,7 +850,7 @@ describe('demo mode', () => {
       'Claude Code xong · chờ bạn duyệt',
       'Hoàn tất',
       'Hoàn tất',
-      'Planner xong · chờ bạn duyệt',
+      'Hoàn tất',
       'Hoàn tất',
       'Hoàn tất',
       'Hoàn tất',
@@ -865,7 +865,6 @@ describe('demo mode', () => {
       ['PROJ-148 · Design', 'running'],
       ['PROJ-154 · Develop', 'running'],
       ['PROJ-151 · Claude Code', 'waiting'],
-      ['Giảm thời gian vào lobby dưới 1 giây · Planner', 'waiting'],
     ]);
   });
 
@@ -879,10 +878,10 @@ describe('demo mode', () => {
       job: 'Giảm thời gian vào lobby dưới 1 giây',
       type: 'Plan',
       date: '2026-11-19',
-      end: 'Chờ bạn duyệt',
+      end: 'Bạn đã duyệt · plan v14',
       handoffs: [],
     });
-    expect(runs.find((run) => run.id === 'pl1')?.phases[0]).toMatchObject({ st: 'waiting', out: [] });
+    expect(runs.find((run) => run.id === 'pl1')?.phases[0]).toMatchObject({ st: 'done' });
     expect(runs.find((run) => run.id === 'pl2')).toMatchObject({ end: 'Bạn đã duyệt · plan v6' });
     expect(runs.find((run) => run.id === 'r6')?.phases[0]).toMatchObject({
       st: 'done',
@@ -1294,17 +1293,38 @@ describe('review of a stopped session', () => {
     });
     expect((await approve('r1/phases/1')).statusCode).toBe(400);
     expect((await approve('nope/phases/0')).statusCode).toBe(404);
-    const proposal = await approve('pl1/phases/0');
-    expect(proposal.statusCode).toBe(400);
-    expect(proposal.json()).toMatchObject({
-      error: { message: 'Đề xuất của agent này được duyệt ở màn Việc cá nhân hoặc Grade' },
-    });
 
     const approved = await approve('cc1/phases/0');
     expect(approved.statusCode).toBe(200);
     const overview = approved.json() as AgentRunsOverview;
     expect(overview.runs.find((run) => run.id === 'cc1')?.phases[0]?.st).toBe('done');
-    expect(overview.summary.waitingPhases).toBe(2);
+    expect(overview.summary.waitingPhases).toBe(1);
+  });
+
+  it('leaves the proposal of a dashboard agent to its own screen', async () => {
+    const { app } = await start();
+    const run = app.ownRuns.start({
+      agent: 'planner',
+      kind: 'plan',
+      title: 'Giảm thời gian vào lobby · đề xuất từ nhật ký 20/11',
+      model: 'Sonnet 5.5',
+      effort: 'medium',
+      startedAt: new Date(),
+    });
+    app.ownRuns.finish(
+      run.id,
+      { durationMs: 1, tokens: 1, costUsd: 0, contextPercent: 1, sessionId: null, end: 'Chờ bạn duyệt' },
+      'waiting',
+    );
+    const refused = await app.server.inject({
+      method: 'POST',
+      url: `/api/agent-runs/${run.id}/phases/0/approve`,
+    });
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json()).toMatchObject({
+      error: { message: 'Đề xuất của agent này được duyệt ở màn Việc cá nhân hoặc Grade' },
+    });
+    expect(app.ownRuns.get(run.id)?.status).toBe('waiting');
   });
 });
 
