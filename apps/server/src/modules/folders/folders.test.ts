@@ -2,12 +2,12 @@ import { existsSync, mkdirSync, readdirSync, symlinkSync, writeFileSync } from '
 import os from 'node:os';
 import path from 'node:path';
 import type { FolderListing } from '@dev-cockpit/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type App } from '../../app.js';
 import type { Clock } from '../../clock.js';
 import { toDisplayPath } from '../../storage/display.js';
 import { makeTempHome } from '../../test/temp-home.js';
-import { DiskFolderBrowser, withTimeout } from './folders.service.js';
+import { DiskFolderBrowser, isNetworkTarget, withTimeout } from './folders.service.js';
 
 const temp = makeTempHome();
 const apps: App[] = [];
@@ -112,7 +112,66 @@ describe('links to folders', () => {
   });
 });
 
+describe('links that cannot be followed', () => {
+  it('recognises targets on another machine, also behind a device prefix', () => {
+    for (const target of [
+      '\\\\host\\share',
+      '//host/share',
+      '\\\\?\\UNC\\host\\share',
+      '\\\\?\\unc\\host\\share',
+    ]) {
+      expect(isNetworkTarget(target), target).toBe(true);
+    }
+    for (const target of ['C:\\Users\\x', '\\\\?\\C:\\Users\\x', '/home/x', '..\\other', 'sub/dir']) {
+      expect(isNetworkTarget(target), target).toBe(false);
+    }
+  });
+
+  it('never opens a link to a network share, and follows a local one behind a device prefix', async () => {
+    const dir = temp.create();
+    const target = temp.create();
+    symlinkSync(target, path.join(dir, 'share'), 'junction');
+    symlinkSync(target, path.join(dir, 'local'), 'junction');
+    const readlink = vi.fn(async (link: string) =>
+      path.basename(link) === 'share' ? '\\\\host\\share' : `\\\\?\\${target}`,
+    );
+    const canOpenFolder = vi.fn(async () => true);
+    const browser = new DiskFolderBrowser({ defaultDir: dir, fs: { readlink, canOpenFolder } });
+    expect((await browser.list()).folders.map((folder) => folder.name)).toEqual(['local']);
+    expect(canOpenFolder).toHaveBeenCalledTimes(1);
+    expect(canOpenFolder).toHaveBeenCalledWith(path.join(dir, 'local'));
+  });
+
+  it('leaves out a link whose folder cannot be opened', async () => {
+    const dir = temp.create();
+    symlinkSync(temp.create(), path.join(dir, 'denied'), 'junction');
+    const browser = new DiskFolderBrowser({
+      defaultDir: dir,
+      fs: { canOpenFolder: async () => Promise.reject(Object.assign(new Error('no'), { code: 'EPERM' })) },
+    });
+    expect((await browser.list()).folders).toEqual([]);
+  });
+});
+
 describe.runIf(process.platform === 'win32')('drives', () => {
+  it('does not probe a drive again while its earlier probe has not answered', async () => {
+    const at = { now: new Date(2030, 0, 1) };
+    const clock: Clock = { now: () => new Date(at.now) };
+    const probed: string[] = [];
+    const isDriveReady = vi.fn((root: string) => {
+      probed.push(root);
+      return root.startsWith('C')
+        ? new Promise<boolean>(() => undefined)
+        : Promise.resolve(root.startsWith('D'));
+    });
+    const browser = new DiskFolderBrowser({ defaultDir: temp.create(), clock, fs: { isDriveReady } });
+    expect(await browser.roots()).toEqual(['~/', 'D:/']);
+    at.now = new Date(at.now.getTime() + 31_000);
+    expect(await browser.roots()).toEqual(['~/', 'D:/']);
+    expect(probed.filter((root) => root.startsWith('C'))).toHaveLength(1);
+    expect(probed.filter((root) => root.startsWith('D'))).toHaveLength(2);
+  });
+
   const at = { now: new Date(2030, 0, 1, 0, 0, 0) };
   const clock: Clock = { now: () => new Date(at.now) };
 

@@ -1,5 +1,5 @@
 import type { Dirent } from 'node:fs';
-import { mkdir, readdir, stat } from 'node:fs/promises';
+import { mkdir, opendir, readdir, readlink, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { FolderListing } from '@dev-cockpit/shared';
 import { systemClock, type Clock } from '../../clock.js';
@@ -51,12 +51,55 @@ function readError(error: unknown): FolderError {
   return new FolderError('Không mở được thư mục này');
 }
 
+/** The OS calls behind link entries and drives, replaceable in tests. */
+export interface DiskAccess {
+  readlink(link: string): Promise<string>;
+  /** True when the folder can be opened (a link is followed). */
+  canOpenFolder(folder: string): Promise<boolean>;
+  /** True when the drive root answers as a folder. */
+  isDriveReady(root: string): Promise<boolean>;
+}
+
+const REAL_DISK: DiskAccess = {
+  readlink: (link) => readlink(link),
+  canOpenFolder: async (folder) => {
+    const handle = await opendir(folder);
+    await handle.close();
+    return true;
+  },
+  isDriveReady: async (root) => (await stat(root)).isDirectory(),
+};
+
+/**
+ * True when a link target points at another machine: `\\host\share`, `//host/share` or
+ * `\\?\UNC\host\share`. Windows junctions often report local targets as `\\?\C:\x`; that prefix is
+ * stripped first so those are still followed.
+ */
+export function isNetworkTarget(target: string): boolean {
+  if (/^[\\/]{2}\?[\\/]UNC[\\/]/i.test(target)) return true;
+  const local = target.replace(/^[\\/]{2}\?[\\/]/, '');
+  return /^[\\/]{2}/.test(local);
+}
+
 /** Reads the folders of this machine. Only names of folders leave the server, never files. */
 export class DiskFolderBrowser implements FolderBrowser {
   private rootsCache: { at: number; roots: string[] } | null = null;
   private rootsProbe: Promise<string[]> | null = null;
+  /** Drive letters whose last probe has not answered yet: a stuck drive is not probed again. */
+  private readonly pendingDrives = new Set<string>();
 
-  constructor(private readonly options: { defaultDir: string; clock?: Clock }) {}
+  constructor(
+    private readonly options: {
+      defaultDir: string;
+      clock?: Clock;
+      /** Replaces the OS calls of the picker; tests pass fakes. */
+      fs?: Partial<DiskAccess>;
+    },
+  ) {}
+
+  private get disk(): DiskAccess {
+    return { ...REAL_DISK, ...this.options.fs };
+  }
 
   /** Drives answer slowly or not at all when a network drive is gone: probe once, reuse for 30 seconds. */
   async roots(): Promise<string[]> {
@@ -75,18 +118,21 @@ export class DiskFolderBrowser implements FolderBrowser {
   }
 
   private async probeDrives(): Promise<string[]> {
-    const drives = await Promise.all(
-      [...DRIVE_LETTERS].map(async (letter) => {
-        try {
-          // A disconnected network drive can take seconds to fail; it is left out instead.
-          const info = await withTimeout(stat(`${letter}:\\`), DRIVE_TIMEOUT_MS);
-          return info.isDirectory() ? `${letter}:/` : null;
-        } catch {
-          return null;
-        }
-      }),
-    );
+    const drives = await Promise.all([...DRIVE_LETTERS].map((letter) => this.probeDrive(letter)));
     return ['~/', ...drives.filter((drive): drive is string => drive !== null)];
+  }
+
+  private async probeDrive(letter: string): Promise<string | null> {
+    // The earlier probe of a dead drive is still hanging on a thread; do not add another.
+    if (this.pendingDrives.has(letter)) return null;
+    this.pendingDrives.add(letter);
+    const probe = this.disk.isDriveReady(`${letter}:\\`).finally(() => this.pendingDrives.delete(letter));
+    try {
+      // A disconnected network drive can take seconds to fail; it is left out instead.
+      return (await withTimeout(probe, DRIVE_TIMEOUT_MS)) ? `${letter}:/` : null;
+    } catch {
+      return null;
+    }
   }
 
   async list(input?: string): Promise<FolderListing> {
@@ -114,14 +160,21 @@ export class DiskFolderBrowser implements FolderBrowser {
   }
 
   /**
-   * A folder, or a link or cloud placeholder (Dropbox, OneDrive, junctions) that leads to one.
-   * Those are not reported as directories by readdir, so they are looked at with stat.
+   * A folder, or a link or cloud placeholder (Dropbox, OneDrive, junctions) that leads to a folder
+   * that can be opened. readdir does not report those as directories, so they are looked at one by one.
+   * A link to a network share is never followed: Windows would contact that host.
    */
   private async isFolder(dir: string, entry: Dirent): Promise<boolean> {
     if (entry.isDirectory()) return true;
     if (entry.isFile()) return false;
+    const full = path.join(dir, entry.name);
     try {
-      return (await withTimeout(stat(path.join(dir, entry.name)), READ_TIMEOUT_MS)).isDirectory();
+      if (entry.isSymbolicLink()) {
+        const target = await withTimeout(this.disk.readlink(full), READ_TIMEOUT_MS);
+        if (isNetworkTarget(target)) return false;
+      }
+      // Legacy junctions of the home folder (Application Data, Cookies…) exist but refuse to open.
+      return await withTimeout(this.disk.canOpenFolder(full), READ_TIMEOUT_MS);
     } catch {
       return false;
     }
