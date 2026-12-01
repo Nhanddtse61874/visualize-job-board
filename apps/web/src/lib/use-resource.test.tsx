@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import { useResource } from './use-resource';
 
-const realtimeHolder = vi.hoisted(() => ({ emit: (_payload: unknown) => undefined as void }));
+const realtimeHolder = vi.hoisted(() => ({ emit: ((): void => undefined) as (payload: unknown) => void }));
 
 vi.mock('./api', () => ({ api: { get: vi.fn() } }));
 vi.mock('./realtime', () => ({
