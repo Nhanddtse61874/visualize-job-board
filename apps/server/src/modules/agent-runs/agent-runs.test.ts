@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type App } from '../../app.js';
 import { makeTempHome } from '../../test/temp-home.js';
 import type { PlanningFile } from './aidd-conventions.js';
+import type { SessionMessenger } from '../sessions/session-messenger.js';
 import { noticesBetween } from './agent-runs.service.js';
 import { readPlanningFiles } from './planning.js';
 import { NO_REVIEWS, type Reviews } from './run-review.js';
@@ -78,6 +79,7 @@ function session(title: string, startedAt: string, detail: Partial<SessionInfo> 
     turn: 'stopped',
     notification: null,
     ended: false,
+    endReason: null,
     startedAt,
     updatedAt: startedAt,
     stoppedAt: null,
@@ -331,7 +333,9 @@ describe('buildAiddRuns', () => {
   it('accepts the last phase when a merged PR, a ticket done in Jira or a closed session says it is over', () => {
     const merged = build([session('PROJ-138 · QA', at(19, 8, 22))]);
     expect(states(runOf(merged, 'PROJ-138'))).toEqual(['skipped', 'skipped', 'skipped', 'done']);
-    const closed = build([session('PROJ-150 · QA', at(20, 9, 0), { ended: true })]);
+    const closed = build([
+      session('PROJ-150 · QA', at(20, 9, 0), { ended: true, endReason: 'prompt_input_exit' }),
+    ]);
     expect(states(runOf(closed, 'PROJ-150'))).toEqual(['skipped', 'skipped', 'skipped', 'done']);
     const doneInJira = buildAiddRuns({
       sessions: [session('PROJ-150 · QA', at(20, 9, 0))],
@@ -737,7 +741,7 @@ interface Started {
   claudeHome: string;
 }
 
-async function start(options: { demo?: boolean } = {}): Promise<Started> {
+async function start(options: { demo?: boolean; messenger?: SessionMessenger } = {}): Promise<Started> {
   const claudeHome = path.join(temp.create(), '.claude');
   mkdirSync(path.join(claudeHome, 'projects'), { recursive: true });
   const openTerminal = vi.fn(async () => undefined);
@@ -745,7 +749,7 @@ async function start(options: { demo?: boolean } = {}): Promise<Started> {
     config: { port: 4000, home: temp.create(), demo: options.demo ?? false },
     system: { openTerminal },
     claudeHome,
-    messenger: { send: async () => undefined },
+    messenger: options.messenger ?? { send: async () => undefined },
     prSource: { list: async () => [] },
     jiraSource: { listMyIssues: async () => [] },
     openUrl: async () => undefined,
@@ -1270,5 +1274,94 @@ describe('review of a stopped session', () => {
     const overview = approved.json() as AgentRunsOverview;
     expect(overview.runs.find((run) => run.id === 'cc1')?.phases[0]?.st).toBe('done');
     expect(overview.summary.waitingPhases).toBe(2);
+  });
+});
+
+describe('review and "Nhắn cho agent"', () => {
+  const SESSION = '11111111-0000-4000-8000-000000000004';
+
+  /** A messenger that behaves like the headless resume: it fires the dashboard's own hooks, then exits. */
+  async function startMessaging(
+    hooksOfTurn: (hook: (name: string, extra?: object) => Promise<unknown>) => Promise<void>,
+  ) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 0));
+    let app: App | null = null;
+    const hook = (name: string, extra: object = {}) =>
+      (app as App).server.inject({
+        method: 'POST',
+        url: '/hooks/claude',
+        payload: { session_id: SESSION, hook_event_name: name, cwd: workDir, ...extra },
+      });
+    const workDir = temp.create();
+    const started = await start({
+      messenger: {
+        send: async () => {
+          vi.setSystemTime(new Date(2026, 10, 20, 9, 40));
+          await hooksOfTurn(hook);
+        },
+      },
+    });
+    app = started.app;
+    app.jira.replace([issue('KAN-4', 'Thêm trang cài đặt', 'Task', null, true)], new Date());
+    const transcript = path.join(started.claudeHome, 'projects', 'work', `${SESSION}.jsonl`);
+    mkdirSync(path.dirname(transcript), { recursive: true });
+    writeFileSync(transcript, '');
+    await hook('SessionStart', { source: 'startup', session_title: 'KAN-4', transcript_path: transcript });
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 20));
+    await hook('Stop', { last_assistant_message: 'Xong' });
+    vi.setSystemTime(new Date(2026, 10, 20, 9, 30));
+    const approved = await app.server.inject({
+      method: 'POST',
+      url: '/api/agent-runs/session%3AKAN-4/phases/0/approve',
+    });
+    expect(approved.statusCode).toBe(200);
+    const stateNow = async () =>
+      ((await overviewOf(app as App)).runs.find((run) => run.id === 'session:KAN-4') as AgentRun).phases[0]
+        ?.st;
+    expect(await stateNow()).toBe('done');
+    const send = async () => {
+      const response = await (app as App).server.inject({
+        method: 'POST',
+        url: '/api/agent-runs/session%3AKAN-4/phases/0/messages',
+        payload: { text: 'sửa thêm' },
+      });
+      expect(response.statusCode).toBe(200);
+      await vi.waitFor(async () => {
+        const pending = ((response.json() as SessionChatMessage[]).length, await stateNow());
+        expect(pending).not.toBe('running');
+      });
+    };
+    return { stateNow, send };
+  }
+
+  it('asks for review again after a message, although the headless resume ends the session as "other"', async () => {
+    const { stateNow, send } = await startMessaging(async (hook) => {
+      await hook('SessionStart', { source: 'resume' });
+      await hook('UserPromptSubmit', { prompt: 'sửa thêm' });
+      vi.setSystemTime(new Date(2026, 10, 20, 9, 41));
+      await hook('Stop', { last_assistant_message: 'Đã sửa' });
+      await hook('SessionEnd', { reason: 'other' });
+    });
+    await send();
+    expect(await stateNow()).toBe('waiting');
+  });
+
+  it('asks for review again after a message even when no hook of that turn reached the dashboard', async () => {
+    const { stateNow, send } = await startMessaging(async () => undefined);
+    await send();
+    expect(await stateNow()).toBe('waiting');
+  });
+
+  it('takes the session as accepted when the user really closes it', async () => {
+    const { stateNow, send } = await startMessaging(async (hook) => {
+      await hook('SessionStart', { source: 'resume' });
+      await hook('UserPromptSubmit', { prompt: 'sửa thêm' });
+      vi.setSystemTime(new Date(2026, 10, 20, 9, 41));
+      await hook('Stop', { last_assistant_message: 'Đã sửa' });
+      await hook('SessionEnd', { reason: 'prompt_input_exit' });
+    });
+    await send();
+    expect(await stateNow()).toBe('done');
   });
 });

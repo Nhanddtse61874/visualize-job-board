@@ -46,6 +46,10 @@ export const sessionsMigrations: Migration[] = [
     );
     CREATE INDEX sessions_started_at ON sessions (started_at DESC)`,
   },
+  {
+    id: '0091_session_end_reason',
+    sql: 'ALTER TABLE sessions ADD COLUMN end_reason TEXT',
+  },
 ];
 
 interface SessionRow {
@@ -62,6 +66,7 @@ interface SessionRow {
   turn: SessionTurn;
   hooked: number;
   ended: number;
+  end_reason: string | null;
   notification: string | null;
   started_at: string;
   updated_at: string;
@@ -90,6 +95,7 @@ const COLUMNS = [
   'turn',
   'hooked',
   'ended',
+  'end_reason',
   'notification',
   'started_at',
   'updated_at',
@@ -215,6 +221,7 @@ export class SessionsService {
       turn: stale ? 'stopped' : row.turn,
       notification: parseNotification(row.notification),
       ended: row.ended === 1,
+      endReason: row.end_reason,
       startedAt: row.started_at,
       updatedAt: row.updated_at,
       stoppedAt: row.stopped_at ?? (stale ? row.updated_at : null),
@@ -261,6 +268,7 @@ export class SessionsService {
       turn: 'running',
       hooked: 0,
       ended: 0,
+      end_reason: null,
       notification: null,
       started_at: at,
       updated_at: at,
@@ -311,6 +319,7 @@ export class SessionsService {
       row.model = event.model ?? row.model;
       row.agent_type = event.agent_type ?? row.agent_type;
       row.ended = 0;
+      row.end_reason = null;
       if (event.source === 'resume') {
         row.resumes = JSON.stringify([...parseList(row.resumes), at].slice(-MAX_RESUMES));
       }
@@ -323,6 +332,7 @@ export class SessionsService {
       row.title = event.session_title ?? row.title;
       row.turn = 'running';
       row.ended = 0;
+      row.end_reason = null;
       row.notification = null;
       row.error = null;
     } else if (name === 'Stop' && !inSubagent) {
@@ -344,6 +354,7 @@ export class SessionsService {
       row.notification = JSON.stringify(notification);
     } else if (name === 'SessionEnd' && !inSubagent) {
       row.ended = 1;
+      row.end_reason = event.reason ?? null;
       row.notification = null;
       if (row.turn === 'running') {
         row.turn = 'stopped';
@@ -567,6 +578,30 @@ export class SessionsService {
    * Sends a message into the session. The answer arrives in the background; the returned chat
    * already shows the message.
    */
+  /**
+   * A turn the dashboard started itself ("Nhắn cho agent"). Its hooks may not reach the dashboard, so the
+   * turn is recorded here too: it opens when the message is sent and stops, with a new stop time, when
+   * the agent has answered. A stop already reported by a hook is kept.
+   */
+  private markTurn(id: string, turn: 'running' | 'stopped'): void {
+    const row = this.row(id);
+    if (!row) return;
+    const at = this.deps.clock.now().toISOString();
+    if (turn === 'running') {
+      row.turn = 'running';
+      row.notification = null;
+      row.error = null;
+      row.ended = 0;
+      row.end_reason = null;
+    } else if (row.turn === 'running') {
+      row.turn = 'stopped';
+      row.stopped_at = at;
+    }
+    row.updated_at = at;
+    this.save(row);
+    this.changed();
+  }
+
   send(id: string, text: string): SessionChatMessage[] {
     const row = this.require(id);
     const message = text.trim();
@@ -578,6 +613,8 @@ export class SessionsService {
     this.requireTranscript(row);
 
     this.pending.set(id, { text: message, error: null });
+    // The message starts a turn of its own: the session works again, and when it stops its result is new.
+    this.markTurn(id, 'running');
     void messenger
       .send({ sessionId: row.id, cwd, text: message })
       .then(
@@ -592,6 +629,7 @@ export class SessionsService {
       )
       .then(() => {
         try {
+          this.markTurn(id, 'stopped');
           if (this.reading) this.refreshFromTranscript(id);
           this.changed();
         } catch {

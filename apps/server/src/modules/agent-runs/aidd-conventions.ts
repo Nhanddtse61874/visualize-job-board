@@ -46,7 +46,7 @@
  *  A11 The team of a session is the one whose plugin name prefixes `agent_type`, else the one whose
  *      repositories contain the session's folder name, else the first team that has such an agent.
  */
-import type { SessionInfo, TeamAgent } from '@dev-cockpit/shared';
+import { closedByUser, type SessionInfo, type TeamAgent } from '@dev-cockpit/shared';
 
 // ---- A1: session name ----------------------------------------------------------------------------
 
@@ -151,7 +151,7 @@ export function isManualSubtask(issue: { mine: boolean }, hasSession: boolean): 
 /** Notification types with which Claude Code says "this session needs the user". */
 const NEEDS_USER = new Set(['permission_prompt', 'idle_prompt', 'elicitation_dialog', 'agent_needs_input']);
 
-type SessionState = Pick<SessionInfo, 'turn' | 'notification' | 'ended'>;
+type SessionState = Pick<SessionInfo, 'turn' | 'notification' | 'ended' | 'endReason'>;
 
 /** `accepted`: nothing in the stopped session still waits for the user (A6). */
 export function phaseStateOf(
@@ -169,7 +169,7 @@ export function phaseStateOf(
 export function waitsForUser(session: SessionState): boolean {
   return (
     session.turn === 'stopped' &&
-    !session.ended &&
+    !closedByUser(session) &&
     session.notification !== null &&
     NEEDS_USER.has(session.notification.type)
   );

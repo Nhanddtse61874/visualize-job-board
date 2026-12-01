@@ -2,9 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { NO_REVIEWS, sessionAccepted, type Reviews } from './run-review.js';
 
 const at = (hour: number, minute: number): string => new Date(2026, 10, 20, hour, minute).toISOString();
-const session = (overrides: { ended?: boolean; stoppedAt?: string | null; updatedAt?: string } = {}) => ({
+const session = (
+  overrides: {
+    ended?: boolean;
+    endReason?: string | null;
+    stoppedAt?: string | null;
+    updatedAt?: string;
+  } = {},
+) => ({
   id: 's1',
   ended: false,
+  endReason: null as string | null,
   stoppedAt: at(9, 30) as string | null,
   updatedAt: at(9, 30),
   ...overrides,
@@ -21,8 +29,15 @@ describe('sessionAccepted', () => {
     expect(sessionAccepted(session(), NO_REVIEWS)).toBe(false);
   });
 
-  it('takes a closed session as accepted', () => {
-    expect(sessionAccepted(session({ ended: true }), NO_REVIEWS)).toBe(true);
+  it('takes a session the user closed as accepted', () => {
+    for (const endReason of ['prompt_input_exit', 'logout', 'clear']) {
+      expect(sessionAccepted(session({ ended: true, endReason }), NO_REVIEWS)).toBe(true);
+    }
+  });
+
+  it('does not take the exit of a headless resume, or an end with no reason, as the user accepting', () => {
+    expect(sessionAccepted(session({ ended: true, endReason: 'other' }), NO_REVIEWS)).toBe(false);
+    expect(sessionAccepted(session({ ended: true, endReason: null }), NO_REVIEWS)).toBe(false);
   });
 
   it('keeps phases that stopped before reviews existed', () => {

@@ -1,4 +1,4 @@
-import type { SessionInfo } from '@dev-cockpit/shared';
+import { closedByUser, type SessionInfo } from '@dev-cockpit/shared';
 
 /** What the dashboard knows about the user's reviews of finished phases. */
 export interface Reviews {
@@ -21,10 +21,11 @@ export function stopOf(session: Pick<SessionInfo, 'stoppedAt' | 'updatedAt'>): s
  * (another phase active since, a merged PR, a ticket done in Jira) are checked by the run builder.
  */
 export function sessionAccepted(
-  session: Pick<SessionInfo, 'id' | 'ended' | 'stoppedAt' | 'updatedAt'>,
+  session: Pick<SessionInfo, 'id' | 'ended' | 'endReason' | 'stoppedAt' | 'updatedAt'>,
   reviews: Reviews,
 ): boolean {
-  if (session.ended) return true;
+  // The exit of a headless resume ("Nhắn cho agent") is not the user closing the session.
+  if (closedByUser(session)) return true;
   const stop = Date.parse(stopOf(session));
   if (reviews.since !== null && stop < Date.parse(reviews.since)) return true;
   const approved = reviews.approvals.get(session.id);

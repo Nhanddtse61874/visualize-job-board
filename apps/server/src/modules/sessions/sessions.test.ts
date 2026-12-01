@@ -185,7 +185,13 @@ describe('POST /hooks/claude', () => {
 
     await send('UserPromptSubmit');
     await send('SessionEnd', { reason: 'other' });
-    expect(await current()).toMatchObject({ turn: 'stopped', ended: true, error: null });
+    expect(await current()).toMatchObject({ turn: 'stopped', ended: true, endReason: 'other', error: null });
+    await send('UserPromptSubmit');
+    expect(await current()).toMatchObject({ ended: false, endReason: null });
+    await send('SessionEnd', { reason: 'prompt_input_exit' });
+    expect(await current()).toMatchObject({ ended: true, endReason: 'prompt_input_exit' });
+    await send('SessionEnd');
+    expect((await current())?.endReason).toBeNull();
     expect(JSON.stringify(await current())).not.toContain('never stored');
   });
 

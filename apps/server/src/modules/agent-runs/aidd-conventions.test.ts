@@ -99,6 +99,7 @@ describe('states', () => {
   const session = (turn: 'running' | 'stopped' | 'failed', type: string | null = null, ended = false) => ({
     turn,
     ended,
+    endReason: ended ? 'prompt_input_exit' : null,
     notification: type ? { type, message: '', at: iso(10, 0) } : null,
   });
 
@@ -119,6 +120,8 @@ describe('states', () => {
     expect(waitsForUser(session('stopped'))).toBe(false);
     expect(waitsForUser(session('running', 'permission_prompt'))).toBe(false);
     expect(waitsForUser(session('stopped', 'idle_prompt', true))).toBe(false);
+    // The exit of a headless resume is not the user closing the session.
+    expect(waitsForUser({ ...session('stopped', 'idle_prompt', true), endReason: 'other' })).toBe(true);
   });
 });
 
