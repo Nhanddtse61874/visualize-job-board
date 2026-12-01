@@ -99,7 +99,8 @@ test.describe('demo data', () => {
       '20/11Sub-taskPROJ-152 · Chặn join khi phòng đầyChưa bắt đầu—',
     );
     await expect(runRow(page, /ASSIST · Gợi ý khối tập trung và chuẩn bị 1:1/)).toContainText('$0.02');
-    await expect(runRow(page, /PROJ-138 · Fix reconnect khi mất mạng/)).toContainText('19/11');
+    // Newest first by day and start time: the 19/11 ticket is on the next page.
+    await expect(runRow(page, /PROJ-138 · Fix reconnect khi mất mạng/)).toHaveCount(0);
     await expect(runRow(page, /PROJ-151 · Cập nhật tài liệu deploy/)).toHaveText(
       '20/11TaskPROJ-151 · Cập nhật tài liệu deployClaude Code xong · chờ bạn duyệt$0.48',
     );
@@ -358,6 +359,7 @@ test.describe('demo data', () => {
 
   test('a run with a loop back shows the re-run rounds', async ({ page }) => {
     await page.goto(`${demo.url}/agents`);
+    await runsSection(page).getByRole('button', { name: 'Trang 2' }).click();
     await runRow(page, /PROJ-138 · Fix reconnect khi mất mạng/).click();
     const flow = flowSection(page);
     await expect(flow.getByText('↻ QA trả về 08:31 · Develop dùng lại session cũ')).toBeVisible();
