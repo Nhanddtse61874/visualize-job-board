@@ -25,6 +25,13 @@ describe('resolveFolderInput', () => {
     },
   );
 
+  it('strips the double quotes of "Copy as path" in Explorer', () => {
+    expect(resolveFolderInput('"~/x"')).toBe(resolveFolderInput('~/x'));
+    expect(resolveFolderInput('  "~/x"  ')).toBe(resolveFolderInput('~/x'));
+    if (process.platform === 'win32') expect(resolveFolderInput('"E:\\work"')).toBe('E:\\work');
+    expect(() => resolveFolderInput('""')).toThrow(FolderError);
+  });
+
   it('refuses relative, UNC, device and empty paths with 400', () => {
     const bad = [
       '',

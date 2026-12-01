@@ -19,7 +19,11 @@ export class FolderError extends Error {
  * Windows credentials are sent to another machine.
  */
 export function resolveFolderInput(input: string): string {
-  const text = input.trim();
+  // Explorer's "Copy as path" puts the path in double quotes.
+  const text = input
+    .trim()
+    .replace(/^"([^"]*)"$/, '$1')
+    .trim();
   if (!text || text.includes('\0')) throw new FolderError('Đường dẫn không hợp lệ');
   const expanded = text === '~' || /^~[\\/]/.test(text) ? path.join(os.homedir(), text.slice(1)) : text;
   if (/^[\\/]{2}/.test(expanded)) throw new FolderError('Chỉ chọn được thư mục trên ổ đĩa của máy này');
