@@ -11,6 +11,8 @@ import { useAppInfo } from '../../app/AppInfo';
 import { useModules } from '../../app/modules';
 import { api } from '../../lib/api';
 import { useResource } from '../../lib/use-resource';
+import { FolderPickerDialog } from './FolderPickerDialog';
+import { folderPickOf, type FolderPickTarget } from './folder-picker.view';
 import { ModuleSettingsDialog } from './ModuleSettingsDialog';
 import { SettingsContent } from './SettingsContent';
 import { buildSettingsView, type SettingsActions } from './settings.view';
@@ -37,9 +39,32 @@ export function SettingsPage() {
     opener.current?.focus();
   }, []);
 
+  // The open folder picker ("Đổi thư mục", "+ Thêm team"), and the button that opened it.
+  const [picking, setPicking] = useState<FolderPickTarget | null>(null);
+  const pickOpener = useRef<HTMLElement | null>(null);
+  const openPicker = useCallback((target: FolderPickTarget) => {
+    pickOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setPicking(target);
+  }, []);
+  const closePicker = useCallback(() => {
+    setPicking(null);
+    pickOpener.current?.focus();
+  }, []);
+
   const setSettings = settings.setData;
   const setStorage = storage.setData;
   const setTeams = teams.setData;
+
+  const chooseFolder = useCallback(
+    (folder: string): Promise<unknown> => {
+      if (picking === null) return Promise.resolve();
+      if (picking === 'team') return api.post<Team[]>('/api/teams', { folder }).then(setTeams);
+      return api
+        .post<StorageInfo>('/api/storage/change-folder', { target: picking, folder })
+        .then(setStorage);
+    },
+    [picking, setStorage, setTeams],
+  );
 
   const actions = useMemo<SettingsActions>(() => {
     const patch = (change: SettingsPatch): void => {
@@ -66,13 +91,8 @@ export function SettingsPage() {
       setModel: (id, model) => patch({ models: { [id]: model } }),
       setEffort: (id, effort) => patch({ efforts: { [id]: effort } }),
       setLog: (id, change) => patch({ logs: { [id]: change } }),
-      changeFolder: (target) => {
-        api
-          .post<StorageInfo>('/api/storage/change-folder', { target })
-          .then(setStorage)
-          .catch(() => undefined);
-      },
-      addTeam: () => teamAction('/api/teams'),
+      changeFolder: (target) => openPicker(target),
+      addTeam: () => openPicker('team'),
       rescanTeam: (id) => teamAction(`/api/teams/${encodeURIComponent(id)}/rescan`),
       openTeamSession: (id) => {
         api.post(`/api/teams/${encodeURIComponent(id)}/open-session`).catch(() => undefined);
@@ -82,7 +102,7 @@ export function SettingsPage() {
         api.post('/api/grade/criteria-file/open').catch(() => undefined);
       },
     };
-  }, [settings.data, setSettings, setStorage, setTeams]);
+  }, [settings.data, setSettings, setTeams, openPicker]);
 
   if (!settings.data || !storage.data || !teams.data || !integrations.data) return null;
   const view = buildSettingsView(
@@ -106,6 +126,13 @@ export function SettingsPage() {
           teams={view.teams}
           addTeam={view.addTeam}
           onClose={closeModule}
+        />
+      )}
+      {picking && (
+        <FolderPickerDialog
+          pick={folderPickOf(picking, storage.data)}
+          onChoose={chooseFolder}
+          onClose={closePicker}
         />
       )}
     </>
