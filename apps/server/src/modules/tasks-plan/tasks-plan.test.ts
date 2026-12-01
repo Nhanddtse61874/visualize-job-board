@@ -3,6 +3,8 @@ import path from 'node:path';
 import {
   FRAME_EMPTY_TEXT,
   PLAN_IMPORT_MAX_CHARS,
+  PLAN_IMPORT_TOO_LARGE,
+  frameLines,
   formatDayMonth,
   planMarkdown,
   toIsoDate,
@@ -857,11 +859,10 @@ describe('"Nhập .md"', () => {
       cycle: 1,
       phase: 'D',
       version: 1,
-      fields: {
-        purpose: 'Chia sẻ kinh nghiệm với cộng đồng',
-        criteria: '12 bài mỗi năm\nMỗi bài từ 200 lượt đọc',
-      },
+      fields: { purpose: 'Chia sẻ kinh nghiệm với cộng đồng' },
     });
+    // Stored as the file has the lines; the screen reads the ideas from them.
+    expect(frameLines(imported.plan?.fields.criteria)).toEqual(['12 bài mỗi năm', 'Mỗi bài từ 200 lượt đọc']);
     expect(imported.plan?.pdca.P).toMatchObject([{ text: 'Chọn 12 chủ đề', st: 'done', isNew: false }]);
     expect(imported.plan?.pdca.D).toMatchObject([{ text: 'Viết bài về caching', st: 'active' }]);
     expect(imported.plan?.history).toMatchObject([
@@ -1031,13 +1032,97 @@ describe('"Nhập .md"', () => {
     expect((await task(id)).plan?.version).toBe(version);
   });
 
+  it('takes its own export back whatever the length of its daily logs and versions', async () => {
+    const { call, task, withPlan } = await start();
+    const id = await withPlan();
+    await call('POST', `/api/tasks/${id}/plan/import`, {
+      name: 'f.md',
+      content: '## Nguyên nhân gốc\nA\nB\n### Do\n- việc 1',
+    });
+    const version = (await task(id)).plan?.version;
+    // Nhật ký and Lịch sử phiên bản are read by nobody: 300 long logs and 400 versions make the file big.
+    const logs = Array.from(
+      { length: 300 },
+      (_, i) => `- **19/11** · ${'nhật ký dài '.repeat(500)}${i}`,
+    ).join('\n');
+    const versions = Array.from(
+      { length: 400 },
+      (_, i) => `- v${i + 1} · 19/11 10:00 · Bạn · Sửa mục ${i}`,
+    ).join('\n');
+    const markdown = planMarkdown('G', await task(id))
+      .replace('_Chưa có nhật ký_', logs)
+      .replace(/## Lịch sử phiên bản[\s\S]*$/, `## Lịch sử phiên bản\n${versions}`);
+    expect(markdown.length).toBeGreaterThan(200_000);
+
+    const again = await call<{ error: { message: string } }>('POST', `/api/tasks/${id}/plan/import`, {
+      name: 'f.md',
+      content: markdown,
+    });
+    expect(again.status).toBe(400);
+    expect(again.body.error.message).toBe(IMPORT_SAME);
+    expect((await task(id)).plan?.version).toBe(version);
+  });
+
+  it('stores an idea that itself starts with a marker as it is, and takes the export back', async () => {
+    const { call, task, withPlan } = await start();
+    const id = await withPlan();
+    const lines = ['- - bắt đầu bằng gạch', '- + 20% doanh thu', '1. - đánh số rồi gạch', 'ý thường'];
+    await call('POST', `/api/tasks/${id}/plan/import`, {
+      name: 'f.md',
+      content: `## Mục tiêu cải thiện\n${lines.join('\n')}`,
+    });
+    const plan = (await task(id)).plan;
+    // The screen strips one marker from each line, so the second one stays.
+    expect(frameLines(plan?.fields.target)).toEqual([
+      '- bắt đầu bằng gạch',
+      '+ 20% doanh thu',
+      '- đánh số rồi gạch',
+      'ý thường',
+    ]);
+
+    const again = await call<{ error: { message: string } }>('POST', `/api/tasks/${id}/plan/import`, {
+      name: 'f.md',
+      content: planMarkdown('G', await task(id)),
+    });
+    expect(again.body.error.message).toBe(IMPORT_SAME);
+    expect((await task(id)).plan?.version).toBe(plan?.version);
+  });
+
+  it('adds and edits PDCA items of up to 3.000 characters and says why a longer one is refused', async () => {
+    const { call, task, withPlan } = await start();
+    const id = await withPlan();
+    const added = await call('POST', `/api/tasks/${id}/plan/items`, { phase: 'P', text: 'a'.repeat(2500) });
+    expect(added.status).toBe(200);
+    const itemId = (await task(id)).plan?.pdca.P[0]?.id;
+    const edited = await call('PATCH', `/api/tasks/${id}/plan/items/${itemId}`, { text: 'b'.repeat(3000) });
+    expect(edited.status).toBe(200);
+    expect((await task(id)).plan?.pdca.P[0]?.text).toHaveLength(3000);
+
+    const long = 'c'.repeat(3001);
+    for (const response of [
+      await call<{ error: { message: string } }>('POST', `/api/tasks/${id}/plan/items`, {
+        phase: 'P',
+        text: long,
+      }),
+      await call<{ error: { message: string } }>('PATCH', `/api/tasks/${id}/plan/items/${itemId}`, {
+        text: long,
+      }),
+    ]) {
+      expect(response.status).toBe(400);
+      expect(response.body.error.message).toContain('Mục dài tối đa 3.000 ký tự');
+    }
+    expect((await task(id)).plan?.pdca.P[0]?.text).toHaveLength(3000);
+  });
+
   it('rejects invalid bodies and unknown tasks', async () => {
     const { call, withPlan } = await start();
     const id = await withPlan();
     const url = `/api/tasks/${id}/plan/import`;
     expect((await call('POST', url, { content: BLOG_MD })).status).toBe(400);
     const tooLong = { name: 'f.md', content: 'x'.repeat(PLAN_IMPORT_MAX_CHARS + 1) };
-    expect((await call('POST', url, tooLong)).status).toBe(400);
+    const refused = await call<{ error: { message: string } }>('POST', url, tooLong);
+    expect(refused.status).toBe(400);
+    expect(refused.body.error.message).toBe(PLAN_IMPORT_TOO_LARGE);
     expect((await call('POST', url, { name: 'f.md', content: BLOG_MD, extra: 1 })).status).toBe(400);
     const unknown = await call('POST', '/api/tasks/nope/plan/import', { name: 'f.md', content: BLOG_MD });
     expect(unknown.status).toBe(404);

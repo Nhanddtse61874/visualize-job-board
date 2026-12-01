@@ -4,6 +4,7 @@ import {
   FRAME_SECTIONS,
   PDCA_PHASES,
   PHASE_NAMES,
+  PLAN_ITEM_MAX_CHARS,
   PLAN_TEMPLATES,
   frameLines,
   planLines,
@@ -28,7 +29,7 @@ export const IMPORT_SAME = 'Plan trong file giống plan hiện tại, không c�
  * A file over them is refused, never cut.
  */
 export const MAX_ITEMS_PER_PHASE = 1000;
-export const MAX_ITEM_CHARS = 3000;
+export const MAX_ITEM_CHARS = PLAN_ITEM_MAX_CHARS;
 export const MAX_FRAME_CHARS = 5000;
 const MAX_CYCLE = 999;
 
@@ -42,6 +43,11 @@ export interface ImportedSection {
   key: string;
   /** One idea per entry; empty when the file says the section has no content yet. */
   lines: string[];
+  /**
+   * The same lines as the file has them (trimmed, markers kept). That is what is stored: the screen strips
+   * a marker once when it reads them, so an idea that itself starts with one ("- + 20%") keeps it.
+   */
+  raw: string[];
 }
 
 /** What a markdown file says about a plan; whatever it does not say is null. */
@@ -162,7 +168,7 @@ export function parsePlanMarkdown(markdown: string): ImportedPlan {
       if (level === 1) place = { kind: 'loose' };
       else if (frame) {
         const id = `${frame.template}:${frame.key}`;
-        if (!sections.has(id)) sections.set(id, { ...frame, lines: [] });
+        if (!sections.has(id)) sections.set(id, { ...frame, lines: [], raw: [] });
         place = { kind: 'frame', id, level };
       } else if (phase) {
         sawPhase = true;
@@ -184,7 +190,7 @@ export function parsePlanMarkdown(markdown: string): ImportedPlan {
     if (place.kind === 'skip') continue;
     const text = line.trim();
     if (place.kind === 'frame') {
-      if (text && text !== FRAME_EMPTY_TEXT) sections.get(place.id)?.lines.push(text);
+      if (text && text !== FRAME_EMPTY_TEXT) sections.get(place.id)?.raw.push(text);
       continue;
     }
     const item = text.match(ITEM);
@@ -202,7 +208,8 @@ export function parsePlanMarkdown(markdown: string): ImportedPlan {
   }
 
   for (const section of sections.values()) {
-    result.sections.push({ ...section, lines: planLines(section.lines.join('\n')) });
+    const lines = planLines(section.raw.join('\n'));
+    result.sections.push({ ...section, lines, raw: lines.length ? section.raw : [] });
   }
   if (sawPhase || loose.length) {
     result.pdca = { P: [...phases.P, ...loose], D: phases.D, C: phases.C, A: phases.A };
@@ -248,7 +255,7 @@ export function importedFields(imported: ImportedPlan, template: PlanTemplate, b
     );
     if (!found) continue;
     if (!found.lines.length) delete fields[section.key];
-    else fields[section.key] = section.list ? [...found.lines] : found.lines.join('\n');
+    else fields[section.key] = section.list ? [...found.raw] : found.raw.join('\n');
   }
   return fields;
 }

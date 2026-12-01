@@ -77,8 +77,19 @@ function isPlainIdea(idea: string): boolean {
   return !/^(?:#|>|`{3}|~{3})/.test(idea) && !LINE_MARKER.test(idea) && idea !== FRAME_EMPTY_TEXT;
 }
 
-/** Largest plan file "Nhập .md" takes, in characters (the browser checks bytes, which are never fewer). */
-export const PLAN_IMPORT_MAX_CHARS = 200_000;
+/**
+ * Largest plan file "Nhập .md" takes, in characters (the browser checks bytes, which are never fewer). It
+ * only guards the request: what the importer reads has its own limits, and the "Nhật ký" and "Lịch sử
+ * phiên bản" of an export, which it ignores, can be long.
+ */
+export const PLAN_IMPORT_MAX_CHARS = 5_000_000;
+
+/** Said when a file is over that size (the browser checks before sending, the server again). */
+export const PLAN_IMPORT_TOO_LARGE =
+  'File lớn hơn 5 MB nên không nhập được. Bản Xuất .md của một plan thường nhỏ hơn nhiều: kiểm tra lại đây có đúng file plan không.';
+
+/** Longest PDCA item: what a proposal row can bring in, so it is also what "Nhập .md" reads and can be edited. */
+export const PLAN_ITEM_MAX_CHARS = 3000;
 
 /** Content of the frame sections by section key; a `list` section holds an array. */
 export type PlanFields = Record<string, string | string[]>;

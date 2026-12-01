@@ -3,6 +3,8 @@ import {
   FRAME_SECTIONS,
   PDCA_PHASES,
   PHASE_NAMES,
+  PLAN_IMPORT_MAX_CHARS,
+  PLAN_IMPORT_TOO_LARGE,
   formatDayMonth,
   planLines,
   planMarkdown,
@@ -426,6 +428,7 @@ export class TasksPlanService {
     if (this.running.has(taskId)) {
       throw new TaskError('Planner đang đọc nhật ký của task này. Chờ Planner xong rồi nhập file.', 400);
     }
+    if (markdown.length > PLAN_IMPORT_MAX_CHARS) throw new TaskError(PLAN_IMPORT_TOO_LARGE, 400);
     const imported = parsePlanMarkdown(markdown);
     if (!imported.sections.length && !imported.pdca) throw new TaskError(IMPORT_EMPTY, 400);
     const tooBig = importLimitError(imported);

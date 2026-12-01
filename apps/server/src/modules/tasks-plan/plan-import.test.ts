@@ -1,5 +1,6 @@
 import {
   FRAME_EMPTY_TEXT,
+  frameLines,
   planMarkdown,
   type Pdca,
   type PlanFields,
@@ -183,6 +184,16 @@ describe('parsePlanMarkdown', () => {
     );
   });
 
+  it('keeps the lines of a frame section as the file has them, and counts its ideas without the markers', () => {
+    const imported = parsePlanMarkdown('## Mục tiêu cải thiện\n- - x\n- + 20% doanh thu\n1. ý ba\n');
+    const target = imported.sections[0];
+    expect(target?.raw).toEqual(['- - x', '- + 20% doanh thu', '1. ý ba']);
+    expect(target?.lines).toEqual(['- x', '+ 20% doanh thu', 'ý ba']);
+    // The stored value is read back once: the second marker is part of the idea.
+    const fields = importedFields(imported, 'problem', {});
+    expect(frameLines(fields.target)).toEqual(['- x', '+ 20% doanh thu', 'ý ba']);
+  });
+
   it('keeps a heading deeper than its section inside that section', () => {
     const imported = parsePlanMarkdown(
       [
@@ -337,7 +348,15 @@ describe('the export read back', () => {
         purpose: '# giống tiêu đề',
         beneficiary: '> giống trích dẫn',
         outcome: '```giống hàng rào',
-        criteria: ['Ý một', '# ý hai', '> ý ba', '-5 độ so với hôm qua', '1.5s nhanh hơn'],
+        criteria: [
+          'Ý một',
+          '# ý hai',
+          '> ý ba',
+          '-5 độ so với hôm qua',
+          '- - dấu kép',
+          '- + 20% doanh thu',
+          '1.5s nhanh hơn',
+        ],
       },
       { P: tricky, D: [item('8', 'Pha Do', 'todo')], C: [], A: [item('9', '## giống mục', 'todo')] },
     );
@@ -356,6 +375,41 @@ describe('the export read back', () => {
       { P: [], D: tricky, C: [], A: [] },
     );
     expect(roundTrip('Pha Do team', problem)).toEqual({ same: true, template: 'problem' });
+  });
+
+  it('is the plan it came from with a lone idea that starts with a marker', () => {
+    const task = taskOf(
+      'purpose',
+      { purpose: '- + 20% doanh thu', outcome: '- - x', beneficiary: '+ 1 người' },
+      { P: [], D: [], C: [], A: [] },
+    );
+    expect(roundTrip('G', task)).toEqual({ same: true, template: 'purpose' });
+  });
+
+  it('is the plan it came from with 300 long daily logs and 400 versions', () => {
+    const task = taskOf(
+      'problem',
+      { problem: 'Chậm', causes: ['A', 'B'] },
+      { P: [item('1', 'Đo', 'todo')], D: [], C: [], A: [] },
+    );
+    const plan = task.plan;
+    if (!plan) throw new Error('no plan');
+    plan.logs = Array.from({ length: 300 }, (_, index) => ({
+      id: `l${index}`,
+      date: '2026-11-19',
+      text: `${'nhật ký dài '.repeat(500)}${index}`,
+      by: null,
+      changes: ['+ Do: x'],
+    }));
+    plan.history = Array.from({ length: 400 }, (_, index) => ({
+      version: index + 1,
+      at: '2026-11-19T10:00:00.000Z',
+      who: 'Bạn',
+      label: `Sửa mục ${index}`,
+      canUndo: false,
+    }));
+    expect(planMarkdown('G', task).length).toBeGreaterThan(200_000);
+    expect(roundTrip('G', task)).toEqual({ same: true, template: 'problem' });
   });
 
   it('is the plan it came from with 55 causes and long items', () => {
