@@ -1,4 +1,5 @@
 import { act, render, waitFor } from '@testing-library/react';
+import type * as Realtime from '../../lib/realtime';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { stubApi } from '../../test/api-stub';
@@ -6,7 +7,7 @@ import { MeetingsPage } from './MeetingsPage';
 
 const hook = vi.hoisted(() => ({ reconnects: [] as (() => void)[] }));
 vi.mock('../../lib/realtime', async (original) => ({
-  ...(await original<typeof import('../../lib/realtime')>()),
+  ...(await original<typeof Realtime>()),
   useReconnect: (handler: () => void) => {
     hook.reconnects.push(handler);
   },
