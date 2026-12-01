@@ -1,20 +1,21 @@
 import path from 'node:path';
 import type { OwnRun, ServerEvent } from '@dev-cockpit/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { query } from '@anthropic-ai/claude-agent-sdk';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createApp, type App } from '../../app.js';
+import { ClaudeAgentSdkClient } from '../../llm/claude-agent-sdk.client.js';
 import { DemoLlmClient } from '../../llm/demo-llm.client.js';
-import { LlmError } from '../../llm/llm-client.js';
+import { LlmError, type LlmClient } from '../../llm/llm-client.js';
 import { makeTempHome } from '../../test/temp-home.js';
 import { AgentDisabledError, AgentRunError, ClaudeOffError, type AgentJob } from './agent-runner.js';
 
 const temp = makeTempHome();
 const apps: App[] = [];
 
-async function start(
-  options: { llm?: DemoLlmClient; demo?: boolean; home?: string; offline?: boolean } = {},
-) {
+async function start(options: { llm?: LlmClient; demo?: boolean; home?: string; offline?: boolean } = {}) {
   const llm = options.llm ?? new DemoLlmClient();
+  const demoLlm = llm as DemoLlmClient;
   const app = await createApp({
     config: {
       port: 4000,
@@ -26,7 +27,7 @@ async function start(
     llm: options.demo ? undefined : llm,
   });
   apps.push(app);
-  return { app, llm };
+  return { app, llm: demoLlm };
 }
 
 afterEach(async () => {
@@ -138,6 +139,28 @@ describe('AgentRunner', () => {
     expect(error).toBeInstanceOf(AgentRunError);
     expect((error as AgentRunError).message).toBe('Chưa đăng nhập Claude Code');
     expect(app.ownRuns.list()[0]).toMatchObject({ status: 'failed', error: 'Chưa đăng nhập Claude Code' });
+  });
+
+  it('marks the run failed when an agent never answers, instead of leaving it running', async () => {
+    const hanging = (() =>
+      (async function* () {
+        await new Promise<never>(() => undefined);
+      })()) as unknown as typeof query;
+    const { app } = await start({ llm: new ClaudeAgentSdkClient({ query: hanging, timeoutMs: 60_000 }) });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const outcome = app.agents.run(job).catch((caught: unknown) => caught);
+    await vi.advanceTimersByTimeAsync(60_000);
+    const error = await outcome;
+    vi.useRealTimers();
+
+    expect(error).toBeInstanceOf(AgentRunError);
+    expect((error as AgentRunError).message).toBe('Agent không trả lời sau 1 phút');
+    expect(app.ownRuns.list()[0]).toMatchObject({
+      status: 'failed',
+      error: 'Agent không trả lời sau 1 phút',
+    });
+    expect(app.ownRuns.list().filter((run) => run.status === 'running')).toEqual([]);
   });
 
   it('marks the run failed when the answer does not match the schema', async () => {

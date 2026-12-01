@@ -6,14 +6,53 @@ import { LlmError, type LlmClient, type LlmRequest, type LlmResult } from './llm
 const MAX_TURNS_PLAIN = 6;
 const MAX_TURNS_WITH_TOOLS = 60;
 
+/** A request that has not answered after this long is given up: the run fails and nothing stays marked as running. */
+export const REQUEST_TIMEOUT_MS = 20 * 60_000;
+
+export interface ClaudeAgentSdkOptions {
+  /** How long one request may take; tests shorten it. */
+  timeoutMs?: number;
+  /** The SDK's `query`; tests pass a fake. */
+  query?: typeof query;
+}
+
 /**
  * Calls Claude through the Claude Agent SDK, which runs Claude Code under the user's existing
  * sign-in. No API key is read or stored by the dashboard.
  */
 export class ClaudeAgentSdkClient implements LlmClient {
+  private readonly timeoutMs: number;
+  private readonly query: typeof query;
+
+  constructor(options: ClaudeAgentSdkOptions = {}) {
+    this.timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
+    this.query = options.query ?? query;
+  }
+
+  /** Asks Claude; gives up after the timeout, stopping the agent so it does not go on in the background. */
   async complete(request: LlmRequest): Promise<LlmResult> {
+    const controller = new AbortController();
+    let timer: NodeJS.Timeout | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new LlmError(`Agent không trả lời sau ${Math.round(this.timeoutMs / 60_000)} phút`));
+      }, this.timeoutMs);
+    });
+    const answer = this.ask(request, controller);
+    // After a timeout the aborted request may still fail; nobody is waiting for it any more.
+    answer.catch(() => undefined);
+    try {
+      return await Promise.race([answer, timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async ask(request: LlmRequest, controller: AbortController): Promise<LlmResult> {
     const tools = [...(request.tools ?? [])];
     const options: Options = {
+      abortController: controller,
       model: request.model,
       effort: request.effort,
       systemPrompt: request.system,
@@ -34,7 +73,7 @@ export class ClaudeAgentSdkClient implements LlmClient {
     };
 
     let contextTokens = 0;
-    for await (const message of query({ prompt: request.prompt, options })) {
+    for await (const message of this.query({ prompt: request.prompt, options })) {
       if (message.type === 'assistant' && message.parent_tool_use_id === null) {
         const usage = message.message.usage;
         contextTokens =
