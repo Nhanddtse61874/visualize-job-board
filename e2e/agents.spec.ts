@@ -60,9 +60,9 @@ test.describe('demo data', () => {
     }
     const kpis = page.getByRole('region', { name: 'Chỉ số' });
     await expect(kpis.locator('> div')).toHaveText([
-      'Lần chạy đang mở7',
+      'Lần chạy đang mở6',
       'Phase đang chạy3',
-      'Chờ bạn xác nhận3',
+      'Chờ bạn xác nhận2',
       'Phase lỗi1',
       'Token hôm nay2.41M',
       'Chi phí hôm nay$15.52',
@@ -70,7 +70,7 @@ test.describe('demo data', () => {
 
     // Run list: first page of five groups.
     const runs = runsSection(page);
-    await expect(runs.getByRole('heading', { level: 2 })).toHaveText('Lần chạy · 21');
+    await expect(runs.getByRole('heading', { level: 2 })).toHaveText('Lần chạy · 19');
     await expect(
       runs.getByText(
         'Mỗi lần chạy đặt tên theo công việc (ticket Jira, đánh giá grade, log họp) · ticket lớn gom các sub-task bên dưới, mỗi sub-task là 1 lần chạy riêng',
@@ -104,7 +104,7 @@ test.describe('demo data', () => {
     await expect(runRow(page, /PROJ-151 · Cập nhật tài liệu deploy/)).toHaveText(
       '20/11TaskPROJ-151 · Cập nhật tài liệu deployClaude Code xong · chờ bạn duyệt$0.48',
     );
-    await expect(runs.getByText('Hiển thị 1–5 / 15')).toBeVisible();
+    await expect(runs.getByText('Hiển thị 1–5 / 13')).toBeVisible();
     await expect(runs.getByRole('button', { name: /^Trang \d$/ })).toHaveCount(3);
 
     // Phase graph of the selected run (PROJ-142, Develop running).
@@ -221,22 +221,15 @@ test.describe('demo data', () => {
     await expect(panel.getByRole('tab')).toHaveCount(0);
   });
 
-  test('PLAN runs say that their proposal waits, was dropped or was replaced', async ({ page }) => {
+  test('a PLAN run whose proposal was replaced says so', async ({ page }) => {
     await page.goto(`${demo.url}/agents`);
     const runs = runsSection(page);
-    await runs.getByLabel('Tìm').fill('Onboarding');
-    const waiting = runRow(page, /PLAN · Onboarding 2 bạn mới tháng 12 · đề xuất từ nhật ký 20[/]11/);
-    await expect(waiting).toContainText('Planner xong · chờ bạn duyệt');
-    await waiting.click();
-    const panel = sessionPanel(page);
-    await expect(panel.getByText('Đề xuất của agent đang chờ bạn duyệt ở Việc cá nhân')).toBeVisible();
-    await expect(panel.getByRole('button', { name: 'Duyệt kết quả' })).toHaveCount(0);
-    await expect(flowSection(page).getByText('Chờ bạn duyệt', { exact: true })).toBeVisible();
-
-    await runRow(page, /đề xuất từ nhật ký 18[/]11/).click();
-    await expect(flowSection(page).getByText('Bạn đã bỏ đề xuất')).toBeVisible();
-    await runs.getByLabel('Tìm').fill('Chuẩn hóa quy trình code review');
-    await runRow(page, /đề xuất từ nhật ký 17[/]11/).click();
+    await runs.getByLabel('Tìm').fill('lobby dưới 1 giây');
+    await expect(runRow(page, /đề xuất từ nhật ký 19[/]11/)).toHaveCount(2);
+    // Newest first: the applied run (v14), then the one it replaced.
+    await runRow(page, /đề xuất từ nhật ký 19[/]11/)
+      .nth(1)
+      .click();
     await expect(flowSection(page).getByText('Đề xuất đã được thay')).toBeVisible();
   });
 
@@ -291,7 +284,7 @@ test.describe('demo data', () => {
     await expect(runRow(page, /PROJ-151/)).toContainText('Hoàn tất');
     await expect(panel.getByRole('button', { name: 'Duyệt kết quả' })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Chỉ số' }).locator('> div').nth(2)).toHaveText(
-      'Chờ bạn xác nhận2',
+      'Chờ bạn xác nhận1',
     );
     await expect(timeline(page).getByRole('listitem').last()).toHaveText('✓END Chưa có PR.');
   });
@@ -407,17 +400,17 @@ test.describe('demo data', () => {
 
     // Pagination.
     await runs.getByRole('button', { name: 'Trang 2' }).click();
-    await expect(runs.getByText('Hiển thị 6–10 / 15')).toBeVisible();
+    await expect(runs.getByText('Hiển thị 6–10 / 13')).toBeVisible();
+    await expect(runRow(page, /LOG · Log họp · Design review màn hình kết quả/)).toBeVisible();
     await expect(runRow(page, /GRADE · Đánh giá grade roles FY2026_2nd · lần #3/)).toBeVisible();
     await runs.getByRole('button', { name: 'Trang sau' }).click();
-    await expect(runs.getByText('Hiển thị 11–15 / 15')).toBeVisible();
-    await expect(runRow(page, /LOG · Log họp · Design review màn hình kết quả/)).toBeVisible();
+    await expect(runs.getByText('Hiển thị 11–13 / 13')).toBeVisible();
     await expect(runRow(page, /PROJ-120 · Lobby realtime cơ bản/)).toContainText('28/10');
     await expect(runs.getByRole('button', { name: 'Trang 3' })).toHaveAttribute('aria-current', 'page');
 
     // Sorting flips the whole list and goes back to the first page.
     await runs.getByLabel('Sắp xếp').selectOption('asc');
-    await expect(runs.getByText('Hiển thị 1–5 / 15')).toBeVisible();
+    await expect(runs.getByText('Hiển thị 1–5 / 13')).toBeVisible();
     await expect(runRow(page, /PROJ-120 · Lobby realtime cơ bản/)).toBeVisible();
     await expect(runRow(page, /PROJ-142 · Refactor lobby socket handlers/)).toHaveCount(0);
     await runs.getByLabel('Sắp xếp').selectOption('desc');
@@ -450,19 +443,19 @@ test.describe('demo data', () => {
 
     await runs.getByRole('button', { name: '7 ngày' }).click();
     await expect(runs.getByLabel('Từ ngày')).toHaveValue('2026-11-14');
-    await expect(runs.getByText('Hiển thị 1–5 / 12')).toBeVisible();
+    await expect(runs.getByText('Hiển thị 1–5 / 10')).toBeVisible();
 
     await runs.getByRole('button', { name: 'Tháng này' }).click();
     await expect(runs.getByLabel('Từ ngày')).toHaveValue('2026-11-01');
     await expect(runs.getByLabel('Đến ngày')).toHaveValue('2026-11-30');
-    await expect(runs.getByText('Hiển thị 1–5 / 14')).toBeVisible();
+    await expect(runs.getByText('Hiển thị 1–5 / 12')).toBeVisible();
 
     await runs.getByLabel('Đến ngày').fill('2026-11-05');
     await expect(runRow(page, /PROJ-125 · Lỗi hiển thị vai trò khi reload/)).toContainText('03/11');
     await expect(runs.getByRole('button', { name: /^Xem session Team Lead/ })).toHaveCount(0);
 
     await runs.getByRole('button', { name: 'Tất cả' }).click();
-    await expect(runs.getByText('Hiển thị 1–5 / 15')).toBeVisible();
+    await expect(runs.getByText('Hiển thị 1–5 / 13')).toBeVisible();
   });
 
   test('sending a message appends it to the chat of the selected phase', async ({ page }) => {

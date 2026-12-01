@@ -853,20 +853,18 @@ describe('demo mode', () => {
       'r4',
       'r12',
       'cc1',
-      'pl3',
       'as1',
       'r5',
       'pl1',
+      'pl3',
       'pl2',
       'r6',
-      'pl4',
-      'pl5',
       'r7',
       'r8',
       'r9',
       'r10',
     ]);
-    expect(overview.summary).toEqual({ openRuns: 7, runningPhases: 3, waitingPhases: 3, failedPhases: 1 });
+    expect(overview.summary).toEqual({ openRuns: 6, runningPhases: 3, waitingPhases: 2, failedPhases: 1 });
     expect(overview.today).toEqual({ tokens: 2_410_000, costUsd: 15.52 });
     expect(overview.roster.map((role) => `${role.name} · ${role.model}`)).toEqual([
       'Team Lead · Opus 5.5',
@@ -888,8 +886,6 @@ describe('demo mode', () => {
       'Design · đang chạy',
       'Develop · đang chạy',
       'Claude Code xong · chờ bạn duyệt',
-      'Planner xong · chờ bạn duyệt',
-      'Hoàn tất',
       'Hoàn tất',
       'Hoàn tất',
       'Hoàn tất',
@@ -908,7 +904,6 @@ describe('demo mode', () => {
       ['PROJ-148 · Design', 'running'],
       ['PROJ-154 · Develop', 'running'],
       ['PROJ-151 · Claude Code', 'waiting'],
-      ['Onboarding 2 bạn mới tháng 12 · Planner', 'waiting'],
     ]);
   });
 
@@ -1377,7 +1372,7 @@ describe('review of a stopped session', () => {
     expect(approved.statusCode).toBe(200);
     const overview = approved.json() as AgentRunsOverview;
     expect(overview.runs.find((run) => run.id === 'cc1')?.phases[0]?.st).toBe('done');
-    expect(overview.summary.waitingPhases).toBe(2);
+    expect(overview.summary.waitingPhases).toBe(1);
   });
 
   it('leaves the proposal of a dashboard agent to its own screen', async () => {

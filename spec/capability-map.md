@@ -21,7 +21,8 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 
 | Trong design | Trong app | Lý do |
 |---|---|---|
-| Phase dừng là "Hoàn tất" ngay. Chỉ bàn giao AIDD mới "chờ bạn". | Phase cuối của lần chạy và session "Giao cho agent" dừng mà bạn chưa chấp nhận là "Chờ bạn", có nút "Duyệt kết quả" (chỉ ghi trên dashboard); lần chạy PLAN/GRADE có đề xuất chưa xử lý cũng "Chờ bạn" (chỉ trên dữ liệu thật: canvas Việc cá nhân và Grade không bắt đầu với đề xuất nào nên demo không có mẫu này). Bản sao canvas trong `design/prototype/` (Agents, Main, Jira) đã cập nhật ngày 01/12/2026. | Bạn yêu cầu (KAN-26, KAN-29, 01/12/2026) |
+| Phase dừng là "Hoàn tất" ngay. Chỉ bàn giao AIDD mới "chờ bạn". | Phase cuối của lần chạy và session "Giao cho agent" dừng mà bạn chưa chấp nhận là "Chờ bạn", có nút "Duyệt kết quả" (chỉ ghi trên dashboard); lần chạy PLAN/GRADE có đề xuất chưa xử lý cũng "Chờ bạn". Bản sao canvas trong `design/prototype/` (Agents, Main, Jira) đã cập nhật ngày 01/12/2026. | Bạn yêu cầu (KAN-26, KAN-29, 01/12/2026) |
+| Lần chạy PLAN/GRADE có đề xuất đang chờ: "Chờ bạn", END "Chờ bạn duyệt" | Trạng thái này chỉ hiện trên dữ liệu thật, không có mẫu trong design hay demo | Không canvas nào (Việc cá nhân, Grade) bắt đầu với một đề xuất của Planner hay Supervisor đang chờ, nên mẫu sẽ không bao giờ xử lý được (bạn yêu cầu 01/12/2026, KAN-29) |
 | Thông báo "Kênh: Claude app" và chữ "desktop · Claude app" ở sơ đồ luồng | Bỏ kênh này; sơ đồ ghi "desktop" | Bạn yêu cầu bỏ |
 | Jira "REST · polling 2 phút", "REST API · …" | "MCP · polling 2 phút", "MCP Atlassian · …" | Jira đi qua MCP |
 | Lịch Teams "Graph · calendarView", "Microsoft Graph · /me/calendarView · …" và cảnh báo quyền Calendars.Read | "Outlook · trên máy", bỏ cảnh báo quyền | Lịch đọc từ Outlook |

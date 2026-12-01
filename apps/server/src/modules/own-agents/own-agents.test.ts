@@ -213,16 +213,14 @@ describe('own runs', () => {
     const { app } = await start({ demo: true });
     const list = app.ownRuns.list();
     expect(list.map((run) => [run.key, run.agent])).toEqual([
-      ['PLAN', 'planner'],
       ['ASSIST', 'assistant'],
       ['PLAN', 'planner'],
       ['PLAN', 'planner'],
+      ['PLAN', 'planner'],
       ['GRADE', 'supervisor'],
-      ['PLAN', 'planner'],
-      ['PLAN', 'planner'],
       ['LOG', 'scribe'],
     ]);
-    expect(list.filter((run) => run.status === 'waiting').map((run) => run.id)).toEqual(['pl3']);
+    expect(list.find((run) => run.id === 'pl3')?.end).toBe('Đề xuất đã được thay');
     expect(list.find((run) => run.key === 'GRADE')).toMatchObject({
       costUsd: 9.4,
       tokens: 880_000,
