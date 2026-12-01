@@ -188,7 +188,9 @@ describe('demo mode', () => {
     const roots = await app.server.inject({ method: 'GET', url: '/api/folders/roots' });
     expect(roots.json()).toEqual(['~/', 'C:/', 'E:/']);
     const made = await create(app, { parent: '~/dev-cockpit/', name: 'x' });
-    expect(made.json()).toEqual((await list(app, '~/dev-cockpit/')).json());
+    expect(made.json()).toEqual({ path: '~/dev-cockpit/x/', parent: '~/dev-cockpit/', folders: [] });
+    // The folder lasts in memory, as in the prototype, and is listed next to the sample ones.
+    expect(await names('~/dev-cockpit/')).toEqual(['exports', 'logs', 'x']);
     expect((await list(app, '~/nope/')).statusCode).toBe(404);
     expect(existsSync(home)).toBe(false);
   });

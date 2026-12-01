@@ -1,6 +1,6 @@
 import type { FolderListing } from '@dev-cockpit/shared';
 import { FolderError } from '../../storage/folder-path.js';
-import type { FolderBrowser } from './folders.service.js';
+import { isValidFolderName, type FolderBrowser } from './folders.service.js';
 
 /** "Chọn thư mục" exactly as drawn in design/prototype/Settings.dc.html. */
 export const DEMO_FOLDER_ROOTS = ['~/', 'C:/', 'E:/'];
@@ -22,8 +22,17 @@ const asFolder = (input: string): string => {
 const parentOf = (folder: string): string | null =>
   DEMO_FOLDER_ROOTS.includes(folder) ? null : folder.replace(/[^/]+\/$/, '');
 
-/** Demo mode: the sample folders of the design; nothing is read from or written to disk. */
+/**
+ * Demo mode: the sample folders of the design; nothing is read from or written to disk. Folders made in
+ * the picker live in memory only, as in the prototype, and last until the server stops.
+ */
 export class DemoFolderBrowser implements FolderBrowser {
+  private readonly made = new Map<string, string[]>();
+
+  private childrenOf(folder: string): string[] {
+    return [...(DEMO_FOLDERS[folder] ?? []), ...(this.made.get(folder) ?? [])];
+  }
+
   async roots(): Promise<string[]> {
     return DEMO_FOLDER_ROOTS;
   }
@@ -34,17 +43,23 @@ export class DemoFolderBrowser implements FolderBrowser {
     const known =
       folder in DEMO_FOLDERS ||
       DEMO_FOLDER_ROOTS.includes(folder) ||
-      (parent !== null && (DEMO_FOLDERS[parent] ?? []).includes(folder.slice(parent.length, -1)));
+      (parent !== null && this.childrenOf(parent).includes(folder.slice(parent.length, -1)));
     if (!known) throw new FolderError('Không tìm thấy thư mục', 404);
     return {
       path: folder,
       parent,
-      folders: (DEMO_FOLDERS[folder] ?? []).map((name) => ({ name, path: `${folder}${name}/` })),
+      folders: this.childrenOf(folder).map((name) => ({ name, path: `${folder}${name}/` })),
     };
   }
 
-  /** Like every other action of demo mode, creating a folder does nothing. */
-  async create(parent: string): Promise<FolderListing> {
-    return this.list(parent);
+  /** Adds the folder in memory and opens it, as "+ Tạo thư mục" does in the prototype. */
+  async create(parentInput: string, name: string): Promise<FolderListing> {
+    const parent = (await this.list(parentInput)).path;
+    const trimmed = name.trim();
+    if (!isValidFolderName(trimmed)) throw new FolderError('Tên thư mục không hợp lệ');
+    if (!this.childrenOf(parent).includes(trimmed)) {
+      this.made.set(parent, [...(this.made.get(parent) ?? []), trimmed]);
+    }
+    return this.list(`${parent}${trimmed}/`);
   }
 }

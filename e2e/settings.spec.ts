@@ -121,6 +121,22 @@ test.describe('demo folder picker', () => {
     await expect(storageRow(page, 'Thư mục logs').getByText('~/dev-cockpit/logs/')).toBeVisible();
   });
 
+  test('"+ Tạo thư mục" adds the folder in memory and opens it, as in the prototype', async ({ page }) => {
+    await page.goto(`${demo.url}/settings`);
+    await storageRow(page, 'Thư mục logs').getByRole('button', { name: 'Đổi thư mục' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Thư mục logs' });
+    // Made in a sample folder of its own: the demo server keeps it until it stops.
+    await dialog.getByRole('button', { name: 'note', exact: true }).click();
+    await dialog.getByRole('textbox', { name: 'Tên thư mục mới' }).fill('mới');
+    await dialog.getByRole('button', { name: '+ Tạo thư mục' }).click();
+    await expect(dialog.getByRole('textbox', { name: 'Đường dẫn thư mục' })).toHaveValue(
+      '~/dev-cockpit/logs/note/mới/',
+    );
+    await expect(dialog.getByText('Không có thư mục con')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Lên thư mục cha' }).click();
+    await expect(dialog.getByRole('button', { name: 'mới', exact: true })).toBeVisible();
+  });
+
   test('"+ Thêm team" opens the picker above the module popup; Esc closes only the picker', async ({
     page,
   }) => {
