@@ -186,6 +186,63 @@ describe('links that cannot be followed', () => {
   });
 });
 
+describe('a read that never comes back', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('is not started again while the earlier one still hangs, and is after it ended', async () => {
+    vi.useFakeTimers();
+    const dir = temp.create();
+    let end: (entries: never[]) => void = () => undefined;
+    const readFolder = vi.fn(
+      () =>
+        new Promise<never[]>((resolve) => {
+          end = resolve;
+        }),
+    );
+    const browser = new DiskFolderBrowser({ defaultDir: dir, fs: { readFolder } });
+
+    const first = browser.list(dir);
+    const refused = expect(first).rejects.toThrow('Thư mục không phản hồi');
+    await vi.advanceTimersByTimeAsync(5000);
+    await refused;
+    expect(readFolder).toHaveBeenCalledTimes(1);
+
+    // Opening it again does not take another thread: it is refused at once.
+    for (let i = 0; i < 6; i++) await expect(browser.list(dir)).rejects.toThrow('Thư mục không phản hồi');
+    expect(readFolder).toHaveBeenCalledTimes(1);
+
+    // Another folder is not affected.
+    const other = path.join(dir, 'other');
+    readFolder.mockImplementationOnce(() => Promise.resolve([]));
+    await expect(browser.list(other)).resolves.toMatchObject({ folders: [] });
+
+    // Once the hung read ends, the folder can be opened again.
+    end([]);
+    await vi.advanceTimersByTimeAsync(0);
+    readFolder.mockImplementationOnce(() => Promise.resolve([]));
+    await expect(browser.list(dir)).resolves.toMatchObject({ folders: [] });
+    expect(readFolder).toHaveBeenCalledTimes(3);
+  });
+
+  it('is also kept for the checks of link entries', async () => {
+    vi.useFakeTimers();
+    const dir = temp.create();
+    const link = { name: 'l', isDirectory: () => false, isFile: () => false, isSymbolicLink: () => false };
+    const canOpenFolder = vi.fn(() => new Promise<boolean>(() => undefined));
+    const readFolder = vi.fn(() => Promise.resolve([link] as never[]));
+    const browser = new DiskFolderBrowser({ defaultDir: dir, fs: { readFolder, canOpenFolder } });
+
+    const first = browser.list(dir);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect((await first).folders).toEqual([]);
+    const second = browser.list(dir);
+    await vi.advanceTimersByTimeAsync(0);
+    expect((await second).folders).toEqual([]);
+    // The entry is left out at once the second time: its earlier check still hangs.
+    expect(canOpenFolder).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe.runIf(process.platform === 'win32')('drives', () => {
   it('does not probe a drive again while its earlier probe has not answered', async () => {
     const at = { now: new Date(2030, 0, 1) };

@@ -59,6 +59,8 @@ const MAX_LINK_HOPS = 8;
 
 /** The OS calls behind link entries and drives, replaceable in tests. */
 export interface DiskAccess {
+  /** The entries of a folder. */
+  readFolder(folder: string): Promise<Dirent[]>;
   readlink(link: string): Promise<string>;
   /** True when the folder can be opened (a link is followed). */
   canOpenFolder(folder: string): Promise<boolean>;
@@ -67,6 +69,7 @@ export interface DiskAccess {
 }
 
 const REAL_DISK: DiskAccess = {
+  readFolder: (folder) => readdir(folder, { withFileTypes: true }),
   readlink: (link) => readlink(link),
   canOpenFolder: async (folder) => {
     const handle = await opendir(folder);
@@ -93,6 +96,12 @@ export class DiskFolderBrowser implements FolderBrowser {
   private rootsProbe: Promise<string[]> | null = null;
   /** Drive letters whose last probe has not answered yet: a stuck drive is not probed again. */
   private readonly pendingDrives = new Set<string>();
+  /**
+   * Reads (`dir:`, `open:`, `link:` + path) that were started and have not come back. Giving up on a
+   * dead drive stops the wait, not the read: it keeps one of the few threads the OS calls share, so the
+   * same read is not started again until it ends.
+   */
+  private readonly pendingReads = new Set<string>();
 
   constructor(
     private readonly options: {
@@ -141,11 +150,23 @@ export class DiskFolderBrowser implements FolderBrowser {
     }
   }
 
+  /** Runs one OS read with a timeout, refusing at once to start it again while an earlier one still hangs. */
+  private async guarded<T>(kind: string, target: string, start: () => Promise<T>): Promise<T> {
+    const resolved = path.resolve(target);
+    const key = `${kind}:${process.platform === 'win32' ? resolved.toLowerCase() : resolved}`;
+    if (this.pendingReads.has(key)) throw new FolderError('Thư mục không phản hồi');
+    this.pendingReads.add(key);
+    const work = start().finally(() => this.pendingReads.delete(key));
+    // When the timeout has already answered, a late failure of the read is nobody's to handle.
+    work.catch(() => undefined);
+    return withTimeout(work, READ_TIMEOUT_MS);
+  }
+
   async list(input?: string): Promise<FolderListing> {
     const dir = input === undefined ? path.resolve(this.options.defaultDir) : resolveFolderInput(input);
     let names: string[];
     try {
-      const entries = await withTimeout(readdir(dir, { withFileTypes: true }), READ_TIMEOUT_MS);
+      const entries = await this.guarded('dir', dir, () => this.disk.readFolder(dir));
       const checked = await Promise.all(entries.map((entry) => this.isFolder(dir, entry)));
       names = entries
         .filter((_, index) => checked[index])
@@ -177,7 +198,7 @@ export class DiskFolderBrowser implements FolderBrowser {
     try {
       if (entry.isSymbolicLink() && !(await this.staysOnThisMachine(full))) return false;
       // Legacy junctions of the home folder (Application Data, Cookies…) exist but refuse to open.
-      return await withTimeout(this.disk.canOpenFolder(full), READ_TIMEOUT_MS);
+      return await this.guarded('open', full, () => this.disk.canOpenFolder(full));
     } catch {
       return false;
     }
@@ -193,7 +214,7 @@ export class DiskFolderBrowser implements FolderBrowser {
     for (let hop = 0; hop < MAX_LINK_HOPS; hop++) {
       let target: string;
       try {
-        target = await withTimeout(this.disk.readlink(current), READ_TIMEOUT_MS);
+        target = await this.guarded('link', current, () => this.disk.readlink(current));
       } catch (error) {
         return (error as NodeJS.ErrnoException).code === 'EINVAL'; // not a link: the chain ends here
       }
