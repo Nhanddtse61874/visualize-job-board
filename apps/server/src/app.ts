@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
@@ -99,6 +100,9 @@ import { registerTasksPlanRoutes } from './modules/tasks-plan/tasks-plan.routes.
 import { TasksPlanService } from './modules/tasks-plan/tasks-plan.service.js';
 import { TasksPlanStore, tasksPlanMigrations } from './modules/tasks-plan/tasks-plan.store.js';
 import { seedDemoTeams } from './modules/teams/teams.demo.js';
+import { DemoFolderBrowser } from './modules/folders/folders.demo.js';
+import { registerFoldersRoutes } from './modules/folders/folders.routes.js';
+import { DiskFolderBrowser } from './modules/folders/folders.service.js';
 import { registerTeamsRoutes } from './modules/teams/teams.routes.js';
 import { TeamsService, teamsMigrations } from './modules/teams/teams.service.js';
 import { EventBus } from './realtime/event-bus.js';
@@ -275,6 +279,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   const settings = new SettingsService(kv, bus);
   const storage = new StorageService(paths, db, kv, bus, system);
   const teams = new TeamsService(db, bus, system);
+  const folders = config.demo ? new DemoFolderBrowser() : new DiskFolderBrowser({ defaultDir: os.homedir() });
 
   const logStore = config.demo
     ? new MemoryLogStore()
@@ -655,6 +660,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   registerSettingsRoutes(server, settings);
   registerStorageRoutes(server, storage);
   registerTeamsRoutes(server, teams, { clock, demo: config.demo });
+  registerFoldersRoutes(server, folders);
   registerLogsRoutes(server, logs, exportsService);
   server.get('/api/own-runs', async () => ownRuns.list());
   server.get('/api/prs', async () => prs.list());

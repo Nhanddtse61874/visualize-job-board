@@ -1,0 +1,165 @@
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { FolderListing } from '@dev-cockpit/shared';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createApp, type App } from '../../app.js';
+import { toDisplayPath } from '../../storage/display.js';
+import { makeTempHome } from '../../test/temp-home.js';
+import { DiskFolderBrowser, withTimeout } from './folders.service.js';
+
+const temp = makeTempHome();
+const apps: App[] = [];
+
+async function start(demo = false, home = temp.create()): Promise<App> {
+  const app = await createApp({
+    config: { port: 4000, home, demo },
+    system: { openTerminal: async () => undefined },
+  });
+  apps.push(app);
+  return app;
+}
+
+afterEach(async () => {
+  await Promise.all(apps.splice(0).map((app) => app.server.close()));
+  temp.cleanup();
+});
+
+const list = (app: App, folder?: string) =>
+  app.server.inject({
+    method: 'GET',
+    url: folder === undefined ? '/api/folders' : `/api/folders?path=${encodeURIComponent(folder)}`,
+  });
+const create = (app: App, payload: object) =>
+  app.server.inject({ method: 'POST', url: '/api/folders', payload });
+const asDir = (dir: string) => toDisplayPath(dir, { directory: true });
+
+describe('GET /api/folders', () => {
+  it('lists only the subfolders, sorted by name, as display paths', async () => {
+    const app = await start();
+    const dir = temp.create();
+    for (const name of ['b', 'A', '.hidden', '10', '9']) mkdirSync(path.join(dir, name));
+    writeFileSync(path.join(dir, 'c.txt'), 'x');
+    const response = await list(app, dir);
+    expect(response.statusCode).toBe(200);
+    const body = response.json<FolderListing>();
+    expect(body.folders.map((folder) => folder.name)).toEqual(['.hidden', '9', '10', 'A', 'b']);
+    expect(body.path).toBe(asDir(dir));
+    expect(body.parent).toBe(asDir(path.dirname(dir)));
+    expect(body.folders[0]?.path).toBe(asDir(path.join(dir, '.hidden')));
+  });
+
+  it('answers 404 for a missing folder and 400 for a file, a relative or a UNC path', async () => {
+    const app = await start();
+    const dir = temp.create();
+    writeFileSync(path.join(dir, 'f.txt'), 'x');
+    const missing = await list(app, path.join(dir, 'nope'));
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json()).toEqual({
+      error: { code: 'not_found', message: 'Không tìm thấy thư mục' },
+    });
+    const file = await list(app, path.join(dir, 'f.txt'));
+    expect(file.statusCode).toBe(400);
+    expect(file.json().error.message).toBe('Đây không phải thư mục');
+    expect((await list(app, 'work')).statusCode).toBe(400);
+    expect((await list(app, '\\\\server\\share')).statusCode).toBe(400);
+    const empty = await list(app, '');
+    expect(empty.statusCode).toBe(400);
+    expect(empty.json().error.code).toBe('invalid_request');
+  });
+
+  it('has no parent at the root of a drive', async () => {
+    const app = await start();
+    const response = await list(app, path.parse(temp.create()).root);
+    expect(response.statusCode).toBe(200);
+    expect(response.json<FolderListing>().parent).toBeNull();
+  });
+});
+
+describe('DiskFolderBrowser', () => {
+  it('opens the default folder when no path is given', async () => {
+    const dir = temp.create();
+    const listing = await new DiskFolderBrowser({ defaultDir: dir }).list();
+    expect(listing.path).toBe(asDir(dir));
+  });
+
+  it('offers the home folder and the drives of this machine', async () => {
+    const roots = await new DiskFolderBrowser({ defaultDir: os.homedir() }).roots();
+    expect(roots[0]).toBe('~/');
+    if (process.platform === 'win32')
+      expect(roots).toContain(`${path.parse(os.tmpdir()).root[0]!.toUpperCase()}:/`);
+    else expect(roots).toContain('/');
+  });
+
+  it('stops waiting for a folder that does not answer', async () => {
+    await expect(withTimeout(new Promise(() => undefined), 10)).rejects.toMatchObject({
+      statusCode: 400,
+      message: 'Thư mục không phản hồi',
+    });
+  });
+});
+
+describe('POST /api/folders', () => {
+  it('creates a subfolder and opens it', async () => {
+    const app = await start();
+    const dir = temp.create();
+    const response = await create(app, { parent: dir, name: 'Bản mới' });
+    expect(response.statusCode).toBe(200);
+    expect(existsSync(path.join(dir, 'Bản mới'))).toBe(true);
+    const body = response.json<FolderListing>();
+    expect(body.path).toBe(asDir(path.join(dir, 'Bản mới')));
+    expect(body.folders).toEqual([]);
+  });
+
+  it('refuses bad names and existing folders without touching the disk', async () => {
+    const app = await start();
+    const dir = temp.create();
+    for (const name of ['..', '.', 'a/b', 'a\\b', 'a:b', 'a*b', 'con', 'LPT1.txt', 'x.']) {
+      const response = await create(app, { parent: dir, name });
+      expect(response.statusCode, name).toBe(400);
+      expect(response.json().error.message).toBe('Tên thư mục không hợp lệ');
+    }
+    mkdirSync(path.join(dir, 'taken'));
+    const taken = await create(app, { parent: dir, name: 'taken' });
+    expect(taken.statusCode).toBe(400);
+    expect(taken.json().error.message).toBe('Đã có thư mục tên này');
+    expect(readdirSync(dir)).toEqual(['taken']);
+    const empty = await create(app, { parent: dir, name: '' });
+    expect(empty.statusCode).toBe(400);
+    expect(empty.json().error.code).toBe('invalid_request');
+  });
+
+  it('answers 404 when the parent folder is gone', async () => {
+    const app = await start();
+    const response = await create(app, { parent: path.join(temp.create(), 'gone'), name: 'x' });
+    expect(response.statusCode).toBe(404);
+  });
+});
+
+describe('demo mode', () => {
+  it('shows the sample folders of the design and writes nothing', async () => {
+    const home = path.join(temp.create(), 'never-created');
+    const app = await start(true, home);
+    const names = async (folder: string) =>
+      (await list(app, folder)).json<FolderListing>().folders.map((f) => f.name);
+    expect(await names('~/dev-cockpit/logs/')).toEqual([
+      '1on1',
+      'agent',
+      'grade',
+      'inbox',
+      'meeting',
+      'note',
+      'plan',
+      'sharing',
+      'tool',
+    ]);
+    expect(await names('~/.claude/plugins/')).toEqual(['aidd-game', 'aidd-platform']);
+    expect((await list(app)).json<FolderListing>().path).toBe('~/');
+    const roots = await app.server.inject({ method: 'GET', url: '/api/folders/roots' });
+    expect(roots.json()).toEqual(['~/', 'C:/', 'E:/']);
+    const made = await create(app, { parent: '~/dev-cockpit/', name: 'x' });
+    expect(made.json()).toEqual((await list(app, '~/dev-cockpit/')).json());
+    expect((await list(app, '~/nope/')).statusCode).toBe(404);
+    expect(existsSync(home)).toBe(false);
+  });
+});
