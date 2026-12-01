@@ -1,4 +1,9 @@
-import type { Meeting, MeetingDetail, MeetingsPage as MeetingsListPage } from '@dev-cockpit/shared';
+import {
+  DEFAULT_MEETING_SORT,
+  type Meeting,
+  type MeetingDetail,
+  type MeetingsPage as MeetingsListPage,
+} from '@dev-cockpit/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppInfo } from '../../app/AppInfo';
@@ -93,7 +98,8 @@ export function MeetingsPage() {
     asking: null,
     noting: null,
     noteText: '',
-    page: 0,
+    sort: DEFAULT_MEETING_SORT,
+    page: null,
     q: '',
     from: '',
     to: '',
@@ -115,12 +121,13 @@ export function MeetingsPage() {
   const selectedId = ui.selected ?? overview.data?.focusId ?? null;
 
   const listUrl = useMemo(() => {
-    const query = new URLSearchParams({ filter: ui.filter, page: String(ui.page), size: String(PAGE_SIZE) });
+    const query = new URLSearchParams({ filter: ui.filter, sort: ui.sort, size: String(PAGE_SIZE) });
+    if (ui.page !== null) query.set('page', String(ui.page));
     if (ui.q.trim()) query.set('q', ui.q.trim());
     if (ui.from) query.set('from', ui.from);
     if (ui.to) query.set('to', ui.to);
     return `/api/meetings?${query.toString()}`;
-  }, [ui.filter, ui.page, ui.q, ui.from, ui.to]);
+  }, [ui.filter, ui.sort, ui.page, ui.q, ui.from, ui.to]);
 
   const week = useMeetingsQuery<Meeting[]>(`/api/meetings/week?start=${weekStart}`);
   const list = useMeetingsQuery<MeetingsListPage>(listUrl);

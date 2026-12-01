@@ -52,10 +52,11 @@ describe('SortSelect', () => {
     const { rerender } = render(<SortSelect value="desc" options={DATE_ORDER_OPTIONS} onChange={onChange} />);
     const select = screen.getByLabelText(/Sắp xếp/);
     expect(select).toHaveValue('desc');
-    expect(within(select).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      'Mới nhất trước',
-      'Cũ nhất trước',
-    ]);
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Mới nhất trước', 'Cũ nhất trước']);
     expect(select).toHaveStyle({ height: '32px' });
     await user.selectOptions(select, 'asc');
     expect(onChange).toHaveBeenCalledWith('asc');

@@ -2,6 +2,7 @@ import { Fragment } from 'react';
 import { JumpNav, type JumpTarget } from '../../components/JumpNav';
 import { PageMain } from '../../components/PageMain';
 import { PagerButtons } from '../../components/Pager';
+import { SortSelect } from '../../components/SortSelect';
 import { Tabs } from '../../components/Tabs';
 import { css } from '../../lib/css';
 import type { MeetingsView } from './meetings.view';
@@ -295,6 +296,12 @@ export function MeetingsContent({ v }: { v: MeetingsView }) {
                   )}
                 />
               </label>
+              <SortSelect
+                value={v.sort.value}
+                options={v.sort.options}
+                onChange={v.sort.onChange}
+                size="regular"
+              />
               <label
                 style={css(
                   'display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #8A93A2',

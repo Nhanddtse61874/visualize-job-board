@@ -21,7 +21,12 @@ const SELECT = {
 };
 
 /** "Sắp xếp" of a paged list. Renders one inline item for the parent's flex row. */
-export function SortSelect<T extends string>({ value, options, onChange, size = 'compact' }: SortSelectProps<T>) {
+export function SortSelect<T extends string>({
+  value,
+  options,
+  onChange,
+  size = 'compact',
+}: SortSelectProps<T>) {
   return (
     <label style={css(LABEL[size])}>
       Sắp xếp

@@ -864,14 +864,23 @@ describe('demo mode', () => {
     const latest = await get<MeetingsPage>(app, '/api/meetings?sort=desc');
     expect(latest).toMatchObject({ page: 1, pages: 5, start: 4 });
     expect(ids(latest)).toEqual(['a10', 'a9', 'a8', 'a7', 'a6', 'a5', 'a4', 'a11']);
-    expect(ids(await get<MeetingsPage>(app, '/api/meetings?sort=desc&page=0'))).toEqual(['n4', 'n3', 'n2', 'n1']);
+    expect(ids(await get<MeetingsPage>(app, '/api/meetings?sort=desc&page=0'))).toEqual([
+      'n4',
+      'n3',
+      'n2',
+      'n1',
+    ]);
 
     const todo = await get<MeetingsPage>(app, '/api/meetings?filter=todo');
     expect(ids(todo)).toEqual(['a4', 'a6', 'a7']);
     const upcoming = await get<MeetingsPage>(app, '/api/meetings?filter=upcoming');
     expect(ids(upcoming)).toEqual(['a8', 'a9', 'a10', 'n1', 'n2', 'n3', 'n4']);
     expect(upcoming.page).toBe(0);
-    expect(await get<MeetingsPage>(app, '/api/meetings?filter=done')).toMatchObject({ total: 16, page: 1, start: 8 });
+    expect(await get<MeetingsPage>(app, '/api/meetings?filter=done')).toMatchObject({
+      total: 16,
+      page: 1,
+      start: 8,
+    });
     expect((await get<MeetingsPage>(app, '/api/meetings?q=SPRINT')).total).toBe(6);
     // The search also matches the kind label.
     expect((await get<MeetingsPage>(app, '/api/meetings?q=sharing')).total).toBe(3);

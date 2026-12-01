@@ -185,24 +185,25 @@ export class MeetingsService {
     this.advance();
     const needle = (query.q ?? '').trim().toLowerCase();
     const filter: MeetingFilter = query.filter ?? 'all';
-    const matching = this.periodMeetings()
-      .filter((meeting) => {
-        if (
-          needle &&
-          !meeting.title.toLowerCase().includes(needle) &&
-          !MEETING_KIND_LABELS[meeting.kind].toLowerCase().includes(needle)
-        ) {
-          return false;
-        }
-        if (query.from && meeting.date < query.from) return false;
-        if (query.to && meeting.date > query.to) return false;
-        return filter === 'all' || meetingFilterOf(meeting) === filter;
-      });
+    const matching = this.periodMeetings().filter((meeting) => {
+      if (
+        needle &&
+        !meeting.title.toLowerCase().includes(needle) &&
+        !MEETING_KIND_LABELS[meeting.kind].toLowerCase().includes(needle)
+      ) {
+        return false;
+      }
+      if (query.from && meeting.date < query.from) return false;
+      if (query.to && meeting.date > query.to) return false;
+      return filter === 'all' || meetingFilterOf(meeting) === filter;
+    });
     const sort = query.sort ?? DEFAULT_MEETING_SORT;
     const ordered = sort === 'desc' ? matching.reverse() : matching;
     // Opens at today: the first meeting of today or later (asc), of today or earlier (desc).
     const today = toIsoDate(this.deps.clock.now());
-    const found = ordered.findIndex((meeting) => (sort === 'asc' ? meeting.date >= today : meeting.date <= today));
+    const found = ordered.findIndex((meeting) =>
+      sort === 'asc' ? meeting.date >= today : meeting.date <= today,
+    );
     const size = query.size ?? DEFAULT_PAGE_SIZE;
     const window = pageAround(ordered.length, size, found < 0 ? ordered.length : found, query.page);
     return {

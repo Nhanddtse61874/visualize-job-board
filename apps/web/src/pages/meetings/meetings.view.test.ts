@@ -151,6 +151,8 @@ function build(
     list?: Meeting[];
     total?: number;
     page?: number;
+    pages?: number;
+    start?: number;
   } = {},
 ) {
   const act = actions();
@@ -163,7 +165,8 @@ function build(
     asking: null,
     noting: null,
     noteText: '',
-    page: 0,
+    sort: 'asc',
+    page: null,
     q: '',
     from: '',
     to: '',
@@ -173,7 +176,14 @@ function build(
   const data: MeetingsData = {
     overview,
     week: WEEK,
-    list: { items, total: options.total ?? 29, page: options.page ?? 0, size: 8 },
+    list: {
+      items,
+      total: options.total ?? 29,
+      page: options.page ?? 0,
+      pages: options.pages ?? Math.max(1, Math.ceil((options.total ?? 29) / 8)),
+      start: options.start ?? (options.page ?? 0) * 8,
+      size: 8,
+    },
     detail: options.detail === undefined ? { meeting: a4, log: null } : options.detail,
     now: NOW,
     ...options.data,
@@ -482,14 +492,21 @@ describe('list', () => {
       true,
     );
     v.pickFilter('done');
-    expect(act.setUi).toHaveBeenLastCalledWith({ filter: 'done', page: 0 });
+    expect(act.setUi).toHaveBeenLastCalledWith({ filter: 'done', page: null });
 
     expect([v.isSearching, v.resultInfo]).toEqual([true, 'Tìm thấy 6 cuộc họp · 16/11 → …']);
     expect(v.pg).toMatchObject({ show: false, info: 'Hiển thị 1–6 / 6' });
     expect(v.emptyList).toBe(false);
 
-    const paged = build({ page: 3 });
-    expect(paged.v.pg).toMatchObject({ show: true, page: 3, pages: 4, info: 'Hiển thị 25–29 / 29' });
+    const paged = build({ page: 3, pages: 4, start: 21 });
+    expect(paged.v.pg).toMatchObject({
+      show: true,
+      page: 3,
+      pages: 4,
+      start: 21,
+      end: 29,
+      info: 'Hiển thị 22–29 / 29',
+    });
     paged.v.goPage(1);
     expect(paged.act.setUi).toHaveBeenLastCalledWith({ page: 1 });
     expect([paged.v.isSearching, paged.v.resultInfo]).toEqual([false, 'Tìm thấy 29 cuộc họp']);
@@ -503,11 +520,11 @@ describe('list', () => {
   it('forwards typing in the search and date inputs', () => {
     const { v, act } = build();
     v.onQ({ target: { value: 'sprint' } } as ChangeEvent<HTMLInputElement>);
-    expect(act.setUi).toHaveBeenLastCalledWith({ q: 'sprint', page: 0 });
+    expect(act.setUi).toHaveBeenLastCalledWith({ q: 'sprint', page: null });
     v.onFrom({ target: { value: '2026-11-01' } } as ChangeEvent<HTMLInputElement>);
-    expect(act.setUi).toHaveBeenLastCalledWith({ from: '2026-11-01', page: 0 });
+    expect(act.setUi).toHaveBeenLastCalledWith({ from: '2026-11-01', page: null });
     v.onTo({ target: { value: '2026-11-30' } } as ChangeEvent<HTMLInputElement>);
-    expect(act.setUi).toHaveBeenLastCalledWith({ to: '2026-11-30', page: 0 });
+    expect(act.setUi).toHaveBeenLastCalledWith({ to: '2026-11-30', page: null });
   });
 
   it('offers quick ranges computed from today', () => {
@@ -525,11 +542,11 @@ describe('list', () => {
       true,
     );
     v.ranges[0]?.pick();
-    expect(act.setUi).toHaveBeenLastCalledWith({ from: '2026-11-16', to: '2026-11-20', page: 0 });
+    expect(act.setUi).toHaveBeenLastCalledWith({ from: '2026-11-16', to: '2026-11-20', page: null });
     v.ranges[2]?.pick();
-    expect(act.setUi).toHaveBeenLastCalledWith({ from: '2026-10-01', to: '2026-10-31', page: 0 });
+    expect(act.setUi).toHaveBeenLastCalledWith({ from: '2026-10-01', to: '2026-10-31', page: null });
     v.ranges[3]?.pick();
-    expect(act.setUi).toHaveBeenLastCalledWith({ from: '', to: '', page: 0 });
+    expect(act.setUi).toHaveBeenLastCalledWith({ from: '', to: '', page: null });
     expect(build().v.ranges[3]?.pressed).toBe(true);
 
     // In the first month of a period the previous month is outside it.
@@ -539,7 +556,20 @@ describe('list', () => {
     const january = build({ data: { now: new Date(2027, 0, 12, 9, 0) } });
     expect(january.v.ranges.map((r) => r.label)).toEqual(['Tuần này', 'Tháng 1', 'Tháng 12', 'Cả kỳ']);
     january.v.ranges[2]?.pick();
-    expect(january.act.setUi).toHaveBeenLastCalledWith({ from: '2026-12-01', to: '2026-12-31', page: 0 });
+    expect(january.act.setUi).toHaveBeenLastCalledWith({ from: '2026-12-01', to: '2026-12-31', page: null });
+  });
+
+  it('offers both orders and reopens the list at today when the order changes', () => {
+    const { v, act } = build();
+    expect(v.sort).toMatchObject({
+      value: 'asc',
+      options: [
+        { value: 'asc', label: 'Sớm → muộn' },
+        { value: 'desc', label: 'Muộn → sớm' },
+      ],
+    });
+    v.sort.onChange('desc');
+    expect(act.setUi).toHaveBeenLastCalledWith({ sort: 'desc', page: null });
   });
 
   it('the banner button shows the first failed meeting, its week and the "Cần xử lý" tab', () => {
@@ -547,7 +577,7 @@ describe('list', () => {
     v.showFailed();
     expect(act.setUi).toHaveBeenCalledWith({
       filter: 'todo',
-      page: 0,
+      page: null,
       selected: 'a4',
       weekStart: '2026-11-16',
     });

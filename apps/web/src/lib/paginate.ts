@@ -13,8 +13,15 @@ export interface PageInfo {
 }
 
 /** PageInfo of a page whose bounds are already known, e.g. computed by the server. */
-export function pageInfo(page: { page: number; pages: number; start: number; end: number }, total: number): PageInfo {
-  return { ...page, show: page.pages > 1, info: `Hiển thị ${total ? page.start + 1 : 0}–${page.end} / ${total}` };
+export function pageInfo(
+  page: { page: number; pages: number; start: number; end: number },
+  total: number,
+): PageInfo {
+  return {
+    ...page,
+    show: page.pages > 1,
+    info: `Hiển thị ${total ? page.start + 1 : 0}–${page.end} / ${total}`,
+  };
 }
 
 export function paginate(total: number, page: number, size: number): PageInfo {
