@@ -10,6 +10,7 @@ import {
   type SessionChatMessage,
 } from '@dev-cockpit/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { DATE_ORDER_OPTIONS } from '../../lib/sort';
 import {
   INITIAL_AGENTS_STATE,
   buildAgentsView,
@@ -505,6 +506,31 @@ describe('run list', () => {
     expect(none.rpg.info).toBe('Hiển thị 0–0 / 0');
     // The selected run stays on screen whatever the filter.
     expect(none.run?.key).toBe('PROJ-142');
+  });
+
+  it('orders the run groups newest or oldest first', () => {
+    const oldest = view({ sort: 'asc' });
+    expect(oldest.runRows.map((row) => row.key)).toEqual([
+      'PROJ-118',
+      'PROJ-120',
+      'PROJ-125',
+      'PROJ-131',
+      'LOG',
+    ]);
+    expect(oldest.rpg.info).toBe('Hiển thị 1–5 / 7');
+    expect(view({ sort: 'asc', page: 1 }).runRows.map((row) => row.key)).toEqual([
+      'PROJ-138',
+      'PROJ-140',
+      'PROJ-142',
+      'PROJ-147',
+      'PROJ-149',
+      'PROJ-152',
+    ]);
+    const given = actions();
+    const newest = view({}, [], given);
+    expect(newest.rsort).toMatchObject({ value: 'desc', options: DATE_ORDER_OPTIONS });
+    newest.rsort.onChange('asc');
+    expect(given.setState).toHaveBeenLastCalledWith({ sort: 'asc', page: 0 });
   });
 
   it('pages through the groups and resets the page when the filter changes', () => {

@@ -5,6 +5,7 @@ import { DateRangeFilter } from '../../components/DateRangeFilter';
 import { JumpNav, type JumpTarget } from '../../components/JumpNav';
 import { PageMain } from '../../components/PageMain';
 import { PagerButtons } from '../../components/Pager';
+import { SortSelect } from '../../components/SortSelect';
 import { Tabs, type TabItem } from '../../components/Tabs';
 import { css } from '../../lib/css';
 import type { AgentsTab, AgentsView } from './agents.view';
@@ -133,6 +134,7 @@ export function AgentsContent({ v }: { v: AgentsView }) {
                   )}
                 />
               </label>
+              <SortSelect value={v.rsort.value} options={v.rsort.options} onChange={v.rsort.onChange} />
               <DateRangeFilter from={v.rc.from} to={v.rc.to} quick={v.rc.quick} onChange={v.rc.onChange} />
             </div>
           </div>

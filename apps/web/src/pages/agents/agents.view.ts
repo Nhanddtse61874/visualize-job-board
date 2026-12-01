@@ -21,6 +21,7 @@ import type { QuickRange } from '../../components/DateRangeFilter';
 import { chibiOfPhase, type PhaseLook } from '../../components/chibi/agent-look';
 import { hexA } from '../../lib/design';
 import { paginate, type PageInfo } from '../../lib/paginate';
+import { DATE_ORDER_OPTIONS, inDateOrder, type DateOrder } from '../../lib/sort';
 
 /** Everything the "Agent & phase" screen shows, ported from renderVals() of design/prototype/Agents.dc.html. */
 
@@ -37,6 +38,7 @@ export interface AgentsState {
   /** ISO dates; empty string means no bound. */
   from: string;
   to: string;
+  sort: DateOrder;
   page: number;
   /** Parent tickets whose sub-tasks are folded away, by ticket key. */
   collapsed: Record<string, boolean>;
@@ -50,6 +52,7 @@ export const INITIAL_AGENTS_STATE: AgentsState = {
   q: '',
   from: '',
   to: '',
+  sort: 'desc',
   page: 0,
   collapsed: {},
 };
@@ -628,7 +631,8 @@ export function buildAgentsView(data: AgentsData, state: AgentsState, actions: A
     }
     if (!r.lead) groups[index]?.runs.push(r);
   });
-  const rpg: PageInfo = paginate(groups.length, state.page, PAGE_SIZE);
+  const shown = inDateOrder(groups, state.sort);
+  const rpg: PageInfo = paginate(shown.length, state.page, PAGE_SIZE);
   const setRange = (from: string, to: string): void => actions.setState({ from, to, page: 0 });
   const rc = { from: f, to: t, quick: quickRanges(data.now), onChange: setRange };
 
@@ -677,7 +681,7 @@ export function buildAgentsView(data: AgentsData, state: AgentsState, actions: A
   }
 
   const runRows: (RunRow | ParentRow)[] = [];
-  groups.slice(rpg.start, rpg.end).forEach((g) => {
+  shown.slice(rpg.start, rpg.end).forEach((g) => {
     const pa = g.parent ? leadOf(g.parent) : undefined;
     if (!g.parent || !pa) {
       const only = g.runs[0];
@@ -786,6 +790,11 @@ export function buildAgentsView(data: AgentsData, state: AgentsState, actions: A
     runRows,
     noRuns: filtered.length === 0,
     rpg,
+    rsort: {
+      value: state.sort,
+      options: DATE_ORDER_OPTIONS,
+      onChange: (sort: DateOrder) => actions.setState({ sort, page: 0 }),
+    },
     setPage: (page: number) => actions.setState({ page }),
     rc,
     q: state.q,
