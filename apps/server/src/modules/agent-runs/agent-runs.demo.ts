@@ -375,6 +375,7 @@ function toRun(run: DemoRun): AgentRun {
     out: phase.out ?? [],
     error: null,
     sessionId: null,
+    settledAt: null,
   }));
   const handoffs: AgentHandoff[] = run.handoffs.map((handoff) => ({
     st: handoff.st,
@@ -433,6 +434,7 @@ export const DEMO_SESSION_RUNS: AgentRun[] = [
         out: ['deploy-guide.md'],
         error: null,
         sessionId: null,
+        settledAt: null,
       },
     ],
     handoffs: [],

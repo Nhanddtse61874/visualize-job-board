@@ -16,6 +16,8 @@ export interface OverviewPhase {
   /** 0–100 */
   progress: number;
   step: string;
+  /** The card waits for the user's confirmation of an AIDD handoff (not for the review of a result). */
+  handoff: boolean;
   time: string;
   cost: string;
   ctx: string;

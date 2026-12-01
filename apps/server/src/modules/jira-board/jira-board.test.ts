@@ -54,6 +54,7 @@ const phase = (
   out: [],
   error: null,
   sessionId: st === 'pending' ? null : `session-${name}`,
+  settledAt: null,
   ...change,
 });
 const run = (

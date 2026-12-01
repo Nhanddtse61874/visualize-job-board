@@ -3,6 +3,7 @@ import path from 'node:path';
 import {
   formatDayMonth,
   toIsoDate,
+  type AgentRunsOverview,
   type ProposalDraft,
   type ServerEvent,
   type Task,
@@ -407,16 +408,27 @@ describe('daily log and the Planner proposal', () => {
   it('keeps the Planner run waiting while its proposal waits, and settles it when the proposal goes', async () => {
     const { app, call, task, withPlan } = await start();
     const runs = () => app.ownRuns.list().map((run) => [run.status, run.end]);
+    // What Agent & phase hears over the realtime channel: no separate rebuild on a task change is needed.
+    const heard: AgentRunsOverview[] = [];
+    app.bus.subscribe((event) => {
+      if (event.type === 'agent-runs.changed') heard.push(event.payload);
+    });
+    const planRun = () => heard.at(-1)?.runs.find((run) => run.type === 'Plan')?.phases[0];
 
     // Waiting for the user's approval while the proposal is there.
     const first = await withPlan();
     await call('POST', `/api/tasks/${first}/logs`, { text: LOG });
     await app.tasks.idle();
     expect(runs()).toEqual([['waiting', 'Chờ bạn duyệt']]);
+    expect(planRun()?.st).toBe('waiting');
 
     // "Bỏ đề xuất": done, and says so.
     await call('DELETE', `/api/tasks/${first}/proposal`);
     expect(runs()).toEqual([['done', 'Bạn đã bỏ đề xuất']]);
+    expect(heard.at(-1)?.runs.find((run) => run.type === 'Plan')).toMatchObject({
+      end: 'Bạn đã bỏ đề xuất',
+      phases: [{ st: 'done' }],
+    });
 
     // "Làm mới đề xuất": the old run is done and says it was replaced, the new one waits.
     await call('POST', `/api/tasks/${first}/logs`, { text: `${LOG} (2)` });

@@ -62,7 +62,8 @@ describe('demo mode', () => {
       meetingsToday: 4,
       nextMeeting: 'Sprint Review 10:30',
       runningPhases: 4,
-      waitingConfirm: 2,
+      // Only PROJ-147 waits for AIDD's handoff; PROJ-151 waits for a review.
+      waitingConfirm: 1,
       personalTasks: 7,
       groups: 3,
       nearestDue: '1 việc hạn 21/11',

@@ -160,7 +160,7 @@ export class OverviewService {
         nextMeeting: next ? `${next.title} ${clockOf(new Date(next.start))}` : null,
         runningPhases: phases.filter((phase) => phase.status === 'running' || phase.status === 'waiting')
           .length,
-        waitingConfirm: phases.filter((phase) => phase.status === 'waiting').length,
+        waitingConfirm: phases.filter((phase) => phase.status === 'waiting' && phase.handoff).length,
         personalTasks: tasks.open,
         groups: tasks.groups,
         nearestDue: tasks.nearestDue,

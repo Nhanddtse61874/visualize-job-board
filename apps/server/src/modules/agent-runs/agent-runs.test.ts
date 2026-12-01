@@ -20,7 +20,8 @@ import { createApp, type App } from '../../app.js';
 import { makeTempHome } from '../../test/temp-home.js';
 import type { PlanningFile } from './aidd-conventions.js';
 import type { SessionMessenger } from '../sessions/session-messenger.js';
-import { noticesBetween } from './agent-runs.service.js';
+import { agentRunsOverviewPart } from './agent-runs-adapters.js';
+import { noticesBetween, type AgentRunsService } from './agent-runs.service.js';
 import { readPlanningFiles } from './planning.js';
 import { NO_REVIEWS, type Reviews } from './run-review.js';
 import {
@@ -29,6 +30,7 @@ import {
   buildRoster,
   buildSessionRuns,
   orderRuns,
+  ownRunToAgentRun,
   prEndLabel,
   ticketStatusesOf,
 } from './run-builder.js';
@@ -1414,5 +1416,88 @@ describe('review and "Nhắn cho agent"', () => {
     });
     await send();
     expect(await stateNow()).toBe('done');
+  });
+});
+
+describe('what Overview shows of the runs', () => {
+  const noon = { now: () => new Date(2026, 10, 20, 12, 0) };
+  const partOf = (runs: AgentRun[]) =>
+    agentRunsOverviewPart(
+      {
+        overview: (): AgentRunsOverview => ({
+          runs,
+          roster: [],
+          today: { tokens: 0, costUsd: 0 },
+          summary: summarizeRuns(runs),
+          active: activePhasesOf(runs),
+          tickets: ticketStatusesOf(runs),
+        }),
+      } as unknown as AgentRunsService,
+      noon,
+    );
+  const ownRun = (kind: 'plan' | 'grade'): AgentRun =>
+    ownRunToAgentRun({
+      id: `own-${kind}`,
+      agent: kind === 'plan' ? 'planner' : 'supervisor',
+      kind,
+      key: kind === 'plan' ? 'PLAN' : 'GRADE',
+      title: kind === 'plan' ? 'Giảm thời gian vào lobby' : 'Đánh giá grade roles',
+      job: null,
+      status: 'waiting',
+      model: 'Sonnet 5.5',
+      effort: 'medium',
+      startedAt: at(20, 11, 0),
+      durationMs: 4 * MINUTE,
+      tokens: 1000,
+      costUsd: 0.1,
+      contextPercent: 5,
+      sessionId: null,
+      outputs: [],
+      end: 'Chờ bạn duyệt',
+      error: null,
+    });
+
+  it('shows a ticket whose phase is done and next one has not started as the run list does', () => {
+    const runs = build([session('PROJ-150 · Develop', at(20, 9, 0))]);
+    const work = partOf(runs).ticketWork();
+    expect(work.get('PROJ-150')).toEqual({ status: 'idle', text: 'Develop · hoàn tất' });
+    // Nothing started: still no agent line.
+    expect(work.has('PROJ-152')).toBe(false);
+  });
+
+  it('sends the result of a PLAN run to Việc cá nhân and of a GRADE run to Grade', () => {
+    const runs = [ownRun('plan'), ownRun('grade'), ...build([session('PROJ-150 · QA', at(20, 9, 0))])];
+    const attention = partOf(runs).agentAttention();
+    expect(attention.map((item) => [item.title, item.action.label, item.action.link])).toEqual([
+      ['PLAN · Planner xong, chờ bạn duyệt kết quả', 'Xem kết quả', '/tasks'],
+      ['GRADE · Supervisor xong, chờ bạn duyệt kết quả', 'Xem kết quả', '/grade'],
+      ['PROJ-150 · QA xong, chờ bạn duyệt kết quả', 'Xem kết quả', '/agents'],
+    ]);
+  });
+
+  it('counts only handoffs of AIDD as waiting for confirmation, not results waiting for review', () => {
+    const runs = [ownRun('plan'), ...build()];
+    const cards = partOf(runs).phases();
+    expect(
+      cards.filter((card) => card.status === 'waiting').map((card) => [card.name, card.handoff]),
+    ).toEqual([
+      ['PLAN · Planner', false],
+      ['PROJ-147 · Design', true],
+    ]);
+  });
+
+  it('counts a ticket done by an agent on the day it was approved, not the day the agent stopped', () => {
+    const late = session('PROJ-150 · QA', at(19, 22, 0));
+    const approvedToday: Reviews = { approvals: new Map([[late.id, at(20, 8, 0)]]), since: null };
+    expect(partOf(build([late], approvedToday)).doneByAgentToday()).toBe(1);
+
+    // Stopped and accepted yesterday: not today's.
+    const yesterday = session('PROJ-151 · QA', at(19, 22, 0));
+    const before: Reviews = { approvals: new Map(), since: at(20, 0, 0) };
+    expect(partOf(build([yesterday], before)).doneByAgentToday()).toBe(0);
+
+    // Stopped today and already accepted: today's.
+    const today = session('PROJ-152 · QA', at(20, 7, 0));
+    expect(partOf(build([today], { approvals: new Map(), since: at(20, 9, 0) })).doneByAgentToday()).toBe(1);
   });
 });

@@ -1,4 +1,6 @@
 import {
+  NOT_STARTED_LABEL,
+  OWN_PLUGIN,
   formatPhaseDuration,
   formatUsd,
   runStateOf,
@@ -62,6 +64,7 @@ function phaseCard(phase: ActivePhase): OverviewPhase {
     task: phase.key,
     title: phase.title,
     status: phase.status,
+    handoff: phase.status === 'waiting' && phase.next !== null,
     progress: phase.status === 'failed' ? 100 : Math.floor(((phase.phaseIndex + 1) * 100) / phase.phaseCount),
     step,
     time: formatPhaseDuration(phase.durationMs),
@@ -85,7 +88,10 @@ function ticketWork(ticket: TicketAgentStatus): TicketWork | null {
     if (counts.pending) return { status: 'idle', text: `Team Lead ✓ · ${counts.pending} chưa chạy` };
     return { status: 'done', text: `Team Lead ✓ · ${counts.done} xong` };
   }
-  if (ticket.status === 'pending') return null;
+  if (ticket.status === 'pending') {
+    // Nothing runs, but a phase may have finished: say so, as Agent & phase does.
+    return ticket.label === NOT_STARTED_LABEL ? null : { status: 'idle', text: ticket.label };
+  }
   if (ticket.status === 'waiting') {
     return { status: 'waiting', text: ticket.label.replace('Chờ xác nhận bàn giao', 'Chờ bạn xác nhận') };
   }
@@ -93,6 +99,15 @@ function ticketWork(ticket: TicketAgentStatus): TicketWork | null {
     return { status: 'done', text: ticket.end ? `Hoàn tất · ${ticket.end}` : 'Hoàn tất' };
   }
   return { status: WORK_STATUS[ticket.status], text: ticket.label };
+}
+
+/**
+ * Where the user can act on the result of a phase that waits for them: a proposal of the Planner or the
+ * Supervisor is dealt with on its own screen, anything else is reviewed on Agent & phase.
+ */
+function resultLinkOf(run: AgentRun | undefined): string {
+  if (run?.plugin !== OWN_PLUGIN) return '/agents';
+  return run.key === 'GRADE' ? '/grade' : '/tasks';
 }
 
 /** The parts of the Overview that come from "Agent & phase". */
@@ -165,7 +180,9 @@ export function agentRunsOverviewPart(
                 title: phase.next
                   ? `${phase.key} · ${phase.agent} xong, chờ bạn xác nhận bàn giao → ${phase.next}`
                   : `${phase.key} · ${phase.agent} xong, chờ bạn duyệt kết quả`,
-                action: { label: phase.next ? 'Mở session' : 'Xem kết quả', link: '/agents' },
+                action: phase.next
+                  ? { label: 'Mở session', link: '/agents' }
+                  : { label: 'Xem kết quả', link: resultLinkOf(runById.get(phase.runId)) },
               },
             ]
           : [
@@ -186,7 +203,8 @@ export function agentRunsOverviewPart(
       return ticketRuns().filter((run) => {
         if (run.lead || runStateOf(run) !== 'done') return false;
         const last = run.phases.findLastIndex((phase) => phase.startedAt !== null);
-        const end = endOf(run, last);
+        // The day it became done: when the user approved it, not only when the agent stopped.
+        const end = run.phases[last]?.settledAt ?? endOf(run, last);
         return end !== null && toIsoDate(new Date(end)) === today;
       }).length;
     },

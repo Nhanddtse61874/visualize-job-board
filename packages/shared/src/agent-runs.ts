@@ -47,6 +47,11 @@ export interface AgentPhase {
   error: string | null;
   /** Claude Code session of the phase; null when there is none to open. */
   sessionId: string | null;
+  /**
+   * ISO timestamp at which the phase became settled: when it stopped, or later when the user approved its
+   * result or closed the session. Null when unknown (the dashboard's own runs, demo data).
+   */
+  settledAt: string | null;
 }
 
 /** Handoff between phase `i` and phase `i + 1` of a run. */
@@ -181,6 +186,9 @@ export const PHASE_STATE_LABELS: Record<PhaseState, string> = {
   skipped: 'Bỏ qua',
 };
 
+/** Label of a run none of whose phases has started. */
+export const NOT_STARTED_LABEL = 'Chưa bắt đầu';
+
 export function runStateOf(run: Pick<AgentRun, 'phases' | 'handoffs'>): RunState {
   if (
     run.handoffs.some((handoff) => handoff.st === 'waiting') ||
@@ -207,7 +215,7 @@ export function currentPhaseLabel(run: Pick<AgentRun, 'phases' | 'handoffs'>): s
   if (phase) return `${phase.role.name} · ${PHASE_STATE_LABELS[phase.st].toLowerCase()}`;
   // Nothing is running, but a phase finished and the next one has not started: say where the run stopped.
   const finished = run.phases.filter((candidate) => candidate.st === 'done').at(-1);
-  return finished ? `${finished.role.name} · ${PHASE_STATE_LABELS.done.toLowerCase()}` : 'Chưa bắt đầu';
+  return finished ? `${finished.role.name} · ${PHASE_STATE_LABELS.done.toLowerCase()}` : NOT_STARTED_LABEL;
 }
 
 export function summarizeRuns(runs: readonly AgentRun[]): AgentRunsSummary {

@@ -23,6 +23,7 @@ const phase = (
   task,
   title,
   status,
+  handoff: status === 'waiting' && step.includes('bàn giao'),
   progress,
   step,
   time,

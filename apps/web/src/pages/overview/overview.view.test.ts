@@ -106,6 +106,7 @@ describe('Chibi theme', () => {
       status,
       progress: 50,
       step: 'Phase 2/3',
+      handoff: status === 'waiting',
       time: '18m',
       cost: '$3.84',
       ctx: '38%',

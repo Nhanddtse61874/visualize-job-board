@@ -71,8 +71,6 @@ const SOURCES = new Set([
   'teams.changed',
   'settings.changed',
   'storage.changed',
-  'tasks.changed',
-  'grade.changed',
 ]);
 
 /**

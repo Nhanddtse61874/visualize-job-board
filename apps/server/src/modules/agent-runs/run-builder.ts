@@ -38,7 +38,7 @@ import {
   type SessionIdentity,
 } from './aidd-conventions.js';
 import { toModelDisplayName } from '../teams/plugin-scan.js';
-import { sessionAccepted, stopOf, type Reviews } from './run-review.js';
+import { sessionAccepted, settledAtOf, stopOf, type Reviews } from './run-review.js';
 import { aiddRole, ownRole, sessionRole } from './roles.js';
 
 /** Team and plugin names the design gives to the dashboard's own agents. */
@@ -81,6 +81,7 @@ export function ownRunToAgentRun(run: OwnRun): AgentRun {
         out: run.outputs,
         error: run.error,
         sessionId: run.sessionId,
+        settledAt: null,
       },
     ],
     handoffs: [],
@@ -303,6 +304,7 @@ export function buildAiddRuns(input: AiddRunsInput): AgentRun[] {
         out,
         error: st === 'failed' ? (session?.error ?? null) : null,
         sessionId: session?.id ?? null,
+        settledAt: session && st === 'done' ? settledAtOf(session, input.reviews) : null,
       };
     });
 
@@ -482,6 +484,7 @@ export function buildSessionRuns(input: AiddRunsInput): AgentRun[] {
           out: pr ? [`PR #${pr.number}${st === 'running' ? ' (đang làm)' : ''}`] : [],
           error: st === 'failed' ? (session.error ?? null) : null,
           sessionId: session.id,
+          settledAt: st === 'done' ? settledAtOf(session, input.reviews) : null,
         },
       ],
       handoffs: [],

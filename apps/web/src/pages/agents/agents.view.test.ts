@@ -95,6 +95,7 @@ function ph(role: string, st: PhaseState, detail: Partial<AgentPhase> = {}): Age
     out: [],
     error: null,
     sessionId: null,
+    settledAt: null,
     ...detail,
   };
 }
