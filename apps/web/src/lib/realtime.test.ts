@@ -15,6 +15,42 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('RealtimeClient', () => {
+  it('tells subscribers when the connection comes back, but not on the first connect (KAN-33)', () => {
+    const { sockets, create } = fakeSockets();
+    const client = new RealtimeClient(create);
+    const back = vi.fn();
+    client.onReconnect(back);
+    client.start();
+    sockets[0]?.onopen?.();
+    expect(back).not.toHaveBeenCalled();
+
+    sockets[0]?.onclose?.();
+    vi.advanceTimersByTime(500);
+    // Still trying: nothing yet.
+    expect(back).not.toHaveBeenCalled();
+    sockets[1]?.onopen?.();
+    expect(back).toHaveBeenCalledTimes(1);
+
+    sockets[1]?.onclose?.();
+    vi.advanceTimersByTime(500);
+    sockets[2]?.onopen?.();
+    expect(back).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops telling an unsubscribed handler about reconnects', () => {
+    const { sockets, create } = fakeSockets();
+    const client = new RealtimeClient(create);
+    const back = vi.fn();
+    const off = client.onReconnect(back);
+    client.start();
+    sockets[0]?.onopen?.();
+    off();
+    sockets[0]?.onclose?.();
+    vi.advanceTimersByTime(500);
+    sockets[1]?.onopen?.();
+    expect(back).not.toHaveBeenCalled();
+  });
+
   it('delivers parsed events to subscribers and ignores malformed messages', () => {
     const { sockets, create } = fakeSockets();
     const client = new RealtimeClient(create);

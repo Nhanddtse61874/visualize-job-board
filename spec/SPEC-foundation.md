@@ -103,7 +103,7 @@ Test unit nằm cạnh file nguồn: `foo.ts` ↔ `foo.test.ts`.
 ### 5. Realtime
 
 - Một WebSocket tại `/ws`. Server gửi sự kiện dạng `{ type, payload, at }`, kiểu khai báo trong `packages/shared`.
-- Giao diện tự kết nối lại khi mất kết nối.
+- Giao diện tự kết nối lại khi mất kết nối. Sự kiện phát lúc mất kết nối thì mất, nên mỗi lần kết nối lại (không phải lần kết nối đầu) mọi `useResource` đang hiện tự đọc lại dữ liệu một lần (KAN-33).
 - Hook `useEvent(type, handler)` cho các trang đăng ký nhận sự kiện.
 
 ### 6. Trạng thái đồng bộ của nguồn dữ liệu

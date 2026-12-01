@@ -20,6 +20,8 @@ export class RealtimeClient {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private stopped = true;
   private readonly handlers = new Set<Handler>();
+  private readonly reconnectHandlers = new Set<() => void>();
+  private connectedBefore = false;
 
   constructor(private readonly createSocket: () => SocketLike) {}
 
@@ -44,11 +46,25 @@ export class RealtimeClient {
     };
   }
 
+  /**
+   * Runs `handler` each time the connection comes back after a drop, never on the first connect. Events
+   * sent while it was down are gone, so whoever shows server data should read it again.
+   */
+  onReconnect(handler: () => void): () => void {
+    this.reconnectHandlers.add(handler);
+    return () => {
+      this.reconnectHandlers.delete(handler);
+    };
+  }
+
   private open(): void {
     const socket = this.createSocket();
     this.socket = socket;
     socket.onopen = () => {
       this.retryMs = RETRY_MIN_MS;
+      const again = this.connectedBefore;
+      this.connectedBefore = true;
+      if (again) for (const handler of [...this.reconnectHandlers]) handler();
     };
     socket.onmessage = (message) => {
       let event: ServerEvent;
@@ -71,6 +87,15 @@ export const realtime = new RealtimeClient(() => {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
   return new WebSocket(`${protocol}://${window.location.host}/ws`) as unknown as SocketLike;
 });
+
+/** Runs `handler` when the connection comes back after a drop (not on the first connect), while mounted. */
+export function useReconnect(handler: () => void): void {
+  const latest = useRef(handler);
+  useEffect(() => {
+    latest.current = handler;
+  });
+  useEffect(() => realtime.onReconnect(() => latest.current()), []);
+}
 
 /** Runs `handler` for every realtime event of the given type while the component is mounted. */
 export function useEvent<T extends ServerEventType>(

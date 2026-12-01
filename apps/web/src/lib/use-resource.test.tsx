@@ -3,12 +3,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import { useResource } from './use-resource';
 
-const realtimeHolder = vi.hoisted(() => ({ emit: ((): void => undefined) as (payload: unknown) => void }));
+const realtimeHolder = vi.hoisted(() => ({
+  emit: ((): void => undefined) as (payload: unknown) => void,
+  reconnect: ((): void => undefined) as () => void,
+}));
 
 vi.mock('./api', () => ({ api: { get: vi.fn() } }));
 vi.mock('./realtime', () => ({
   useEvent: (_type: string, handler: (payload: unknown) => void) => {
     realtimeHolder.emit = handler;
+  },
+  useReconnect: (handler: () => void) => {
+    realtimeHolder.reconnect = handler;
   },
 }));
 
@@ -120,5 +126,32 @@ describe('useResource', () => {
     act(() => result.current.setData('written'));
     expect(pending).toHaveLength(1);
     expect(result.current.data).toBe('written');
+  });
+
+  it('reads the resource again when the connection comes back, and shows the fresh data (KAN-33)', async () => {
+    const { result } = renderHook(() => useResource<string>('/a'));
+    await act(async () => {
+      pending[0]?.resolve('before the drop');
+    });
+    expect(pending).toHaveLength(1);
+
+    // An event was missed while the connection was down; the reconnect brings the data up to date.
+    act(() => realtimeHolder.reconnect());
+    expect(pending).toHaveLength(2);
+    await act(async () => {
+      pending[1]?.resolve('after the reconnect');
+    });
+    expect(result.current.data).toBe('after the reconnect');
+  });
+
+  it('drops the answer of a fetch that a reconnect replaced', async () => {
+    const { result } = renderHook(() => useResource<string>('/a'));
+    act(() => realtimeHolder.reconnect());
+    expect(pending[0]?.signal?.aborted).toBe(true);
+    await act(async () => {
+      pending[0]?.resolve('stale');
+      pending[1]?.resolve('fresh');
+    });
+    expect(result.current.data).toBe('fresh');
   });
 });

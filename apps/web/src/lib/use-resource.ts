@@ -1,7 +1,7 @@
 import type { ServerEventPayloads, ServerEventType } from '@dev-cockpit/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
-import { useEvent } from './realtime';
+import { useEvent, useReconnect } from './realtime';
 
 export interface Resource<T> {
   /** null until the first response arrives. */
@@ -54,6 +54,9 @@ export function useResource<T>(url: string, event?: ServerEventType): Resource<T
       });
     return () => controller.abort();
   }, [url, version]);
+
+  // Events sent while the connection was down are lost: read the resource again once it is back.
+  useReconnect(reload);
 
   // An event type that never fires keeps the hook order stable when no event is given.
   useEvent(event ?? 'settings.changed', (payload) => {
