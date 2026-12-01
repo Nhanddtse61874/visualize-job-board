@@ -173,6 +173,32 @@ describe('real data', () => {
     expect(overview.assistant.messages).toEqual([]);
   });
 
+  it('keeps a sub-task whose parent is not on the board as a card of its own', async () => {
+    const { app } = await start();
+    app.jira.replace(
+      [
+        issue('PROJ-3', { type: 'Story', status: 'In Progress', statusCategory: 'doing' }),
+        issue('PROJ-5', { type: 'Sub-task', parentKey: 'PROJ-3' }),
+        issue('PROJ-8', {
+          type: 'Sub-task',
+          parentKey: 'PROJ-99',
+          status: 'In Progress',
+          statusCategory: 'doing',
+        }),
+      ],
+      new Date(),
+    );
+
+    const overview = await getOverview(app);
+    expect(overview.jira.columns.flatMap((column) => column.tickets.map((ticket) => ticket.key))).toEqual([
+      'PROJ-3',
+      'PROJ-8',
+    ]);
+    const parent = overview.jira.columns.flatMap((column) => column.tickets).find((t) => t.key === 'PROJ-3');
+    expect(parent?.subtasks.map((sub) => sub.key)).toEqual(['PROJ-5']);
+    expect(overview.kpis).toMatchObject({ jiraOpen: 2, jiraSubtasks: 1 });
+  });
+
   it('derives the board, deadlines and attention from Jira alone', async () => {
     const { app } = await start();
     const today = new Date();

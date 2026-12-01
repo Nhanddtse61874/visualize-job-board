@@ -139,8 +139,12 @@ export class OverviewService {
     const tasks = this.sources.taskCounts();
     const doneByAgent = this.sources.doneByAgentToday();
 
-    const tickets = issues.filter((issue) => issue.type !== 'Sub-task' || !issue.parentKey);
-    const subtasks = issues.filter((issue) => issue.type === 'Sub-task' && issue.parentKey);
+    // A sub-task sits on its parent's card only when the parent is on the board; otherwise it is a card of its own.
+    const parentKeys = new Set(issues.filter((issue) => issue.type !== 'Sub-task').map((issue) => issue.key));
+    const nested = (issue: JiraIssue): boolean =>
+      issue.type === 'Sub-task' && issue.parentKey !== null && parentKeys.has(issue.parentKey);
+    const tickets = issues.filter((issue) => !nested(issue));
+    const subtasks = issues.filter(nested);
     const dueToday = dueTodayOf(issues, today);
     const upcoming = meetings.filter((meeting) => new Date(meeting.start).getTime() >= now.getTime());
     const next = upcoming[0];
