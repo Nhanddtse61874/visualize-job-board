@@ -12,6 +12,7 @@ import { useEvent } from '../../lib/realtime';
 import { pageShowingNewest } from '../../lib/sort';
 import { useResource } from '../../lib/use-resource';
 import { TasksContent } from './TasksContent';
+import { createItemSaver } from './item-saver';
 import { LatestSaver } from './latest-saver';
 import { INITIAL_TASKS_UI, buildTasksView, type TasksActions, type TasksUi } from './tasks.view';
 
@@ -67,23 +68,12 @@ export function TasksPage() {
         })
         .catch(() => undefined);
     };
-    // An item the server refused keeps its editor open, and the screen says why.
-    const saveItem = (request: Promise<TasksBoard>, taskId: string, closed: Partial<TasksUi>): void => {
-      request
-        .then((next) => {
-          accept(next);
-          setUi((current) => ({
-            ...current,
-            ...closed,
-            itemError: null,
-          }));
-        })
-        .catch((error: unknown) =>
-          set({
-            itemError: { taskId, text: error instanceof ApiError ? error.message : 'Không lưu được mục' },
-          }),
-        );
-    };
+    const saveItem = createItemSaver({
+      accept,
+      update: (change) => setUi(change),
+    });
+    const itemMessage = (error: unknown): string =>
+      error instanceof ApiError ? error.message : 'Không lưu được mục';
     const create = (request: Promise<TasksCreated>, after: (id: string) => void): void => {
       request
         .then((created) => {
@@ -157,15 +147,18 @@ export function TasksPage() {
           );
       },
       addItem: (taskId, phase, text) =>
-        saveItem(api.post<TasksBoard>(taskUrl(taskId, '/plan/items'), { phase, text }), taskId, {
-          adding: null,
-          addText: '',
-        }),
+        saveItem(
+          () => api.post<TasksBoard>(taskUrl(taskId, '/plan/items'), { phase, text }),
+          taskId,
+          (current) => (current.adding === phase ? { adding: null, addText: '' } : {}),
+          itemMessage,
+        ),
       editItem: (taskId, itemId, text) =>
         saveItem(
-          api.patch<TasksBoard>(taskUrl(taskId, `/plan/items/${encodeURIComponent(itemId)}`), { text }),
+          () => api.patch<TasksBoard>(taskUrl(taskId, `/plan/items/${encodeURIComponent(itemId)}`), { text }),
           taskId,
-          { editing: null, editText: '' },
+          (current) => (current.editing === itemId ? { editing: null, editText: '' } : {}),
+          itemMessage,
         ),
       cycleItem: (taskId, itemId) =>
         run(api.post<TasksBoard>(taskUrl(taskId, `/plan/items/${encodeURIComponent(itemId)}/cycle`))),
