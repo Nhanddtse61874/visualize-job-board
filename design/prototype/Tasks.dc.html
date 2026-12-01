@@ -76,7 +76,7 @@ Chỉ lưu trên máy · SQLite local</span>
 <h2 id="groups-title" style="margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #8A93A2">Group &amp; task</h2>
 <div style="display: flex; align-items: flex-end; gap: 8px">
 <label style="display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: #8A93A2">Sắp xếp
-<select value="{{tsort.value}}" onChange="{{tsort.onChange}}" style="height: 36px; padding: 0 8px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; box-sizing: border-box">
+<select aria-label="Sắp xếp task" value="{{tsort.value}}" onChange="{{tsort.onChange}}" style="height: 36px; padding: 0 8px; border-radius: 9px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; box-sizing: border-box">
 <sc-for list="{{tsort.options}}" as="so" hint-placeholder-count="2"><option value="{{so.value}}">{{so.label}}</option></sc-for>
 </select></label>
 <button type="button" onClick="{{toggleNewGroup}}" style="height: 36px; padding: 0 12px; border-radius: 10px; background: #5B9BFF; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; cursor: pointer; box-shadow: 0 10px 24px -12px rgba(91,155,255,0.8)">
@@ -397,7 +397,7 @@ Tạo group</button>
 <button type="button" onClick="{{submitLog}}" style="{{submitStyle}}">{{submitLabel}}</button>
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px">
-<label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Sắp xếp<select value="{{lsort.value}}" onChange="{{lsort.onChange}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; box-sizing: border-box"><sc-for list="{{lsort.options}}" as="so" hint-placeholder-count="2"><option value="{{so.value}}">{{so.label}}</option></sc-for></select></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Sắp xếp<select aria-label="Sắp xếp nhật ký" value="{{lsort.value}}" onChange="{{lsort.onChange}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; box-sizing: border-box"><sc-for list="{{lsort.options}}" as="so" hint-placeholder-count="2"><option value="{{so.value}}">{{so.label}}</option></sc-for></select></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Từ ngày<input type="date" value="{{lrc.from}}" onChange="{{lrc.onFrom}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Đến ngày<input type="date" value="{{lrc.to}}" onChange="{{lrc.onTo}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <sc-for list="{{lrc.quick}}" as="qk" hint-placeholder-count="4"><button type="button" onClick="{{qk.pick}}" aria-pressed="{{qk.pressed}}" style="{{qk.style}}">{{qk.label}}</button></sc-for>
@@ -440,7 +440,7 @@ Tạo group</button>
 <span style="font-size: 11px; color: #8A93A2">{{historyCount}}</span>
 </div>
 <div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px">
-<label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Sắp xếp<select value="{{hsort.value}}" onChange="{{hsort.onChange}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; box-sizing: border-box"><sc-for list="{{hsort.options}}" as="so" hint-placeholder-count="2"><option value="{{so.value}}">{{so.label}}</option></sc-for></select></label>
+<label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Sắp xếp<select aria-label="Sắp xếp phiên bản" value="{{hsort.value}}" onChange="{{hsort.onChange}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; box-sizing: border-box"><sc-for list="{{hsort.options}}" as="so" hint-placeholder-count="2"><option value="{{so.value}}">{{so.label}}</option></sc-for></select></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Từ ngày<input type="date" value="{{hrc.from}}" onChange="{{hrc.onFrom}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <label style="display: flex; flex-direction: column; gap: 4px; font-size: 10px; color: #8A93A2">Đến ngày<input type="date" value="{{hrc.to}}" onChange="{{hrc.onTo}}" style="height: 32px; padding: 0 6px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; color-scheme: dark; box-sizing: border-box"></label>
 <sc-for list="{{hrc.quick}}" as="qk" hint-placeholder-count="4"><button type="button" onClick="{{qk.pick}}" aria-pressed="{{qk.pressed}}" style="{{qk.style}}">{{qk.label}}</button></sc-for>
@@ -610,7 +610,7 @@ class Component extends DCLogic {
     }
 
     function newestPage(order) { return order === 'asc' ? 9999 : 0; }
-    function hasDue(t) { return /^d{2}/d{2}$/.test(t.due); }
+    function hasDue(t) { return /^\d{2}\/\d{2}$/.test(t.due); }
     function sortTasks(list) {
       if (st.taskSort === 'added') return list.slice();
       return list.map(function (t, i) { return { t: t, i: i }; }).sort(function (a, b) {
@@ -932,7 +932,7 @@ class Component extends DCLogic {
     var plainTabs = plan ? [] : ['todo', 'active', 'done'].map(function (k) {
       var on = t0.st === k;
       return { label: SPT[k][0], checked: on ? 'true' : 'false',
-        pick: function () { updateTask(function (t) { t.st = k; }); },
+        pick: function () { updateTask(function (t) { t.st = k; }, { taskPages: pagesExcept(g0.id) }); },
         style: 'height:32px;padding:0 12px;border-radius:7px;border:0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;' + (on ? 'background:' + hexA(SPT[k][1], 0.2) + ';color:' + SPT[k][1] : 'background:transparent;color:#A0A8B6') };
     });
     var checks = (t0.checks || []);
@@ -987,7 +987,7 @@ class Component extends DCLogic {
         p.version = p.version + 1;
         p.history[0] = { v: top.v, time: top.time, who: top.who, label: top.label + ' (đã hoàn tác)', snap: null };
         p.history.unshift({ v: 'v' + p.version, time: clock(), who: 'Bạn', label: 'Hoàn tác ' + top.v, snap: null });
-        self.setState({ groups: gs, seq: self.state.seq + 1 });
+        self.setState({ groups: gs, seq: self.state.seq + 1, histPage: newestPage(self.state.histSort) });
       },
       proposeCycle: function () {
         var f = findTask(self.state.groups, self.state.selected);

@@ -83,6 +83,7 @@ export function TasksContent({ v }: { v: TasksView }) {
             </h2>
             <div style={css('display: flex; align-items: flex-end; gap: 8px')}>
               <SortSelect
+                ariaLabel="Sắp xếp task"
                 value={v.tsort.value}
                 options={v.tsort.options}
                 onChange={v.tsort.onChange}
@@ -1208,6 +1209,7 @@ export function TasksContent({ v }: { v: TasksView }) {
                       </div>
                       <div style={css('display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px')}>
                         <SortSelect
+                          ariaLabel="Sắp xếp nhật ký"
                           value={v.lsort.value}
                           options={v.lsort.options}
                           onChange={v.lsort.onChange}
@@ -1368,6 +1370,7 @@ export function TasksContent({ v }: { v: TasksView }) {
                       </div>
                       <div style={css('display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px')}>
                         <SortSelect
+                          ariaLabel="Sắp xếp phiên bản"
                           value={v.hsort.value}
                           options={v.hsort.options}
                           onChange={v.hsort.onChange}

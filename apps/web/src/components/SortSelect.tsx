@@ -7,6 +7,8 @@ interface SortSelectProps<T extends string> {
   onChange: (value: T) => void;
   /** `compact` sits next to DateRangeFilter (32px rows); `regular` in the 36px rows of Lịch họp and "Group & task". */
   size?: 'compact' | 'regular';
+  /** Accessible name when a screen shows several of these; it must contain the visible "Sắp xếp". */
+  ariaLabel?: string;
 }
 
 const LABEL = {
@@ -26,11 +28,13 @@ export function SortSelect<T extends string>({
   options,
   onChange,
   size = 'compact',
+  ariaLabel,
 }: SortSelectProps<T>) {
   return (
     <label style={css(LABEL[size])}>
       Sắp xếp
       <select
+        aria-label={ariaLabel}
         value={value}
         onChange={(event) => {
           const picked = options.find((option) => option.value === event.target.value);

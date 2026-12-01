@@ -673,6 +673,31 @@ describe('daily log, history and the session', () => {
   });
 });
 
+describe('a new entry is shown whichever way the lists are ordered', () => {
+  it.each([
+    ['desc', 0],
+    ['asc', Number.MAX_SAFE_INTEGER],
+  ] as const)('undo and a sent log open the newest page (%s)', (order, page) => {
+    const act = actions();
+    const v = view({ histSort: order, logSort: order }, board(), act);
+    v.undo();
+    expect(act.set).toHaveBeenLastCalledWith({ histPage: page });
+    expect(act.undo).toHaveBeenCalledWith('t3');
+    view({ histSort: order, logSort: order, log: 'Xong' }, board(), act).submitLog();
+    expect(act.set).toHaveBeenLastCalledWith({ logPage: page });
+    expect(act.submitLog).toHaveBeenCalledWith('t3', 'Xong');
+  });
+
+  it('a status change frees the page of the selected group, so the group follows the task', () => {
+    const act = actions();
+    // Finishing a task moves it behind the others of its group; the other groups keep their page.
+    const v = view({ selected: 'a', taskPages: { g1: 0, g2: 0 } }, board(), act);
+    v.plainTabs[2]?.pick();
+    expect(act.set).toHaveBeenCalledWith({ taskPages: { g2: 0 } });
+    expect(act.setStatus).toHaveBeenCalledWith('a', 'done');
+  });
+});
+
 describe('proposal', () => {
   it('shows the rows of a proposal and counts what will be applied', () => {
     const v = view({}, board(lobbyPlan({ proposal: proposal() })));

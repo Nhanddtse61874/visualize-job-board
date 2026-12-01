@@ -745,7 +745,11 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
           return {
             label: SPT[k][0],
             checked: flag(on),
-            pick: () => actions.setStatus(t0.id, k),
+            pick: () => {
+              // The status may move the task to another page of its group: the group follows it again.
+              if (g0) actions.set({ taskPages: pagesExcept(g0.id) });
+              actions.setStatus(t0.id, k);
+            },
             style:
               'height:32px;padding:0 12px;border-radius:7px;border:0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;' +
               (on
@@ -881,7 +885,9 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
     },
     cancelAdd: () => actions.set({ adding: null, addText: '' }),
     undo: () => {
-      if (t0) actions.undo(t0.id);
+      if (!t0) return;
+      actions.set({ histPage: pageShowingNewest(ui.histSort) });
+      actions.undo(t0.id);
     },
     proposeCycle: () => {
       if (t0) actions.proposeCycle(t0.id);
@@ -907,6 +913,7 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
     submitLog: () => {
       const text = ui.log.trim();
       if (!text || updating || !t0) return;
+      actions.set({ logPage: pageShowingNewest(ui.logSort) });
       actions.submitLog(t0.id, text);
     },
     submitLabel: updating ? 'Session đang đọc nhật ký…' : 'Gửi cho session',
