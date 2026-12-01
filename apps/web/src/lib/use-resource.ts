@@ -22,16 +22,15 @@ export function useResource<T>(url: string, event?: ServerEventType): Resource<T
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
-    let active = true;
+    // A new load, another URL or unmount aborts the request in flight; its result is never used.
+    const controller = new AbortController();
     api
-      .get<T>(url)
+      .get<T>(url, controller.signal)
       .then((next) => {
-        if (active) setData(next);
+        if (!controller.signal.aborted) setData(next);
       })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
+      .catch(() => undefined); // an AbortError is expected here; other errors keep the data as it was
+    return () => controller.abort();
   }, [url, version]);
 
   // An event type that never fires keeps the hook order stable when no event is given.

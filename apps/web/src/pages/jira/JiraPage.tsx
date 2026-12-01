@@ -69,20 +69,21 @@ export function JiraPage() {
       setDescription(null);
       return;
     }
-    let active = true;
+    // Changing ticket (or closing the panel) aborts the description still being read.
+    const controller = new AbortController();
     setDescription({ key, loading: true, text: null, error: null });
     api
-      .get<JiraDescription>(`/api/jira/issues/${encodeURIComponent(key)}/description`)
+      .get<JiraDescription>(`/api/jira/issues/${encodeURIComponent(key)}/description`, controller.signal)
       .then((result) => {
-        if (active) setDescription({ key, loading: false, text: result.description, error: null });
+        if (!controller.signal.aborted)
+          setDescription({ key, loading: false, text: result.description, error: null });
       })
       .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
         const message = error instanceof Error ? error.message : 'Không đọc được mô tả từ Jira';
-        if (active) setDescription({ key, loading: false, text: null, error: message });
+        setDescription({ key, loading: false, text: null, error: message });
       });
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [ui.sel]);
 
   const actions = useMemo<JiraActions>(
