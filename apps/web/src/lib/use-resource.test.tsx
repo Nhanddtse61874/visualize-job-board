@@ -3,31 +3,36 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from './api';
 import { useResource } from './use-resource';
 
+const realtimeHolder = vi.hoisted(() => ({ emit: (_payload: unknown) => undefined as void }));
+
 vi.mock('./api', () => ({ api: { get: vi.fn() } }));
+vi.mock('./realtime', () => ({
+  useEvent: (_type: string, handler: (payload: unknown) => void) => {
+    realtimeHolder.emit = handler;
+  },
+}));
 
 interface Pending {
   url: string;
   signal: AbortSignal | undefined;
   resolve: (value: unknown) => void;
-  reject: (error: unknown) => void;
 }
 
 const pending: Pending[] = [];
 
+/** A server that does not care about abort: every request resolves when the test says so. */
 beforeEach(() => {
   pending.length = 0;
   vi.mocked(api.get).mockImplementation(
     (url: string, signal?: AbortSignal) =>
-      new Promise((resolve, reject) => {
-        pending.push({ url, signal, resolve: resolve as (value: unknown) => void, reject });
-        // Like fetch: an aborted request rejects with an AbortError.
-        signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
+      new Promise((resolve) => {
+        pending.push({ url, signal, resolve: resolve as (value: unknown) => void });
       }),
   );
 });
 
 describe('useResource', () => {
-  it('aborts the request of the old URL when the URL changes, and keeps only the new result', async () => {
+  it('aborts the request of the old URL, and a late answer of it is never shown', async () => {
     const { result, rerender } = renderHook(({ url }) => useResource<string>(url), {
       initialProps: { url: '/a' },
     });
@@ -40,9 +45,25 @@ describe('useResource', () => {
     await act(async () => {
       pending[1]?.resolve('new');
     });
-    // The old response arrives late: it must not overwrite the new one.
+    expect(result.current.data).toBe('new');
+    // The old response arrives after the new one: it must not overwrite it.
     await act(async () => {
       pending[0]?.resolve('old');
+    });
+    expect(result.current.data).toBe('new');
+  });
+
+  it('shows nothing from a request that was aborted before it answered', async () => {
+    const { result, rerender } = renderHook(({ url }) => useResource<string>(url), {
+      initialProps: { url: '/a' },
+    });
+    rerender({ url: '/b' });
+    await act(async () => {
+      pending[0]?.resolve('old');
+    });
+    expect(result.current.data).toBeNull();
+    await act(async () => {
+      pending[1]?.resolve('new');
     });
     expect(result.current.data).toBe('new');
   });
@@ -52,19 +73,32 @@ describe('useResource', () => {
     act(() => result.current.reload());
     expect(pending).toHaveLength(2);
     expect(pending[0]?.signal?.aborted).toBe(true);
+    expect(pending[1]?.signal?.aborted).toBe(false);
 
     unmount();
     expect(pending[1]?.signal?.aborted).toBe(true);
   });
 
-  it('does not show an aborted request as an error or as data', async () => {
-    const { result, rerender } = renderHook(({ url }) => useResource<string>(url), {
-      initialProps: { url: '/a' },
-    });
-    rerender({ url: '/b' });
+  it('keeps the payload of a realtime event when an older fetch answers afterwards', async () => {
+    const { result } = renderHook(() => useResource('/a', 'settings.changed'));
+    expect(pending).toHaveLength(1);
+
+    act(() => realtimeHolder.emit('from the event'));
+    expect(result.current.data).toBe('from the event' as never);
+    expect(pending[0]?.signal?.aborted).toBe(true);
+
     await act(async () => {
-      await Promise.resolve();
+      pending[0]?.resolve('older fetch');
     });
-    expect(result.current.data).toBeNull();
+    expect(result.current.data).toBe('from the event' as never);
+  });
+
+  it('keeps data written locally when an older fetch answers afterwards', async () => {
+    const { result } = renderHook(() => useResource<string>('/a'));
+    act(() => result.current.setData('written'));
+    await act(async () => {
+      pending[0]?.resolve('older fetch');
+    });
+    expect(result.current.data).toBe('written');
   });
 });

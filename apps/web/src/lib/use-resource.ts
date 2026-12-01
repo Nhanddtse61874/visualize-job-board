@@ -1,5 +1,5 @@
 import type { ServerEventPayloads, ServerEventType } from '@dev-cockpit/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import { useEvent } from './realtime';
 
@@ -18,16 +18,24 @@ export function useResource<E extends ServerEventType>(
 ): Resource<ServerEventPayloads[E]>;
 export function useResource<T>(url: string): Resource<T>;
 export function useResource<T>(url: string, event?: ServerEventType): Resource<T> {
-  const [data, setData] = useState<T | null>(null);
+  const [data, setState] = useState<T | null>(null);
   const [version, setVersion] = useState(0);
+  const loading = useRef<AbortController | null>(null);
+
+  // Data that arrives from elsewhere (an event, a write) is newer than any fetch still in flight.
+  const setData = useCallback((next: T) => {
+    loading.current?.abort();
+    setState(next);
+  }, []);
 
   useEffect(() => {
     // A new load, another URL or unmount aborts the request in flight; its result is never used.
     const controller = new AbortController();
+    loading.current = controller;
     api
       .get<T>(url, controller.signal)
       .then((next) => {
-        if (!controller.signal.aborted) setData(next);
+        if (!controller.signal.aborted) setState(next);
       })
       .catch(() => undefined); // an AbortError is expected here; other errors keep the data as it was
     return () => controller.abort();
