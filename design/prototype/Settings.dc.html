@@ -192,7 +192,7 @@ Cài đặt</button>
 <div style="font-size: 11px; color: #8A93A2; margin-top: 3px">{{sg.note}}</div>
 </div>
 <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #A0A8B6">{{sg.size}}</span>
-<button type="button" style="height: 32px; padding: 0 12px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer">Đổi thư mục</button>
+<button type="button" onClick="{{sg.changeFolder}}" style="height: 32px; padding: 0 12px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer">Đổi thư mục</button>
 </div>
 </sc-for>
 </section>
@@ -237,7 +237,7 @@ Cài đặt</button>
 <option value="1 năm">1 năm</option>
 <option value="6 tháng">6 tháng</option>
 </select></label>
-<button type="button" style="height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 11px; cursor: pointer">Đổi thư mục</button>
+<button type="button" onClick="{{lc.changeFolder}}" style="height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 11px; cursor: pointer">Đổi thư mục</button>
 </div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 16px; font-size: 12px; color: #A0A8B6">
 <span>Tên file: <span style="font-family: 'JetBrains Mono', monospace; color: #C9CED8">{{lc.pattern}}</span></span>
@@ -391,7 +391,7 @@ Cài đặt</button>
 <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #8A93A2">Plugin AIDD theo team</div>
 <div style="font-size: 12px; color: #A0A8B6; margin-top: 4px; line-height: 1.5">Dashboard đọc plugin để tạo danh sách agent. Bạn mở session để chỉnh cho chuẩn, dashboard đọc lại. Việc chạy phase, bàn giao, chạy lại phase (dùng lại session cũ) do plugin quyết định.</div>
 </div>
-<button type="button" style="height: 34px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px dashed #4A5160; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Thêm team</button>
+<button type="button" onClick="{{addTeam}}" style="height: 34px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px dashed #4A5160; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Thêm team</button>
 </div>
 <sc-for list="{{teams}}" as="tm" hint-placeholder-count="2">
 <div style="padding: 14px; border-radius: 12px; background: #0D0F13; border: 1px solid #262A33; display: flex; flex-direction: column; gap: 10px">
@@ -457,7 +457,7 @@ Cài đặt</button>
 <option value="1 năm">1 năm</option>
 <option value="6 tháng">6 tháng</option>
 </select></label>
-<button type="button" style="height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 11px; cursor: pointer">Đổi thư mục</button>
+<button type="button" onClick="{{lc.changeFolder}}" style="height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 11px; cursor: pointer">Đổi thư mục</button>
 </div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 16px; font-size: 12px; color: #A0A8B6">
 <span>Tên file: <span style="font-family: 'JetBrains Mono', monospace; color: #C9CED8">{{lc.pattern}}</span></span>
@@ -480,9 +480,70 @@ Cài đặt</button>
 </div>
 </sc-if>
 
+<sc-if value="{{hasPick}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; z-index: 70; background: rgba(6,7,10,0.72); display: flex; justify-content: center; align-items: flex-start; padding: 84px 16px 40px; box-sizing: border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="pick-title" style="width: 100%; max-width: 640px; background: #12141A; border: 1px solid #262A33; border-radius: 16px; box-shadow: 0 24px 80px rgba(0,0,0,0.55); display: flex; flex-direction: column; overflow: hidden">
+
+<div style="display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px; border-bottom: 1px solid #232731">
+<span style="{{pick.avatarStyle}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{pick.icon}}"></path></svg></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #8A93A2">Chọn thư mục</span>
+<h2 id="pick-title" style="margin: 0; font-size: 20px; font-weight: 700">{{pick.name}}</h2>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #A0A8B6">{{pick.note}}</p>
+</div>
+<button type="button" aria-label="Đóng" onClick="{{closePick}}" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 8px; border: 1px solid #262A33; background: #0D0F13; color: #A0A8B6; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 18px 22px 22px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<button type="button" aria-label="Lên thư mục cha" onClick="{{pick.up}}" style="{{pick.upStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5 M5 12l7-7 7 7"></path></svg></button>
+<input type="text" value="{{pick.draft}}" onChange="{{pick.onDraft}}" onKeyDown="{{pick.onDraftKey}}" aria-label="Đường dẫn thư mục" spellcheck="false" style="flex: 1 1 260px; min-width: 0; height: 40px; padding: 0 12px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font-family: 'JetBrains Mono', monospace; font-size: 12px; box-sizing: border-box">
+<button type="button" onClick="{{pick.openDraft}}" style="height: 40px; padding: 0 14px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer">Mở</button>
+</div>
+
+<div role="group" aria-label="Ổ đĩa" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{pick.roots}}" as="rt" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{rt.pressed}}" onClick="{{rt.open}}" style="{{rt.style}}">{{rt.label}}</button>
+</sc-for>
+</div>
+
+<div role="group" aria-label="Thư mục con" style="max-height: 320px; overflow-y: auto; border: 1px solid #262A33; border-radius: 12px; background: #0D0F13">
+<sc-if value="{{pick.loading}}" hint-placeholder-val="{{false}}"><div role="status" style="padding: 14px; font-size: 12px; color: #8A93A2">Đang đọc thư mục…</div></sc-if>
+<sc-if value="{{pick.empty}}" hint-placeholder-val="{{false}}"><div style="padding: 14px; font-size: 12px; color: #8A93A2">Không có thư mục con</div></sc-if>
+<sc-for list="{{pick.folders}}" as="fd" hint-placeholder-count="6">
+<button type="button" onClick="{{fd.open}}" style="display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 14px; background: none; border: 0; border-bottom: 1px solid #232731; color: #E7E9EE; font: inherit; font-size: 13px; text-align: left; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; color: #F2B33D"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+<span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{fd.name}}</span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; color: #6B7385"><path d="M9 18l6-6-6-6"></path></svg>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<input type="text" value="{{pick.newName}}" onChange="{{pick.onNewName}}" onKeyDown="{{pick.onNewNameKey}}" aria-label="Tên thư mục mới" placeholder="Tên thư mục mới" style="flex: 1 1 200px; min-width: 0; height: 40px; padding: 0 12px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; box-sizing: border-box">
+<button type="button" onClick="{{pick.create}}" style="{{pick.createStyle}}">+ Tạo thư mục</button>
+</div>
+
+<sc-if value="{{pick.hasError}}" hint-placeholder-val="{{false}}"><p role="alert" style="margin: 0; font-size: 12px; line-height: 1.5; color: #FF8F8F">{{pick.error}}</p></sc-if>
+
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 22px; border-top: 1px solid #232731; background: #0D0F13">
+<span style="flex: 1 1 220px; min-width: 0; font-size: 12px; color: #A0A8B6; overflow-wrap: anywhere">Chọn: <span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{pick.path}}</span></span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" onClick="{{closePick}}" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #262A33; background: #12141A; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Huỷ</button>
+<button type="button" onClick="{{pick.choose}}" style="{{pick.chooseStyle}}">{{pick.chooseLabel}}</button>
+</div>
+</div>
+
+</div>
+</div>
+</sc-if>
+
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"open":{"editor":"enum","options":["","agents","tasks","grade","jira","git","meetings"],"default":""},"off":{"editor":"text","default":""},"$preview":{"width":1440,"height":2400}}'>
+<script type="text/x-dc" data-dc-script data-props='{"open":{"editor":"enum","options":["","agents","tasks","grade","jira","git","meetings"],"default":""},"off":{"editor":"text","default":""},"pick":{"editor":"enum","options":["","logs","team"],"default":""},"pickError":{"editor":"text","default":""},"$preview":{"width":1440,"height":2400}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -493,6 +554,10 @@ class Component extends DCLogic {
       navOpen: false,
       open: props.open || null,
       theme: 'default',
+      pick: props.pick ? { target: props.pick, path: props.pick === 'team' ? '~/.claude/plugins/' : '~/dev-cockpit/logs/', draft: props.pick === 'team' ? '~/.claude/plugins/' : '~/dev-cockpit/logs/' } : null,
+      pickName: '',
+      pickError: props.pickError || '',
+      made: {},
       modules: mods,
       on: { jira: true, git: true, nPR: true, cal: true, transcript: true, hooks: true, sessions: true, aidd: true, logs: true, mcp: true, supervisor: true, scribe: true, planner: true, assistant: true,
         nDone: true, nConfirm: true, nFail: true, nMeet: true, nTranscript: true, nDue: false, chPush: true, chApp: true, chSound: false },
@@ -569,11 +634,11 @@ class Component extends DCLogic {
     var flow = { edges: edges, nodes: nodes, srcOn: src.filter(function (d) { return srcLive(d[0]); }).length + '/' + src.length, outOn: out.filter(function (d) { return d[4]; }).length + '/' + out.length };
 
     var storage = [
-      { name: 'Cơ sở dữ liệu', path: '~/dev-cockpit/data.db', note: 'SQLite · task, plan, điểm grade, lần chạy agent, lịch sử phiên bản', size: '18 MB', icon: I.db, c: '#5FD49C' },
-      { name: 'Thư mục logs', path: '~/dev-cockpit/logs/', note: 'Mỗi mục có thư mục, quy tắc tên và thời gian giữ riêng · xem log trong popup Cài đặt của từng module', size: '54 file', icon: I.folder, c: '#F2B33D' },
-      { name: 'Thư mục xuất file', path: '~/dev-cockpit/exports/', note: 'File .md xuất từ plan và báo cáo', size: '6 file', icon: I.download, c: '#7FB2FF' },
-      { name: 'Workspace AIDD', path: 'E:/work/gameboard-api · E:/work/gameboard-web', note: 'Đọc .planning/<công việc>/ để hiển thị file bàn giao giữa các phase', size: '2 repo', icon: I.puzzle, c: '#B3A6FF' }
-    ].map(function (s) { return Object.assign({}, s, { iconStyle: 'width:32px;height:32px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:' + s.c + ';background:' + hexA(s.c, 0.14) + ';border:1px solid ' + hexA(s.c, 0.38) }); });
+      { id: 'database', name: 'Cơ sở dữ liệu', path: '~/dev-cockpit/data.db', note: 'SQLite · task, plan, điểm grade, lần chạy agent, lịch sử phiên bản', size: '18 MB', icon: I.db, c: '#5FD49C' },
+      { id: 'logs', name: 'Thư mục logs', path: '~/dev-cockpit/logs/', note: 'Mỗi mục có thư mục, quy tắc tên và thời gian giữ riêng · xem log trong popup Cài đặt của từng module', size: '54 file', icon: I.folder, c: '#F2B33D' },
+      { id: 'exports', name: 'Thư mục xuất file', path: '~/dev-cockpit/exports/', note: 'File .md xuất từ plan và báo cáo', size: '6 file', icon: I.download, c: '#7FB2FF' },
+      { id: 'workspace', name: 'Workspace AIDD', path: 'E:/work/gameboard-api · E:/work/gameboard-web', note: 'Đọc .planning/<công việc>/ để hiển thị file bàn giao giữa các phase', size: '2 repo', icon: I.puzzle, c: '#B3A6FF' }
+    ].map(function (s) { return Object.assign({}, s, { changeFolder: openPick(s.id), iconStyle: 'width:32px;height:32px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:' + s.c + ';background:' + hexA(s.c, 0.14) + ';border:1px solid ' + hexA(s.c, 0.38) }); });
 
     var LOGS = {
       meeting: ['Họp', '#B3A6FF', 'logs/meeting/', 'meeting_<tên cuộc họp>_yyyymmdd.md', 'Scribe', 'Transcript Teams (họp bạn tạo) · tải tay (họp người khác tạo) · hoặc note thay log'],
@@ -590,7 +655,7 @@ class Component extends DCLogic {
       var l = LOGS[id];
       var cfg = st.logs[id];
       function setAt(i, v) { var all = Object.assign({}, self.state.logs); var c = all[id].slice(); c[i] = v; all[id] = c; self.setState({ logs: all }); }
-      return { name: l[0], folder: '~/dev-cockpit/' + l[2], pattern: l[3], by: l[4], src: l[5], keep: cfg[2],
+      return { changeFolder: openPick('log:' + id), name: l[0], folder: '~/dev-cockpit/' + l[2], pattern: l[3], by: l[4], src: l[5], keep: cfg[2],
         autoLabel: 'Tự động: ' + (cfg[0] ? 'bật' : 'tắt'), autoPressed: cfg[0] ? 'true' : 'false', toggleAuto: function () { setAt(0, !cfg[0]); },
         sumLabel: 'Kèm _summary: ' + (cfg[1] ? 'có' : 'không'), sumPressed: cfg[1] ? 'true' : 'false', toggleSum: function () { setAt(1, !cfg[1]); },
         onKeep: function (e) { setAt(2, e.target.value); },
@@ -598,6 +663,78 @@ class Component extends DCLogic {
         sumStyle: PILL + (cfg[1] ? 'background:rgba(76,195,138,0.14);color:#5FD49C;border:1px solid rgba(76,195,138,0.45)' : 'background:#12141A;color:#8A93A2;border:1px solid #2A2F3A'),
         chipStyle: 'font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;color:' + l[1] + ';background:' + hexA(l[1], 0.14),
         boxStyle: 'padding:12px 14px;border-radius:10px;background:#12141A;border:1px solid #232731;border-left:3px solid ' + l[1] + ';display:flex;flex-direction:column;gap:8px' };
+    }
+
+    /* "Chọn thư mục": the in-page folder picker of "Đổi thư mục" and "+ Thêm team". Sample folders of the design. */
+    var FOLDERS = {
+      '~/': ['.claude', 'dev-cockpit', 'Documents', 'Downloads'],
+      '~/.claude/': ['plugins', 'projects'],
+      '~/.claude/plugins/': ['aidd-game', 'aidd-platform'],
+      '~/dev-cockpit/': ['exports', 'logs'],
+      '~/dev-cockpit/logs/': ['1on1', 'agent', 'grade', 'inbox', 'meeting', 'note', 'plan', 'sharing', 'tool'],
+      'C:/': ['Program Files', 'Users', 'Windows'],
+      'E:/': ['work'],
+      'E:/work/': ['gameboard-api', 'gameboard-web', 'platform-infra']
+    };
+    var ROOTS = ['~/', 'C:/', 'E:/'];
+    var MOVE_NOTE = 'File trong thư mục cũ được chuyển sang đây, không ghi đè file đã có.';
+    var PICK = {
+      database: ['Cơ sở dữ liệu', 'File data.db được chép sang thư mục này và dùng tiếp ngay.', '~/dev-cockpit/'],
+      logs: ['Thư mục logs', MOVE_NOTE, '~/dev-cockpit/logs/'],
+      exports: ['Thư mục xuất file', MOVE_NOTE, '~/dev-cockpit/exports/'],
+      workspace: ['Workspace AIDD', 'Dashboard đọc các repo trong thư mục này, hoặc chính thư mục nếu nó là một repo.', 'E:/work/'],
+      team: ['Plugin AIDD của team', 'Chọn thư mục gốc của plugin, nơi có thư mục agents/.', '~/.claude/plugins/']
+    };
+    var ROOT_BTN = 'min-height:32px;padding:0 12px;border-radius:8px;font:inherit;font-family:JetBrains Mono,monospace;font-size:12px;font-weight:600;cursor:pointer;';
+    var DIM = ';opacity:0.5;cursor:default';
+    function pickMeta(target) { if (PICK[target]) return PICK[target]; var l = LOGS[target.slice(4)]; return ['Log ' + l[0], MOVE_NOTE, '~/dev-cockpit/' + l[2]]; }
+    function childrenOf(p) { return (FOLDERS[p] || []).concat(st.made[p] || []); }
+    function parentOf(p) { return ROOTS.indexOf(p) >= 0 ? null : p.replace(/[^\/]+\/$/, ''); }
+    function knownFolder(p) { if (FOLDERS[p] || ROOTS.indexOf(p) >= 0) return true; var up = parentOf(p); return !!up && childrenOf(up).indexOf(p.slice(up.length, -1)) >= 0; }
+    function goTo(p) { self.setState({ pick: Object.assign({}, self.state.pick, { path: p, draft: p }), pickError: '' }); }
+    function openPick(target) { return function () { var start = pickMeta(target)[2]; self.setState({ pick: { target: target, path: start, draft: start }, pickName: '', pickError: '' }); }; }
+    var pk = {};
+    var ps = st.pick;
+    if (ps) {
+      var pmeta = pickMeta(ps.target);
+      var kids = childrenOf(ps.path);
+      var pUp = parentOf(ps.path);
+      var canCreate = st.pickName.trim() !== '';
+      var openDraft = function () {
+        var d = self.state.pick.draft.trim().replace(/\\/g, '/');
+        if (d && d.slice(-1) !== '/') d += '/';
+        if (knownFolder(d)) goTo(d); else self.setState({ pickError: 'Không tìm thấy thư mục' });
+      };
+      var createFolder = function () {
+        var n = self.state.pickName.trim();
+        if (!n) return;
+        var made = Object.assign({}, self.state.made);
+        made[ps.path] = (made[ps.path] || []).concat([n]);
+        var np = ps.path + n + '/';
+        self.setState({ made: made, pickName: '', pick: Object.assign({}, self.state.pick, { path: np, draft: np }), pickError: '' });
+      };
+      pk = {
+        name: pmeta[0], note: pmeta[1], icon: I.folder, avatarStyle: avatar('#F2B33D'),
+        path: ps.path, draft: ps.draft,
+        onDraft: function (e) { self.setState({ pick: Object.assign({}, self.state.pick, { draft: e.target.value }) }); },
+        onDraftKey: function (e) { if (e.key === 'Enter') openDraft(); },
+        openDraft: openDraft,
+        up: function () { if (pUp) goTo(pUp); },
+        upStyle: 'display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;box-sizing:border-box;border-radius:8px;background:#262B36;border:1px solid #343A47;color:#E7E9EE;cursor:pointer' + (pUp ? '' : DIM),
+        roots: ROOTS.map(function (r) { var on = ps.path.indexOf(r) === 0; return { label: r, pressed: on ? 'true' : 'false', open: function () { goTo(r); },
+          style: ROOT_BTN + (on ? 'background:rgba(91,155,255,0.16);color:#7FB2FF;border:1px solid rgba(91,155,255,0.45)' : 'background:#12141A;color:#C9CED8;border:1px solid #2A2F3A') }; }),
+        folders: kids.map(function (n) { return { name: n, open: function () { goTo(ps.path + n + '/'); } }; }),
+        loading: false, empty: kids.length === 0,
+        newName: st.pickName,
+        onNewName: function (e) { self.setState({ pickName: e.target.value }); },
+        onNewNameKey: function (e) { if (e.key === 'Enter') createFolder(); },
+        create: createFolder,
+        createStyle: 'height:40px;padding:0 12px;border-radius:9px;background:transparent;border:1px dashed #4A5160;color:#C9CED8;font:inherit;font-size:12px;cursor:pointer' + (canCreate ? '' : DIM),
+        hasError: !!st.pickError, error: st.pickError,
+        choose: function () { self.setState({ pick: null, pickError: '' }); },
+        chooseLabel: 'Chọn thư mục này',
+        chooseStyle: 'display:inline-flex;align-items:center;min-height:40px;padding:0 20px;border-radius:8px;border:none;background:#5B9BFF;color:#0E1014;font:inherit;font-size:13px;font-weight:800;cursor:pointer'
+      };
     }
 
     var AC = { 'Team Lead': '#7FB2FF', 'Design': '#B3A6FF', 'Develop': '#5FD49C', 'QA': '#F2B33D' };
@@ -727,6 +864,8 @@ class Component extends DCLogic {
       ],
       sharedLogs: [logCfg('tool')],
       flow: flow, teams: teams,
+      addTeam: openPick('team'),
+      hasPick: !!ps, pick: pk, closePick: function () { self.setState({ pick: null, pickError: '' }); },
       hasPop: !!pm, pop: pop, closePop: function () { self.setState({ open: null }); },
       navOpen: !!st.navOpen, navExpanded: st.navOpen ? 'true' : 'false', toggleNav: function () { self.setState({ navOpen: !self.state.navOpen }); }, closeNav: function () { self.setState({ navOpen: false }); }
     };
