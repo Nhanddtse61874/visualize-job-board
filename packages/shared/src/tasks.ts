@@ -52,6 +52,26 @@ export const FRAME_SECTIONS: Record<PlanTemplate, readonly FrameSection[]> = {
 /** Shown in a frame section that has no content yet. */
 export const FRAME_EMPTY_TEXT = 'Chưa có · nhập nhật ký để session đề xuất nội dung';
 
+/** A bullet or a number at the start of a line: "- ", "* ", "• ", "+ ", "1. ", "1) ". */
+const LINE_MARKER = /^(?:[-*•+]|\d{1,3}[.)])\s+/;
+
+/** The ideas of a text, one per non-empty line, without a leading bullet or number. */
+export function planLines(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(LINE_MARKER, '').trim())
+    .filter(Boolean);
+}
+
+/** The ideas of a frame section, whether it is stored as a text or as a list. */
+export function frameLines(value: string | string[] | undefined): string[] {
+  const parts = Array.isArray(value) ? value : typeof value === 'string' ? [value] : [];
+  return parts.flatMap(planLines);
+}
+
+/** Largest plan file "Nhập .md" takes, in characters (the browser checks bytes, which are never fewer). */
+export const PLAN_IMPORT_MAX_CHARS = 200_000;
+
 /** Content of the frame sections by section key; a `list` section holds an array. */
 export type PlanFields = Record<string, string | string[]>;
 
@@ -234,13 +254,12 @@ export function planMarkdown(groupName: string, task: Task): string {
   );
   lines.push('');
   for (const section of FRAME_SECTIONS[plan.template]) {
-    const value = plan.fields[section.key];
+    const ideas = frameLines(plan.fields[section.key]);
     lines.push(`## ${section.label}`);
-    if (section.list && Array.isArray(value) && value.length) {
-      value.forEach((line, index) => lines.push(`${index + 1}. ${line}`));
-    } else {
-      lines.push(typeof value === 'string' && value ? value : FRAME_EMPTY_TEXT);
-    }
+    if (!ideas.length) lines.push(FRAME_EMPTY_TEXT);
+    else if (section.list) ideas.forEach((idea, index) => lines.push(`${index + 1}. ${idea}`));
+    else if (ideas.length === 1) lines.push(ideas[0] ?? '');
+    else for (const idea of ideas) lines.push(`- ${idea}`);
     lines.push('');
   }
   lines.push(`## PDCA · Chu kỳ ${plan.cycle}`);
@@ -258,7 +277,10 @@ export function planMarkdown(groupName: string, task: Task): string {
   lines.push('## Nhật ký');
   if (!plan.logs.length) lines.push('_Chưa có nhật ký_');
   for (const log of plan.logs) {
-    lines.push(`- **${formatDayMonth(log.date)}** · ${log.text}`);
+    const [first = '', ...rest] = log.text.split(/\r?\n/);
+    lines.push(`- **${formatDayMonth(log.date)}** · ${first.trim()}`);
+    // Further lines stay inside the list item, so they never read as a heading when the file is imported.
+    for (const line of rest) if (line.trim()) lines.push(`  ${line.trim()}`);
     for (const change of log.changes) lines.push(`  - ${change}`);
   }
   lines.push('');
