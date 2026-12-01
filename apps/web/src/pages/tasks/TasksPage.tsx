@@ -8,7 +8,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppInfo } from '../../app/AppInfo';
 import { ApiError, api } from '../../lib/api';
-import { useEvent } from '../../lib/realtime';
+import { useEvent, useReconnect } from '../../lib/realtime';
 import { pageShowingNewest } from '../../lib/sort';
 import { useResource } from '../../lib/use-resource';
 import { TasksContent } from './TasksContent';
@@ -44,6 +44,10 @@ export function TasksPage() {
     const next = Array.isArray(answer?.groups) ? answer : EMPTY_BOARD;
     setBoard((current) => (current && current.rev > next.rev ? current : next));
   }, []);
+  // Events sent while the connection was down are gone (a Planner run the server restarted on shows as running
+  // for good): the board is read again once the connection is back.
+  const [version, setVersion] = useState(0);
+  useReconnect(() => setVersion((value) => value + 1));
   useEffect(() => {
     let active = true;
     api
@@ -55,7 +59,7 @@ export function TasksPage() {
     return () => {
       active = false;
     };
-  }, [accept]);
+  }, [accept, version]);
   useEvent('tasks.changed', accept);
 
   const actions = useMemo<TasksActions>(() => {

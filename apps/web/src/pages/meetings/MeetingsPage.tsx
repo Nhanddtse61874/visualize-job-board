@@ -10,7 +10,7 @@ import { useAppInfo } from '../../app/AppInfo';
 import { PAGE_TITLE_STYLE, PageMain } from '../../components/PageMain';
 import { api } from '../../lib/api';
 import { css } from '../../lib/css';
-import { useEvent } from '../../lib/realtime';
+import { useEvent, useReconnect } from '../../lib/realtime';
 import { useResource } from '../../lib/use-resource';
 import { MeetingsContent } from './MeetingsContent';
 import {
@@ -52,6 +52,7 @@ function useMeetingsQuery<T>(url: string | null, onMissing?: () => void): T | nu
   }, [url, version]);
 
   useEvent('meetings.changed', () => setVersion((value) => value + 1));
+  useReconnect(() => setVersion((value) => value + 1));
   return url ? data : null;
 }
 

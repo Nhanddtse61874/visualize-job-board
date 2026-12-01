@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppInfo } from '../../app/AppInfo';
 import { useModules } from '../../app/modules';
 import { api } from '../../lib/api';
-import { useEvent } from '../../lib/realtime';
+import { useEvent, useReconnect } from '../../lib/realtime';
 import { AgentsContent } from './AgentsContent';
 import {
   INITIAL_AGENTS_STATE,
@@ -41,6 +41,7 @@ function usePhaseChat(url: string | null) {
   const reload = useCallback(() => setVersion((value) => value + 1), []);
   useEvent('agent-runs.changed', reload);
   useEvent('sessions.changed', reload);
+  useReconnect(reload);
 
   const show = useCallback((target: string, messages: SessionChatMessage[]) => {
     setChat({ url: target, messages });

@@ -103,7 +103,7 @@ Test unit nằm cạnh file nguồn: `foo.ts` ↔ `foo.test.ts`.
 ### 5. Realtime
 
 - Một WebSocket tại `/ws`. Server gửi sự kiện dạng `{ type, payload, at }`, kiểu khai báo trong `packages/shared`.
-- Giao diện tự kết nối lại khi mất kết nối. Sự kiện phát lúc mất kết nối thì mất, nên mỗi lần kết nối lại (không phải lần kết nối đầu) mọi `useResource` đang hiện tự đọc lại dữ liệu một lần (KAN-33). Thông báo kết nối lại chờ kết nối giữ được 1 giây và gộp cả chuỗi lần rớt thành một; thời gian chờ thử lại chỉ về mức nhỏ nhất sau khi kết nối đã mở liên tục từ 5 giây, nên đường truyền chập chờn không làm tải lại liên tục.
+- Giao diện tự kết nối lại khi mất kết nối. Sự kiện phát lúc mất kết nối thì mất, nên mỗi lần kết nối lại (không phải lần kết nối đầu) mọi `useResource` đang hiện tự đọc lại dữ liệu một lần (KAN-33). Thông báo kết nối lại chờ kết nối giữ được 1 giây và gộp cả chuỗi lần rớt thành một; thời gian chờ thử lại chỉ về mức nhỏ nhất sau khi kết nối đã mở liên tục từ 5 giây, nên đường truyền chập chờn không làm tải lại liên tục. Nơi nào tải dữ liệu mà không qua `useResource` (Việc cá nhân, Lịch họp, chat của phase, chân trang đồng bộ, đồng bộ Jira) cũng gọi `useReconnect` để tải lại.
 - Hook `useEvent(type, handler)` cho các trang đăng ký nhận sự kiện.
 
 ### 6. Trạng thái đồng bộ của nguồn dữ liệu
