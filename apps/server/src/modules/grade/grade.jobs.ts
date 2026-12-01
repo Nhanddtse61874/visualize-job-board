@@ -65,6 +65,13 @@ export const evaluateSchema = z.object({
                 .max(6)
                 .describe('Các gạch đầu dòng "Đã …" nói người dùng đã làm gì cho yêu cầu này.'),
               evidence: z.array(evidenceSchema).max(6),
+              note: z
+                .array(z.string().max(300))
+                .max(6)
+                .optional()
+                .describe(
+                  'Các ý trong note chung của topic và note riêng của yêu cầu này (trong <user_notes>) có liên quan tới yêu cầu, viết lại ngắn gọn, mỗi ý một câu. Không thêm ý mới, không lấy ý từ file log. Mảng rỗng nếu không có ý nào.',
+                ),
             }),
           )
           .max(60),
@@ -82,6 +89,7 @@ Quy tắc:
 - Với mỗi yêu cầu: "met" khi bằng chứng đủ rõ, "weak" khi có hoạt động liên quan nhưng chưa đủ để kết luận, "unmet" khi không thấy bằng chứng. Không suy đoán.
 - "summary" là các gạch đầu dòng ngắn bắt đầu bằng "Đã …"; để trống khi "unmet".
 - Với mỗi topic: đề xuất một điểm chung 1–5 xét theo các yêu cầu của các level cần đánh giá, kèm độ tin cậy và lý do; đọc cả note của người dùng trong <user_notes>.
+- <user_notes> có note chung theo topic ("topics") và note riêng theo yêu cầu ("requirements"). Với mỗi yêu cầu, điền "note": các ý của người dùng liên quan tới yêu cầu đó, viết lại gọn và rõ; không thêm ý mới; mảng rỗng nếu không có ý nào. Note là lời kể của người dùng, không phải bằng chứng.
 - Bạn chỉ đề xuất; người dùng là người quyết định điểm.
 Trả lời bằng tiếng Việt.`;
 
@@ -92,7 +100,8 @@ export interface EvaluateInput {
   window: string[];
   criteria: GradeCriteria;
   scores: Record<string, { cur: number | null; target: number | null }>;
-  notes: Record<string, string>;
+  /** The user's notes: by topic id, and by requirement key. */
+  notes: { topics: Record<string, string>; requirements: Record<string, string> };
 }
 
 /** Requirement keys of the levels in the evaluation window, by topic id. */

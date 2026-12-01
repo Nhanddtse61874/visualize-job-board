@@ -1,7 +1,14 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import type { GradeCriteriaFile, GradeSources, GradeState, ServerEvent } from '@dev-cockpit/shared';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  GRADE_REPORT_SAMPLE,
+  type GradeCriteria,
+  type GradeCriteriaEdit,
+  type GradeSources,
+  type GradeState,
+  type ServerEvent,
+} from '@dev-cockpit/shared';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createApp, type App } from '../../app.js';
 import { DemoLlmClient } from '../../llm/demo-llm.client.js';
 import { makeTempHome } from '../../test/temp-home.js';
@@ -12,15 +19,12 @@ import { parsePlan } from './grade.sources.js';
 const temp = makeTempHome();
 const apps: App[] = [];
 
-async function start(
-  options: { demo?: boolean; home?: string; openPath?: (file: string) => Promise<void> } = {},
-) {
+async function start(options: { demo?: boolean; home?: string } = {}) {
   const llm = new DemoLlmClient();
   const app = await createApp({
     config: { port: 4000, home: options.home ?? temp.create(), demo: options.demo ?? false },
     system: {
       openTerminal: async () => undefined,
-      openPath: options.openPath,
     },
     openUrl: async () => undefined,
     prSource: { list: async () => [] },
@@ -363,7 +367,26 @@ describe('demo mode', () => {
     const { app } = await start({ demo: true, home });
     await call(app, 'POST', '/api/grade/evaluate');
     await app.grade.idle();
+    const input = editOf(SAMPLE_CRITERIA);
+    input.tabs.org.name = 'Tổ chức';
+    expect((await call(app, 'PUT', '/api/grade/criteria', input)).status).toBe(200);
+    await call(app, 'PUT', '/api/grade/report-template', { text: GRADE_REPORT_SAMPLE });
+    const report = await call<{ path: string }>(app, 'POST', '/api/grade/report');
+    expect(report.body.path).toBe('~/dev-cockpit/exports/grade_report_FY2026_2nd_toi_20261120.md');
     expect(existsSync(home)).toBe(false);
+  });
+
+  it('shows the note the Supervisor mapped and keeps it after a run', async () => {
+    const { app } = await start({ demo: true });
+    const note = {
+      text: 'Tháng 11 đã kết nối team mobile và backend để thống nhất API lobby trước Sprint Review',
+      by: 'agent',
+    };
+    expect((await getState(app)).evaluation.reqNotes).toEqual({ 'o1|PE2|0': note });
+    expect((await getState(app)).report.template).toBeNull();
+    await call(app, 'POST', '/api/grade/evaluate');
+    await app.grade.idle();
+    expect((await getState(app)).evaluation.reqNotes).toEqual({ 'o1|PE2|0': note });
   });
 });
 
@@ -462,62 +485,385 @@ describe('members and scores', () => {
   });
 });
 
-describe('criteria file', () => {
-  it('is written with the sample on the first start and read from then on', async () => {
-    const home = temp.create();
-    const first = await start({ home });
-    const file = path.join(home, CRITERIA_FILE_NAME);
-    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(SAMPLE_CRITERIA);
-    expect((await getState(first.app)).criteriaIsSample).toBe(true);
+/** What the criteria editor sends for criteria that were not touched. */
+function editOf(criteria: GradeCriteria): GradeCriteriaEdit {
+  const tab = (key: 'org' | 'prod'): GradeCriteriaEdit['tabs']['org'] => ({
+    name: criteria.tabs[key].name,
+    levels: [...criteria.tabs[key].levels],
+    principle: criteria.tabs[key].principle,
+    topics: criteria.tabs[key].topics.map((topic) => ({
+      id: topic.id,
+      name: topic.name,
+      desc: topic.desc,
+      req: Object.fromEntries(
+        Object.entries(topic.req).map(([level, texts]) => [
+          level,
+          texts.map((text, index) => ({ text, origKey: `${topic.id}|${level}|${index}` })),
+        ]),
+      ),
+    })),
+  });
+  return {
+    levels: criteria.levels.map((name) => ({ from: name, name })),
+    tracks: criteria.tracks.map((name) => ({ from: name, name })),
+    tabs: { org: tab('org'), prod: tab('prod') },
+  };
+}
 
+describe('criteria', () => {
+  const FILE = CRITERIA_FILE_NAME;
+
+  it('uses the sample until criteria are saved and never writes a criteria file', async () => {
+    const home = temp.create();
+    const { app } = await start({ home });
+    const state = await getState(app);
+    expect(state.criteriaIsSample).toBe(true);
+    expect(state.criteria).toEqual(SAMPLE_CRITERIA);
+    expect(existsSync(path.join(home, FILE))).toBe(false);
+    await call(app, 'PUT', '/api/grade/criteria', editOf(SAMPLE_CRITERIA));
+    expect(existsSync(path.join(home, FILE))).toBe(false);
+  });
+
+  it('imports an existing grade-criteria.json once and leaves the file alone', async () => {
+    const home = temp.create();
+    const file = path.join(home, FILE);
     const mine = structuredClone(SAMPLE_CRITERIA);
     mine.tabs.org.name = 'Tổ chức';
     mine.tabs.org.topics = mine.tabs.org.topics.slice(0, 2);
     writeFileSync(file, JSON.stringify(mine));
+    const first = await start({ home });
     const state = await getState(first.app);
     expect(state.criteriaIsSample).toBe(false);
     expect(state.criteria.tabs.org.name).toBe('Tổ chức');
     expect(state.criteria.tabs.org.topics).toHaveLength(2);
+
+    writeFileSync(file, JSON.stringify(SAMPLE_CRITERIA));
+    expect((await getState(first.app)).criteria.tabs.org.name).toBe('Tổ chức');
+    await first.app.server.close();
+    apps.splice(0);
+
+    const second = await start({ home });
+    expect((await getState(second.app)).criteria.tabs.org.name).toBe('Tổ chức');
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(SAMPLE_CRITERIA);
   });
 
-  it('falls back to the sample when the file is invalid', async () => {
-    const home = temp.create();
-    const { app } = await start({ home });
-    const file = path.join(home, CRITERIA_FILE_NAME);
+  it('ignores an invalid criteria file', async () => {
     for (const content of [
       '{ not json',
       JSON.stringify({ levels: [] }),
       JSON.stringify({ ...SAMPLE_CRITERIA, extra: 1 }),
     ]) {
-      writeFileSync(file, content);
+      const home = temp.create();
+      writeFileSync(path.join(home, FILE), content);
+      const { app } = await start({ home });
       const state = await getState(app);
       expect(state.criteria).toEqual(SAMPLE_CRITERIA);
       expect(state.criteriaIsSample).toBe(true);
     }
   });
 
-  it('describes the file for the Grade roles settings popup', async () => {
-    const home = temp.create();
-    const { app } = await start({ home });
-    const info = (await call<GradeCriteriaFile>(app, 'GET', '/api/grade/criteria-file')).body;
-    expect(info.path.endsWith('/grade-criteria.json')).toBe(true);
-    expect(info.levels).toEqual(SAMPLE_CRITERIA.levels);
-    expect(info.isSample).toBe(true);
+  it('saves edited criteria and keeps the data of what stays, wherever it moved or was reworded', async () => {
+    const { app } = await start();
+    await call(app, 'PUT', '/api/grade/members/me/window', { levels: ['PE2', 'PE3'] });
+    await call(app, 'PUT', '/api/grade/members/me/scores/o1', { cur: 3, target: 4 });
+    await call(app, 'PUT', '/api/grade/members/me/scores/o2', { cur: 2 });
+    await call(app, 'PUT', '/api/grade/notes/o2', { text: 'Note của o2' });
+    await call(app, 'PUT', '/api/grade/req-notes', { key: 'o1|PE2|1', text: 'Ý của tôi' });
+    const db = app.db.get();
+    const at = new Date().toISOString();
+    const where = period(app);
+    db.prepare(
+      `INSERT INTO grade_results (member_id, period, req_key, status, evidence, summary) VALUES ('me', ?, 'o1|PE2|1', 'met', '[]', '["Đã làm"]')`,
+    ).run(where);
+    db.prepare(
+      `INSERT INTO grade_thread_messages (member_id, period, req_key, who, text, pending, created_at) VALUES ('me', ?, 'o1|PE2|1', 'me', 'Mô tả', 0, ?)`,
+    ).run(where, at);
+    db.prepare(
+      `INSERT INTO grade_actions (id, period, name, src_type, src, extracting, position) VALUES ('x1', ?, 'Việc', 'log', 'a.md', 0, 0)`,
+    ).run(where);
+    db.prepare(
+      `INSERT INTO grade_steps (id, action_id, position, phase, text, cite, topic_id) VALUES ('x1s0', 'x1', 0, '•', 'Bước', 'a.md', 'o2')`,
+    ).run();
+
+    const input = editOf(SAMPLE_CRITERIA);
+    input.levels[1] = { from: 'PE2', name: 'L2' };
+    input.tracks[0] = { from: 'Dev', name: 'Developer' };
+    input.tabs.org.levels = ['L2', 'PE3', 'PE4'];
+    for (const topic of input.tabs.org.topics) {
+      if (topic.req.PE2) {
+        topic.req.L2 = topic.req.PE2;
+        delete topic.req.PE2;
+      }
+    }
+    input.tabs.org.topics[0]!.req.L2!.reverse();
+    input.tabs.org.topics[0]!.req.L2![0]!.text += ' (đã sửa chữ)';
+    input.tabs.org.topics.splice(1, 1);
+    input.tabs.org.topics.push({
+      id: null,
+      name: 'Topic mới',
+      desc: '',
+      req: { L2: [{ text: 'Yêu cầu mới', origKey: null }] },
+    });
+
+    const response = await call(app, 'PUT', '/api/grade/criteria', input);
+    expect(response.status).toBe(200);
+    const state = response.body;
+    expect(state.members[0]).toMatchObject({ level: 'L2', track: 'Developer', window: ['L2', 'PE3'] });
+    expect(state.criteriaIsSample).toBe(false);
+    expect(state.criteria.levels[1]).toBe('L2');
+    expect(state.criteria.tabs.org.topics.map((topic) => topic.id).slice(-2)).toEqual(['o11', 'o13']);
+    expect(state.evaluation.results['o1|L2|0']).toMatchObject({ status: 'met', summary: ['Đã làm'] });
+    expect(state.evaluation.results['o1|PE2|1']).toBeUndefined();
+    expect(state.evaluation.threads['o1|L2|0']?.[0]?.text).toBe('Mô tả');
+    expect(state.evaluation.reqNotes['o1|L2|0']).toEqual({ text: 'Ý của tôi', by: 'me' });
+    expect(Object.keys(state.evaluation.reqNotes)).toEqual(['o1|L2|0']);
+    expect(state.members[0]?.scores.o1).toEqual({ cur: 3, target: 4 });
+    expect(state.members[0]?.scores.o2).toBeUndefined();
+    expect(state.evaluation.notes.o2).toBeUndefined();
+    expect(state.links[where]?.[0]?.steps[0]?.topic).toBeNull();
+    expect(state.criteria.tabs.org.topics[0]?.req.L2?.[0]).toBe(
+      'Chia sẻ thông tin kịp thời cho các bên liên quan (đã sửa chữ)',
+    );
+
+    // Saved criteria are what the server reads from now on, also after a restart.
+    expect((await getState(app)).criteria).toEqual(state.criteria);
   });
 
-  it('opens the file with the system, only outside demo mode', async () => {
-    const openPath = vi.fn(async () => undefined);
-    const home = temp.create();
-    const { app } = await start({ home, openPath });
-    await call(app, 'POST', '/api/grade/criteria-file/open');
-    expect(openPath).toHaveBeenCalledWith(path.join(home, CRITERIA_FILE_NAME));
+  it('keeps the data of a reworded or moved requirement and removes that of a deleted one', async () => {
+    const { app } = await start();
+    await call(app, 'PUT', '/api/grade/req-notes', { key: 'o1|PE2|0', text: 'Ghi chú 0' });
+    await call(app, 'PUT', '/api/grade/req-notes', { key: 'o1|PE2|1', text: 'Ghi chú 1' });
 
-    const demoOpen = vi.fn(async () => undefined);
-    const demo = await start({ demo: true, openPath: demoOpen });
-    const info = (await call<GradeCriteriaFile>(demo.app, 'GET', '/api/grade/criteria-file')).body;
-    expect(info.path).toBe('~/dev-cockpit/grade-criteria.json');
-    await call(demo.app, 'POST', '/api/grade/criteria-file/open');
-    expect(demoOpen).not.toHaveBeenCalled();
+    const reworded = editOf(SAMPLE_CRITERIA);
+    reworded.tabs.org.topics[0]!.req.PE2![0]!.text = 'Hoàn toàn khác';
+    let state = (await call(app, 'PUT', '/api/grade/criteria', reworded)).body;
+    expect(state.evaluation.reqNotes['o1|PE2|0']?.text).toBe('Ghi chú 0');
+
+    const swapped = editOf(state.criteria);
+    swapped.tabs.org.topics[0]!.req.PE2!.reverse();
+    state = (await call(app, 'PUT', '/api/grade/criteria', swapped)).body;
+    expect(state.evaluation.reqNotes['o1|PE2|0']?.text).toBe('Ghi chú 1');
+    expect(state.evaluation.reqNotes['o1|PE2|1']?.text).toBe('Ghi chú 0');
+
+    const removed = editOf(state.criteria);
+    removed.tabs.org.topics[0]!.req.PE2!.shift();
+    state = (await call(app, 'PUT', '/api/grade/criteria', removed)).body;
+    expect(state.evaluation.reqNotes).toEqual({ 'o1|PE2|0': { text: 'Ghi chú 0', by: 'me' } });
+
+    const added = editOf(state.criteria);
+    added.tabs.org.topics[0]!.req.PE2!.push({ text: 'Mới', origKey: null });
+    state = (await call(app, 'PUT', '/api/grade/criteria', added)).body;
+    expect(state.evaluation.reqNotes['o1|PE2|1']).toBeUndefined();
+  });
+
+  it('refuses to drop a level a member uses and changes nothing', async () => {
+    const { app } = await start();
+    const input = editOf(SAMPLE_CRITERIA);
+    input.levels.splice(1, 1);
+    input.tabs.org.levels = ['PE3', 'PE4'];
+    const response = await call<{ error: { message: string } }>(app, 'PUT', '/api/grade/criteria', input);
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toBe('Không bỏ được bậc PE2: Tôi đang ở bậc này');
+    expect((await getState(app)).criteria).toEqual(SAMPLE_CRITERIA);
+  });
+
+  it('refuses to save while an evaluation runs or an answer is pending', async () => {
+    const { app } = await start();
+    const db = app.db.get();
+    db.prepare(
+      `INSERT INTO grade_runs (id, member_id, period, number, status, started_at) VALUES ('r', 'me', ?, 1, 'running', ?)`,
+    ).run(period(app), new Date().toISOString());
+    let response = await call<{ error: { message: string } }>(
+      app,
+      'PUT',
+      '/api/grade/criteria',
+      editOf(SAMPLE_CRITERIA),
+    );
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toContain('Đang chạy đánh giá');
+    db.prepare(`UPDATE grade_runs SET status = 'done'`).run();
+
+    db.prepare(
+      `INSERT INTO grade_thread_messages (member_id, period, req_key, who, text, pending, created_at) VALUES ('me', ?, 'o1|PE2|0', 'agent', '', 1, ?)`,
+    ).run(period(app), new Date().toISOString());
+    response = await call(app, 'PUT', '/api/grade/criteria', editOf(SAMPLE_CRITERIA));
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toContain('Agent đang trả lời');
+  });
+
+  it('validates the criteria it is given', async () => {
+    const { app } = await start();
+    const dup = editOf(SAMPLE_CRITERIA);
+    dup.levels[0] = { from: 'PE1+', name: 'PE2' };
+    const pipe = editOf(SAMPLE_CRITERIA);
+    pipe.levels[0] = { from: 'PE1+', name: 'a|b' };
+    const empty = editOf(SAMPLE_CRITERIA);
+    empty.tabs.org.topics = [];
+    const bad: unknown[] = [
+      dup,
+      pipe,
+      empty,
+      { levels: [], tracks: [] },
+      { ...editOf(SAMPLE_CRITERIA), extra: 1 },
+    ];
+    for (const body of bad) {
+      expect((await call(app, 'PUT', '/api/grade/criteria', body)).status).toBe(400);
+    }
+    expect((await getState(app)).criteria).toEqual(SAMPLE_CRITERIA);
+  });
+
+  it('announces the new criteria with the whole state', async () => {
+    const { app } = await start();
+    const events: ServerEvent[] = [];
+    app.bus.subscribe((event) => events.push(event));
+    const input = editOf(SAMPLE_CRITERIA);
+    input.tabs.org.name = 'Tổ chức';
+    const body = (await call(app, 'PUT', '/api/grade/criteria', input)).body;
+    const published = events.filter((event) => event.type === 'grade.changed');
+    expect(published.at(-1)?.payload).toEqual(body);
+    expect(body.criteria.tabs.org.name).toBe('Tổ chức');
+  });
+});
+
+describe('notes per requirement', () => {
+  it('stores a note per requirement and deletes an empty one', async () => {
+    const { app } = await start();
+    let state = (await call(app, 'PUT', '/api/grade/req-notes', { key: 'o1|PE2|0', text: 'Ý 1\nÝ 2' })).body;
+    expect(state.evaluation.reqNotes['o1|PE2|0']).toEqual({ text: 'Ý 1\nÝ 2', by: 'me' });
+    state = (await call(app, 'PUT', '/api/grade/req-notes', { key: 'o1|PE2|0', text: '  ' })).body;
+    expect(state.evaluation.reqNotes).toEqual({});
+    expect((await call(app, 'PUT', '/api/grade/req-notes', { key: 'o1|PE2|9', text: 'x' })).status).toBe(404);
+    expect((await call(app, 'PUT', '/api/grade/req-notes', { key: 'zz', text: 'x' })).status).toBe(404);
+    expect(
+      (await call(app, 'PUT', '/api/grade/req-notes', { key: 'o1|PE2|0', text: 'x'.repeat(2001) })).status,
+    ).toBe(400);
+  });
+
+  it('maps the refined ideas of the notes into each requirement, never over a note the user wrote', async () => {
+    const home = temp.create();
+    const { app, llm } = await start({ home });
+    await call(app, 'PUT', '/api/grade/notes/o1', { text: 'Kết nối team mobile và backend' });
+    await call(app, 'PUT', '/api/grade/req-notes', { key: 'o1|PE2|1', text: 'Tự viết' });
+    const answer = (requirements: object[]) => ({
+      output: { topics: [{ topicId: 'o1', score: null, confidence: 0, reason: '', requirements }] },
+      costUsd: 1,
+      tokens: 1000,
+      durationMs: 1000,
+      contextPercent: 5,
+    });
+    const requirement = (key: string, note?: string[]) => ({
+      key,
+      status: 'unmet',
+      summary: [],
+      evidence: [],
+      ...(note ? { note } : {}),
+    });
+
+    llm.register('supervisor.evaluate', () =>
+      answer([
+        requirement('o1|PE2|0', ['Ý đã tinh chỉnh', ' ']),
+        requirement('o1|PE2|1', ['ghi đè']),
+        requirement('o1|PE4|0', ['ngoài cửa sổ']),
+      ]),
+    );
+    await call(app, 'POST', '/api/grade/evaluate');
+    await app.grade.idle();
+    let state = await getState(app);
+    expect(state.evaluation.reqNotes['o1|PE2|0']).toEqual({ text: 'Ý đã tinh chỉnh', by: 'agent' });
+    expect(state.evaluation.reqNotes['o1|PE2|1']).toEqual({ text: 'Tự viết', by: 'me' });
+    expect(state.evaluation.reqNotes['o1|PE4|0']).toBeUndefined();
+    const prompt = llm.requests[0]?.prompt ?? '';
+    const notes = JSON.parse(readTag(prompt, 'user_notes') ?? '{}') as {
+      topics: Record<string, string>;
+      requirements: Record<string, string>;
+    };
+    expect(notes.topics.o1).toBe('Kết nối team mobile và backend');
+    expect(notes.requirements['o1|PE2|1']).toBe('Tự viết');
+    const logName = app.ownRuns.list()[0]?.outputs[0] ?? '';
+    const log = readFileSync(path.join(home, 'logs', 'grade', logName), 'utf8');
+    expect(log).toContain('- Note chung: Kết nối team mobile và backend');
+    expect(log).toContain('  - Note: Ý đã tinh chỉnh');
+
+    // An empty list removes the agent's note, a missing one leaves it.
+    llm.register('supervisor.evaluate', () => answer([requirement('o1|PE2|0', [])]));
+    await call(app, 'POST', '/api/grade/evaluate');
+    await app.grade.idle();
+    state = await getState(app);
+    expect(state.evaluation.reqNotes['o1|PE2|0']).toBeUndefined();
+
+    llm.register('supervisor.evaluate', () => answer([requirement('o1|PE2|0', ['Lại có'])]));
+    await call(app, 'POST', '/api/grade/evaluate');
+    await app.grade.idle();
+    llm.register('supervisor.evaluate', () => answer([requirement('o1|PE2|0')]));
+    await call(app, 'POST', '/api/grade/evaluate');
+    await app.grade.idle();
+    state = await getState(app);
+    expect(state.evaluation.reqNotes['o1|PE2|0']).toEqual({ text: 'Lại có', by: 'agent' });
+  });
+
+  it('does not write over a note the user typed while the agent worked', async () => {
+    const { app, llm } = await start();
+    llm.register('supervisor.evaluate', () => {
+      app.grade.setReqNote('o1|PE2|0', 'Gõ lúc agent chạy');
+      return {
+        output: {
+          topics: [
+            {
+              topicId: 'o1',
+              score: null,
+              confidence: 0,
+              reason: '',
+              requirements: [
+                { key: 'o1|PE2|0', status: 'unmet', summary: [], evidence: [], note: ['Của agent'] },
+              ],
+            },
+          ],
+        },
+        costUsd: 1,
+        tokens: 1000,
+        durationMs: 1000,
+        contextPercent: 5,
+      };
+    });
+    await call(app, 'POST', '/api/grade/evaluate');
+    await app.grade.idle();
+    expect((await getState(app)).evaluation.reqNotes['o1|PE2|0']).toEqual({
+      text: 'Gõ lúc agent chạy',
+      by: 'me',
+    });
+  });
+});
+
+describe('report', () => {
+  it('refuses to export without a template', async () => {
+    const { app } = await start();
+    const response = await call<{ error: { message: string } }>(app, 'POST', '/api/grade/report');
+    expect(response.status).toBe(400);
+    expect(response.body.error.message.startsWith('Chưa có template báo cáo')).toBe(true);
+  });
+
+  it('stores the template and exports it filled into the exports folder', async () => {
+    const home = temp.create();
+    const { app } = await start({ home });
+    let state = (
+      await call(app, 'PUT', '/api/grade/report-template', { text: `${GRADE_REPORT_SAMPLE}\n{khong_co}` })
+    ).body;
+    expect(state.report.template).toContain('{khong_co}');
+    await call(app, 'PUT', '/api/grade/members/me/scores/o1', { cur: 3, target: 4 });
+
+    const response = await call<{ path: string }>(app, 'POST', '/api/grade/report');
+    expect(response.status).toBe(200);
+    const today = new Date();
+    const stamp = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
+    const name = `grade_report_${period(app)}_toi_${stamp}.md`;
+    expect(response.body.path.endsWith(`/exports/${name}`)).toBe(true);
+    const content = readFileSync(path.join(home, 'exports', name), 'utf8');
+    expect(content).toContain(`# Báo cáo grade roles · ${period(app)}`);
+    expect(content).toContain('| 1 | Gắn kết & phối hợp | 3 | 4 | 0/2 |');
+    expect(content).toContain('{khong_co}');
+
+    state = (await call(app, 'PUT', '/api/grade/report-template', { text: '' })).body;
+    expect(state.report.template).toBeNull();
   });
 });
 

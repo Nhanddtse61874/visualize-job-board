@@ -1,15 +1,19 @@
-import type {
-  GradeAction,
-  GradeEvidence,
-  GradeExtractItem,
-  GradeOneOnOne,
-  GradePhase,
-  GradeProposal,
-  GradeReqResult,
-  GradeReqStatus,
-  GradeScore,
-  GradeSourceType,
-  GradeThreadMessage,
+import {
+  criteriaKeys,
+  type CriteriaChange,
+  type GradeAction,
+  type GradeEvidence,
+  type GradeExtractItem,
+  type GradeOneOnOne,
+  type GradePhase,
+  type GradeProposal,
+  type GradeReqNote,
+  type GradeReqResult,
+  type GradeReqStatus,
+  type GradeScore,
+  type GradeSourceType,
+  type GradeThreadMessage,
+  type GradeNoteAuthor,
 } from '@dev-cockpit/shared';
 import type { DbHandle, Migration } from '../../db/database.js';
 
@@ -126,6 +130,26 @@ export const gradeMigrations: Migration[] = [
       topic_id TEXT
     );
     CREATE INDEX grade_steps_action ON grade_steps (action_id, position)`,
+  },
+  {
+    id: '0034_grade_config',
+    sql: `CREATE TABLE grade_config (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+  },
+  {
+    id: '0035_grade_req_notes',
+    // The column is called "author": BY is a keyword.
+    sql: `CREATE TABLE grade_req_notes (
+      member_id TEXT NOT NULL,
+      req_key TEXT NOT NULL,
+      text TEXT NOT NULL,
+      author TEXT NOT NULL CHECK (author IN ('me', 'agent')),
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (member_id, req_key)
+    )`,
   },
 ];
 
@@ -267,6 +291,138 @@ export class GradeRepo {
       `INSERT INTO grade_notes (member_id, topic_id, text) VALUES (?, ?, ?)
        ON CONFLICT (member_id, topic_id) DO UPDATE SET text = excluded.text`,
     ).run(memberId, topicId, text);
+  }
+
+  // ---- notes per requirement, settings kept by the module --------------------------------------
+
+  reqNotes(memberId: string): Record<string, GradeReqNote> {
+    const rows = this.db
+      .get()
+      .prepare('SELECT req_key, text, author FROM grade_req_notes WHERE member_id = ?')
+      .all(memberId) as { req_key: string; text: string; author: GradeNoteAuthor }[];
+    return Object.fromEntries(rows.map((row) => [row.req_key, { text: row.text, by: row.author }]));
+  }
+
+  setReqNote(memberId: string, key: string, text: string, author: GradeNoteAuthor, at: string): void {
+    this.db
+      .get()
+      .prepare(
+        `INSERT INTO grade_req_notes (member_id, req_key, text, author, updated_at) VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (member_id, req_key)
+         DO UPDATE SET text = excluded.text, author = excluded.author, updated_at = excluded.updated_at`,
+      )
+      .run(memberId, key, text, author, at);
+  }
+
+  deleteReqNote(memberId: string, key: string): void {
+    this.db
+      .get()
+      .prepare('DELETE FROM grade_req_notes WHERE member_id = ? AND req_key = ?')
+      .run(memberId, key);
+  }
+
+  config(key: string): string | null {
+    const row = this.db.get().prepare('SELECT value FROM grade_config WHERE key = ?').get(key) as
+      { value: string } | undefined;
+    return row?.value ?? null;
+  }
+
+  /** Null removes the setting. */
+  setConfig(key: string, value: string | null, at: string): void {
+    const db = this.db.get();
+    if (value === null) {
+      db.prepare('DELETE FROM grade_config WHERE key = ?').run(key);
+      return;
+    }
+    db.prepare(
+      `INSERT INTO grade_config (key, value, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+    ).run(key, value, at);
+  }
+
+  /** True while an evaluation runs, in any period. */
+  hasRunningRun(): boolean {
+    return (
+      this.db.get().prepare("SELECT 1 FROM grade_runs WHERE status = 'running' LIMIT 1").get() !== undefined
+    );
+  }
+
+  /** True while an agent still has to answer a message of a discussion. */
+  hasPendingThread(): boolean {
+    return (
+      this.db.get().prepare('SELECT 1 FROM grade_thread_messages WHERE pending = 1 LIMIT 1').get() !==
+      undefined
+    );
+  }
+
+  /**
+   * Stores new criteria and moves everything that hangs on the old ones, all or nothing: members follow
+   * renamed levels and tracks, requirement data follows its new key (or goes when the requirement is gone),
+   * and data of topics that no longer exist is removed.
+   */
+  applyCriteriaChange(change: CriteriaChange, at: string): void {
+    const db = this.db.get();
+    db.transaction(() => {
+      this.setConfig('criteria', JSON.stringify(change.criteria), at);
+
+      const levelRenames = new Map(Object.entries(change.levelRenames));
+      const trackRenames = new Map(Object.entries(change.trackRenames));
+      const order = change.criteria.levels;
+      const members = db.prepare('SELECT id, level, track, eval_window FROM grade_members').all() as {
+        id: string;
+        level: string;
+        track: string;
+        eval_window: string | null;
+      }[];
+      const updateMember = db.prepare(
+        'UPDATE grade_members SET level = ?, track = ?, eval_window = ? WHERE id = ?',
+      );
+      // Computed here, not in SQL, so two levels that swap names stay right.
+      for (const member of members) {
+        const window = member.eval_window
+          ? json<string[]>(member.eval_window)
+              .map((level) => levelRenames.get(level) ?? level)
+              .filter((level) => order.includes(level))
+              .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+          : null;
+        updateMember.run(
+          levelRenames.get(member.level) ?? member.level,
+          trackRenames.get(member.track) ?? member.track,
+          window ? JSON.stringify(window) : null,
+          member.id,
+        );
+      }
+
+      // A temporary prefix keeps a key that moves onto the old place of another one from colliding with it.
+      for (const table of ['grade_results', 'grade_thread_messages', 'grade_req_notes']) {
+        for (const [from, to] of Object.entries(change.keyMap)) {
+          if (to === null) db.prepare(`DELETE FROM ${table} WHERE req_key = ?`).run(from);
+          else db.prepare(`UPDATE ${table} SET req_key = '~' || ? WHERE req_key = ?`).run(to, from);
+        }
+        db.prepare(`UPDATE ${table} SET req_key = substr(req_key, 2) WHERE req_key LIKE '~%'`).run();
+        const known = criteriaKeys(change.criteria);
+        const stored = db.prepare(`SELECT DISTINCT req_key FROM ${table}`).all() as { req_key: string }[];
+        for (const { req_key } of stored)
+          if (!known.has(req_key)) db.prepare(`DELETE FROM ${table} WHERE req_key = ?`).run(req_key);
+      }
+
+      const topics = new Set(
+        [...change.criteria.tabs.org.topics, ...change.criteria.tabs.prod.topics].map((topic) => topic.id),
+      );
+      for (const table of ['grade_scores', 'grade_notes', 'grade_proposals']) {
+        const stored = db.prepare(`SELECT DISTINCT topic_id FROM ${table}`).all() as { topic_id: string }[];
+        for (const { topic_id } of stored)
+          if (!topics.has(topic_id)) db.prepare(`DELETE FROM ${table} WHERE topic_id = ?`).run(topic_id);
+      }
+      const steps = db
+        .prepare('SELECT DISTINCT topic_id FROM grade_steps WHERE topic_id IS NOT NULL')
+        .all() as {
+        topic_id: string;
+      }[];
+      for (const { topic_id } of steps)
+        if (!topics.has(topic_id))
+          db.prepare('UPDATE grade_steps SET topic_id = NULL WHERE topic_id = ?').run(topic_id);
+    })();
   }
 
   // ---- evaluation runs, results, proposals -------------------------------------------------

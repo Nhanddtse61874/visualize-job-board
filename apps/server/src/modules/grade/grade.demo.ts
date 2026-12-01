@@ -674,6 +674,10 @@ function seedLogFiles(logs: LogsService): void {
   logs.rebaseDemo();
 }
 
+/** What the Supervisor mapped from the note of topic o1 into its first requirement, as the design shows. */
+const MAPPED_NOTE_KEY = 'o1|PE2|0';
+const MAPPED_NOTE = 'Tháng 11 đã kết nối team mobile và backend để thống nhất API lobby trước Sprint Review';
+
 function seedState(repo: GradeRepo): void {
   const topicIds = GRADE_TAB_IDS.flatMap((tab) => SAMPLE_CRITERIA.tabs[tab].topics.map((topic) => topic.id));
   for (const member of MEMBERS) {
@@ -695,6 +699,8 @@ function seedState(repo: GradeRepo): void {
     'o1',
     'Tháng 11 đã kết nối team mobile và backend để thống nhất API lobby trước Sprint Review.',
   );
+
+  repo.setReqNote(ME_ID, MAPPED_NOTE_KEY, MAPPED_NOTE, 'agent', '2026-11-18T14:30:00.000Z');
 
   repo.insertRun({
     id: 'demo-run-3',
@@ -768,6 +774,7 @@ function registerAnswers(llm: DemoLlmClient): void {
           status,
           summary: SUMMARY[key] ?? [],
           evidence: evidence.map((item) => ({ file: item.file, quote: item.quote })),
+          note: key === MAPPED_NOTE_KEY ? [MAPPED_NOTE] : [],
         })),
     }));
     return { output: { topics }, costUsd: 9.1, tokens: 860_000, durationMs: 18 * 60_000, contextPercent: 43 };

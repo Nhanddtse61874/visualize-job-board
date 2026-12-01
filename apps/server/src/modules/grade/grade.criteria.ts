@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { gradeCriteriaSchema, type GradeCriteria, type GradeTopic } from '@dev-cockpit/shared';
 
@@ -150,25 +150,31 @@ const sameAsSample = (criteria: GradeCriteria): boolean =>
   JSON.stringify(criteria) === JSON.stringify(SAMPLE_CRITERIA);
 
 /**
- * Reads the criteria from `<home>/grade-criteria.json`. The first run writes the sample there so the
- * user can replace it; an unreadable or invalid file falls back to the sample. Demo mode writes nothing.
+ * The criteria as stored in the database; nothing stored, or something unreadable, gives the sample.
  */
-export function loadCriteria(home: string, demo: boolean): LoadedCriteria {
-  if (demo) return { criteria: SAMPLE_CRITERIA, isSample: true };
-  const file = path.join(home, CRITERIA_FILE_NAME);
-  if (!existsSync(file)) {
+export function parseStoredCriteria(raw: string | null): LoadedCriteria {
+  if (raw !== null) {
     try {
-      writeFileSync(file, `${JSON.stringify(SAMPLE_CRITERIA, null, 2)}\n`);
+      const parsed = gradeCriteriaSchema.safeParse(JSON.parse(raw));
+      if (parsed.success) return { criteria: parsed.data, isSample: sameAsSample(parsed.data) };
     } catch {
-      // The sample is used anyway; the file is written on a later start.
+      // not JSON: fall through to the sample
     }
-    return { criteria: SAMPLE_CRITERIA, isSample: true };
-  }
-  try {
-    const parsed = gradeCriteriaSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
-    if (parsed.success) return { criteria: parsed.data, isSample: sameAsSample(parsed.data) };
-  } catch {
-    // not JSON: fall through to the sample
   }
   return { criteria: SAMPLE_CRITERIA, isSample: true };
+}
+
+/**
+ * Criteria of an older version, which kept them in `<home>/grade-criteria.json`; imported once.
+ * The file is only read, never written; a missing, unreadable or invalid file gives null.
+ */
+export function readCriteriaFile(home: string): GradeCriteria | null {
+  try {
+    const parsed = gradeCriteriaSchema.safeParse(
+      JSON.parse(readFileSync(path.join(home, CRITERIA_FILE_NAME), 'utf8')),
+    );
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
 }

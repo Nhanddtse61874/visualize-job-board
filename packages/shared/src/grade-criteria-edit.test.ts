@@ -192,9 +192,7 @@ describe('planCriteriaChange', () => {
   });
 
   it('lists every key of the criteria', () => {
-    expect([...criteriaKeys(OLD)].sort()).toEqual(
-      ['o1|A|0', 'o1|A|1', 'o1|B|0', 'o2|A|0', 'p1|C|0'].sort(),
-    );
+    expect([...criteriaKeys(OLD)].sort()).toEqual(['o1|A|0', 'o1|A|1', 'o1|B|0', 'o2|A|0', 'p1|C|0'].sort());
   });
 });
 
@@ -208,7 +206,10 @@ describe('criteriaEditProblems', () => {
     input.levels[0] = { from: 'A', name: 'a|b' };
     expect(criteriaEditProblems(input, [])).toContain('Tên bậc không được chứa dấu |');
     const tracks = editOf(OLD);
-    tracks.tracks = [{ from: 'Dev', name: 'Dev' }, { from: null, name: 'Dev' }];
+    tracks.tracks = [
+      { from: 'Dev', name: 'Dev' },
+      { from: null, name: 'Dev' },
+    ];
     expect(criteriaEditProblems(tracks, [])).toContain('Hai track trùng tên: Dev');
     tracks.tracks = [];
     expect(criteriaEditProblems(tracks, [])[0]).toBe('Cần ít nhất một track');
@@ -235,7 +236,10 @@ describe('criteriaEditProblems', () => {
     const input = editOf(OLD);
     input.tabs.org.levels = [];
     input.tabs.prod.topics = [];
-    input.tabs.org.topics[0]!.req.A = Array.from({ length: 13 }, (_, i) => ({ text: `r${i}`, origKey: null }));
+    input.tabs.org.topics[0]!.req.A = Array.from({ length: 13 }, (_, i) => ({
+      text: `r${i}`,
+      origKey: null,
+    }));
     input.tabs.org.topics[1]!.name = ' ';
     const problems = criteriaEditProblems(input, []);
     expect(problems).toContain('Mục Org cần ít nhất một bậc có tiêu chí');

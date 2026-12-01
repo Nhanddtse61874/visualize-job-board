@@ -65,7 +65,8 @@ function rowProblems(rows: GradeCriteriaEditRow[], noun: 'bậc' | 'track'): str
   const seen = new Set<string>();
   for (const name of names) {
     if (name === '') continue;
-    if (seen.has(name) && !out.includes(`Hai ${noun} trùng tên: ${name}`)) out.push(`Hai ${noun} trùng tên: ${name}`);
+    if (seen.has(name) && !out.includes(`Hai ${noun} trùng tên: ${name}`))
+      out.push(`Hai ${noun} trùng tên: ${name}`);
     seen.add(name);
   }
   return out;
