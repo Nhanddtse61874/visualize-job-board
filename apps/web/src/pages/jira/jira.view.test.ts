@@ -503,3 +503,49 @@ describe('board', () => {
     expect(view().boardEmpty).toBe(false);
   });
 });
+
+describe('old finished tickets', () => {
+  const longAgo = new Date(2026, 9, 28, 9).toISOString();
+  const old = (key: string, change: Partial<BoardTicket> = {}) =>
+    ticket(key, {
+      status: 'Done',
+      statusCategory: 'done',
+      resolvedAt: longAgo,
+      work: { status: 'done', text: 'Xong' },
+      ...change,
+    });
+  const tickets = [
+    ...TICKETS.filter((entry) => entry.mine),
+    old('PROJ-120'),
+    old('PROJ-121', { type: 'Sub-task', parentKey: 'PROJ-140' }),
+  ];
+
+  it('are not shown in the list or on the board, and not counted', () => {
+    const v = view(board({ tickets }));
+    const base = view();
+    const listed = v.tree.flatMap((row) => (row.ghost ? [] : [row.key]));
+    expect(listed).not.toContain('PROJ-120');
+    expect(listed).not.toContain('PROJ-121');
+    const carded = v.cols.flatMap((col) => col.cards.map((card) => card.key));
+    expect(carded).not.toContain('PROJ-120');
+    expect(carded).not.toContain('PROJ-121');
+    expect([v.shown, v.total]).toEqual([base.shown, base.total]);
+    expect(v.kpis[4]).toMatchObject({ label: 'Xong · 14 ngày', value: '1' });
+    expect(v.bars[0]?.rows.find((row) => row.label === 'Done')?.n).toBe('1');
+  });
+
+  it('still count in the progress of their parent', () => {
+    const v = view(board({ tickets }));
+    expect(rowIn(v, 'PROJ-140')).toMatchObject({ kidsInfo: '1/3 sub-task xong' });
+    expect(v.cols.flatMap((col) => col.cards).find((card) => card.key === 'PROJ-140')).toMatchObject({
+      kidsInfo: '1/3 xong',
+    });
+  });
+
+  it('keep a finished ticket of the last 14 days, and one whose date Jira did not send', () => {
+    const recent = old('PROJ-122', { resolvedAt: new Date(2026, 10, 6, 9).toISOString() });
+    const undated = old('PROJ-123', { resolvedAt: null });
+    const v = view(board({ tickets: [recent, undated] }));
+    expect(v.tree.map((row) => row.key)).toEqual(['PROJ-122', 'PROJ-123']);
+  });
+});

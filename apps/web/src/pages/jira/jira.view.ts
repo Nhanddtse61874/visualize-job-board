@@ -173,7 +173,16 @@ export function buildJiraView(
       : null;
   const scopeProject = data.scope === 'project';
   const whoOf = (ticket: BoardTicket): string => (ticket.mine ? 'Bạn' : (ticket.assignee ?? 'Chưa giao'));
-  const inScope = data.tickets.filter((ticket) => !scopeProject || !ui.who || whoOf(ticket) === ui.who);
+  // Done tickets older than the 14 days the screen covers (resolved >= -14d) are neither shown nor counted;
+  // they only count in the progress of their parent. The server reads every sub-task of my tickets, whatever its age.
+  const oldestDone = addDays(today, -14);
+  const tooOld = (ticket: BoardTicket): boolean =>
+    ticket.statusCategory === 'done' &&
+    ticket.resolvedAt !== null &&
+    localDate(ticket.resolvedAt) < oldestDone;
+  const inScope = data.tickets.filter(
+    (ticket) => !tooOld(ticket) && (!scopeProject || !ui.who || whoOf(ticket) === ui.who),
+  );
 
   function dueBucket(ticket: BoardTicket): DueBucket {
     if (!ticket.due) return 'none';
