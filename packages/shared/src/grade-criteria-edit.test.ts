@@ -32,7 +32,7 @@ const OLD: GradeCriteria = {
 };
 
 /** The editor's draft of the criteria as they are: every row and requirement carries what it had. */
-function editOf(criteria: GradeCriteria): GradeCriteriaEdit {
+function editOf(criteria: GradeCriteria, revision = 0): GradeCriteriaEdit {
   const tab = (key: 'org' | 'prod'): GradeCriteriaEdit['tabs']['org'] => ({
     name: criteria.tabs[key].name,
     levels: [...criteria.tabs[key].levels],
@@ -50,6 +50,7 @@ function editOf(criteria: GradeCriteria): GradeCriteriaEdit {
     })),
   });
   return {
+    revision,
     levels: criteria.levels.map((name) => ({ from: name, name })),
     tracks: criteria.tracks.map((name) => ({ from: name, name })),
     tabs: { org: tab('org'), prod: tab('prod') },
@@ -200,36 +201,38 @@ describe('criteriaEditProblems', () => {
   it('reports empty, duplicate and forbidden names', () => {
     const input = editOf(OLD);
     input.levels[0] = { from: 'A', name: ' ' };
-    expect(criteriaEditProblems(input, [])).toContain('Tên bậc không được để trống');
+    expect(criteriaEditProblems(input, [], OLD)).toContain('Tên bậc không được để trống');
     input.levels[0] = { from: 'A', name: 'B' };
-    expect(criteriaEditProblems(input, [])).toContain('Hai bậc trùng tên: B');
+    expect(criteriaEditProblems(input, [], OLD)).toContain('Hai bậc trùng tên: B');
     input.levels[0] = { from: 'A', name: 'a|b' };
-    expect(criteriaEditProblems(input, [])).toContain('Tên bậc không được chứa dấu |');
+    expect(criteriaEditProblems(input, [], OLD)).toContain('Tên bậc không được chứa dấu |');
     const tracks = editOf(OLD);
     tracks.tracks = [
       { from: 'Dev', name: 'Dev' },
       { from: null, name: 'Dev' },
     ];
-    expect(criteriaEditProblems(tracks, [])).toContain('Hai track trùng tên: Dev');
+    expect(criteriaEditProblems(tracks, [], OLD)).toContain('Hai track trùng tên: Dev');
     tracks.tracks = [];
-    expect(criteriaEditProblems(tracks, [])[0]).toBe('Cần ít nhất một track');
+    expect(criteriaEditProblems(tracks, [], OLD)[0]).toBe('Cần ít nhất một track');
   });
 
   it('refuses to drop a level or track a member uses', () => {
     const input = editOf(OLD);
     input.levels.splice(1, 1);
-    expect(criteriaEditProblems(input, [ME])).toContain('Không bỏ được bậc B: Tôi đang ở bậc này');
+    expect(criteriaEditProblems(input, [ME], OLD)).toContain('Không bỏ được bậc B: Tôi đang ở bậc này');
     const tracks = editOf(OLD);
     tracks.tracks = [{ from: 'BSE', name: 'BSE' }];
-    expect(criteriaEditProblems(tracks, [ME])).toContain('Không bỏ được track Dev: Tôi đang thuộc track này');
-    expect(criteriaEditProblems(editOf(OLD), [ME])).toEqual([]);
+    expect(criteriaEditProblems(tracks, [ME], OLD)).toContain(
+      'Không bỏ được track Dev: Tôi đang thuộc track này',
+    );
+    expect(criteriaEditProblems(editOf(OLD), [ME], OLD)).toEqual([]);
   });
 
   it('lets a member follow a renamed level', () => {
     const input = editOf(OLD);
     input.levels[1] = { from: 'B', name: 'L2' };
     input.tabs.org.levels = ['A', 'L2'];
-    expect(criteriaEditProblems(input, [ME])).toEqual([]);
+    expect(criteriaEditProblems(input, [ME], OLD)).toEqual([]);
   });
 
   it('needs a level and a topic in each tab, and at most 12 requirements per level', () => {
@@ -241,7 +244,7 @@ describe('criteriaEditProblems', () => {
       origKey: null,
     }));
     input.tabs.org.topics[1]!.name = ' ';
-    const problems = criteriaEditProblems(input, []);
+    const problems = criteriaEditProblems(input, [], OLD);
     expect(problems).toContain('Mục Org cần ít nhất một bậc có tiêu chí');
     expect(problems).toContain('Mục Prod cần ít nhất một topic');
     expect(problems).toContain('Topic “Topic 1” có hơn 12 yêu cầu ở bậc A');
@@ -251,7 +254,67 @@ describe('criteriaEditProblems', () => {
   it('refuses a tab level that is not in the list of levels', () => {
     const input = editOf(OLD);
     input.tabs.org.levels = ['A', 'nope'];
-    expect(criteriaEditProblems(input, [])).toContain('Mục Org có bậc không có trong danh sách bậc');
+    expect(criteriaEditProblems(input, [], OLD)).toContain('Mục Org có bậc không có trong danh sách bậc');
+  });
+});
+
+describe('criteriaEditProblems limits and members', () => {
+  it('does not let a member on a level or track the criteria no longer have block every save', () => {
+    const lost = { name: 'Bạn', level: 'ZZ', track: 'Ops' };
+    expect(criteriaEditProblems(editOf(OLD), [lost], OLD)).toEqual([]);
+    expect(criteriaEditProblems(editOf(OLD), [lost, ME], OLD)).toEqual([]);
+    // A level that is still there and used is still protected.
+    const dropB = editOf(OLD);
+    dropB.levels.splice(1, 1);
+    expect(criteriaEditProblems(dropB, [lost, ME], OLD)).toContain('Không bỏ được bậc B: Tôi đang ở bậc này');
+  });
+
+  it('checks every length the server keeps, in Vietnamese', () => {
+    const input = editOf(OLD);
+    input.levels[0] = { from: 'A', name: 'x'.repeat(201) };
+    input.tracks[0] = { from: 'Dev', name: 'y'.repeat(201) };
+    input.tabs.org.name = 'z'.repeat(201);
+    input.tabs.org.principle = 'p'.repeat(4001);
+    const topic = input.tabs.org.topics[0]!;
+    topic.name = 'n'.repeat(201);
+    topic.desc = 'd'.repeat(601);
+    topic.req.A![0]!.text = 'r'.repeat(601);
+    const problems = criteriaEditProblems(input, [], OLD);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        'Tên bậc quá dài (tối đa 200 ký tự)',
+        'Tên track quá dài (tối đa 200 ký tự)',
+        'Tên mục quá dài (tối đa 200 ký tự)',
+        expect.stringContaining('quá dài (tối đa 4000 ký tự)'),
+        expect.stringContaining('quá dài (tối đa 200 ký tự)'),
+        expect.stringContaining('Mô tả topic'),
+        expect.stringContaining('Yêu cầu của topic'),
+      ]),
+    );
+    expect(problems.every((text) => !/[a-z]+ must|too_big|String/.test(text))).toBe(true);
+    // What sits exactly on the limit is fine.
+    const edge = editOf(OLD);
+    edge.tabs.org.principle = 'p'.repeat(4000);
+    edge.tabs.org.topics[0]!.req.A![0]!.text = 'r'.repeat(600);
+    expect(criteriaEditProblems(edge, [], OLD)).toEqual([]);
+  });
+
+  it('refuses a name that spans several lines', () => {
+    const input = editOf(OLD);
+    input.levels[0] = { from: 'A', name: 'A\nB' };
+    input.tracks[0] = { from: 'Dev', name: 'De\nv' };
+    input.tabs.org.name = 'Org\nx';
+    input.tabs.org.topics[0]!.name = 'Topic\n1';
+    const problems = criteriaEditProblems(input, [], OLD);
+    expect(problems).toEqual(
+      expect.arrayContaining([
+        'Tên bậc không được xuống dòng',
+        'Tên track không được xuống dòng',
+        expect.stringContaining('Tên mục'),
+        expect.stringContaining('không được xuống dòng'),
+      ]),
+    );
+    expect(problems.filter((text) => text.includes('xuống dòng'))).toHaveLength(4);
   });
 });
 

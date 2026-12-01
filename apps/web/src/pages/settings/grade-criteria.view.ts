@@ -5,6 +5,7 @@ import {
   planCriteriaChange,
   type GradeCriteria,
   type GradeCriteriaEdit,
+  type GradeState,
   type GradeTabId,
 } from '@dev-cockpit/shared';
 
@@ -50,6 +51,8 @@ export interface DraftTab {
 export interface CriteriaDraft {
   /** The saved criteria the draft was made from (JSON); a draft whose base is out of date is dropped. */
   base: string;
+  /** \`criteriaRev\` of the state it was made from; the server refuses a save on top of a newer one. */
+  revision: number;
   seq: number;
   levels: DraftRow[];
   tracks: DraftRow[];
@@ -62,7 +65,7 @@ const NEW_TOPIC = 'Topic mới';
 
 // ---- draft <-> criteria ---------------------------------------------------------------------
 
-export function draftOf(criteria: GradeCriteria): CriteriaDraft {
+export function draftOf(criteria: GradeCriteria, revision = 0): CriteriaDraft {
   let seq = 0;
   const rid = (prefix: string): string => `${prefix}${seq++}`;
   const levels = criteria.levels.map((name) => ({ rid: rid('l'), from: name, name }));
@@ -100,6 +103,7 @@ export function draftOf(criteria: GradeCriteria): CriteriaDraft {
   const tracks = criteria.tracks.map((name) => ({ rid: rid('k'), from: name, name }));
   return {
     base: JSON.stringify(criteria),
+    revision,
     seq: 0,
     levels,
     tracks,
@@ -131,6 +135,7 @@ export function inputOf(draft: CriteriaDraft): GradeCriteriaEdit {
     };
   };
   return {
+    revision: draft.revision,
     levels: draft.levels.map((row) => ({ from: row.from, name: row.name })),
     tracks: draft.tracks.map((row) => ({ from: row.from, name: row.name })),
     tabs: { org: tab('org'), prod: tab('prod') },
@@ -139,25 +144,83 @@ export function inputOf(draft: CriteriaDraft): GradeCriteriaEdit {
 
 /** True when the draft differs from the criteria it was made from. */
 export function isDirty(draft: CriteriaDraft, criteria: GradeCriteria): boolean {
-  return JSON.stringify(inputOf(draft)) !== JSON.stringify(inputOf(draftOf(criteria)));
+  return JSON.stringify(inputOf(draft)) !== JSON.stringify(inputOf(draftOf(criteria, draft.revision)));
 }
 
-/** What saving would remove for good (warned about before the user saves); null when nothing is lost. */
-export function criteriaLossText(criteria: GradeCriteria, input: GradeCriteriaEdit): string | null {
+/** What is stored on requirements and topics, so a warning names only what holds something. */
+export interface StoredData {
+  /** Requirement keys with a result, a discussion or a note. */
+  reqKeys: ReadonlySet<string>;
+  /** Topic ids with a score, a proposal or a general note. */
+  topicIds: ReadonlySet<string>;
+}
+
+export const NO_STORED_DATA: StoredData = { reqKeys: new Set(), topicIds: new Set() };
+
+export function storedDataOf(state: GradeState): StoredData {
+  const { evaluation } = state;
+  const reqKeys = new Set([
+    ...Object.keys(evaluation.results),
+    ...Object.entries(evaluation.threads)
+      .filter(([, messages]) => messages.length > 0)
+      .map(([key]) => key),
+    ...Object.keys(evaluation.reqNotes),
+  ]);
+  const topicIds = new Set([
+    ...Object.keys(evaluation.proposals),
+    ...Object.entries(evaluation.notes)
+      .filter(([, text]) => text.trim() !== '')
+      .map(([id]) => id),
+    ...state.members.flatMap((member) =>
+      Object.entries(member.scores)
+        .filter(([, score]) => score.cur !== null || score.target !== null)
+        .map(([id]) => id),
+    ),
+  ]);
+  return { reqKeys, topicIds };
+}
+
+const SHOWN = 5;
+const short = (text: string): string => (text.length > 60 ? `${text.slice(0, 57)}…` : text);
+const listed = (items: string[]): string =>
+  items.slice(0, SHOWN).join(', ') + (items.length > SHOWN ? `, … (+${items.length - SHOWN})` : '');
+
+/**
+ * What saving would remove for good, listing only what holds data (a score, a note, a result, a
+ * discussion, a proposal); null when nothing of that is lost.
+ */
+export function criteriaLossText(
+  criteria: GradeCriteria,
+  input: GradeCriteriaEdit,
+  data: StoredData,
+): string | null {
   let change;
   try {
     change = planCriteriaChange(criteria, input);
   } catch {
     return null;
   }
-  const requirements = Object.values(change.keyMap).filter((to) => to === null).length;
-  const topics = change.removedTopics.length;
-  if (requirements === 0 && topics === 0) return null;
+  const topicName = new Map(
+    GRADE_TAB_IDS.flatMap((tab) => criteria.tabs[tab].topics.map((topic) => [topic.id, topic] as const)),
+  );
+  const topics = change.removedTopics
+    .filter((id) => data.topicIds.has(id))
+    .map((id) => `“${short(topicName.get(id)?.name ?? id)}”`);
+  const requirements = Object.entries(change.keyMap)
+    .filter(([key, to]) => to === null && data.reqKeys.has(key))
+    .map(([key]) => {
+      const [id = '', level = '', index = ''] = key.split('|');
+      const topic = topicName.get(id);
+      const text = topic?.req[level]?.[Number(index)] ?? key;
+      return `“${short(text)}” (${topic?.name ?? id} · ${level})`;
+    });
   const parts = [
-    topics ? `${topics} topic cùng điểm và note chung` : '',
-    requirements ? `${requirements} yêu cầu cùng kết quả đánh giá, trao đổi và note` : '',
+    topics.length ? `${topics.length} topic có điểm hoặc note chung: ${listed(topics)}` : '',
+    requirements.length
+      ? `${requirements.length} yêu cầu có kết quả, trao đổi hoặc note: ${listed(requirements)}`
+      : '',
   ].filter(Boolean);
-  return `Lưu sẽ bỏ ${parts.join(' và ')}.`;
+  return parts.length ? `Lưu sẽ bỏ ${parts.join(' · ')}.` : null;
 }
 
 // ---- edits (each returns a new draft) ------------------------------------------------------------
@@ -353,6 +416,10 @@ export interface CriteriaEditorInput {
   open: string | null;
   /** The answer of the server to the last save, when it refused. */
   error: string | null;
+  /** What is stored on requirements and topics, for the warning before a save. */
+  data: StoredData;
+  /** True when the server said the criteria were changed elsewhere. */
+  stale: boolean;
 }
 
 export interface CriteriaEditorOps {
@@ -361,6 +428,8 @@ export interface CriteriaEditorOps {
   setOpen(rid: string | null): void;
   save(): void;
   reset(): void;
+  /** Drops the draft and reads the criteria again. */
+  reload(): void;
 }
 
 const ARROW_ON = 'color:#A0A8B6;cursor:pointer';
@@ -388,9 +457,9 @@ export function buildCriteriaEditorView(input: CriteriaEditorInput, ops: Criteri
   const levelName = (rid: string): string => draft.levels.find((row) => row.rid === rid)?.name ?? '';
   const edited = inputOf(draft);
   const dirty = isDirty(draft, input.criteria);
-  const problem = criteriaEditProblems(edited, input.members)[0] ?? input.error;
-  const loss = dirty && !problem ? criteriaLossText(input.criteria, edited) : null;
-  const canSave = dirty && !criteriaEditProblems(edited, input.members)[0];
+  const problem = criteriaEditProblems(edited, input.members, input.criteria)[0] ?? input.error;
+  const loss = dirty && !problem ? criteriaLossText(input.criteria, edited, input.data) : null;
+  const canSave = dirty && !criteriaEditProblems(edited, input.members, input.criteria)[0];
 
   return {
     isSample: input.isSample,
@@ -503,6 +572,8 @@ export function buildCriteriaEditorView(input: CriteriaEditorInput, ops: Criteri
       if (canSave) ops.save();
     },
     reset: ops.reset,
+    hasReload: input.stale,
+    reload: ops.reload,
   };
 }
 

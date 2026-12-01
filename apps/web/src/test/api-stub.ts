@@ -42,6 +42,7 @@ export const EMPTY_GRADE: GradeState = {
   previousPeriod: { id: 'FY2026_1st', from: '2026-04-01', to: '2026-09-30', label: '04/2026 – 09/2026' },
   criteria: { levels: ['PE2'], tracks: ['Dev'], tabs: { org: EMPTY_TAB, prod: EMPTY_TAB } },
   criteriaIsSample: true,
+  criteriaRev: 0,
   members: [],
   evaluation: {
     running: false,

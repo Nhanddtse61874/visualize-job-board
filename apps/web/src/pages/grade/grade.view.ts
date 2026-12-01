@@ -122,6 +122,16 @@ export interface GradeActions {
   setStepTopic(stepId: string, topicId: string | null): void;
 }
 
+/** The values of a select; a current value the criteria no longer have is kept, disabled, and said so. */
+export function selectOptions(
+  all: string[],
+  current: string,
+): { value: string; label: string; disabled: boolean }[] {
+  const known = all.map((value) => ({ value, label: value, disabled: false }));
+  if (current === '' || all.includes(current)) return known;
+  return [{ value: current, label: current + ' (không còn trong bộ tiêu chí)', disabled: true }, ...known];
+}
+
 export const CAT: Record<GradeTabId, string> = { org: '#7FB2FF', prod: '#B3A6FF' };
 const TBG: Record<GradeTabId, string> = { org: '#141A25', prod: '#19162B' };
 const UNMET: GradeReqResult = { status: 'unmet', evidence: [], summary: [] };
@@ -358,7 +368,9 @@ export function buildGradeView(
   }
 
   const scs: Record<string, GradeScore> = member?.scores ?? {};
-  const selTopicId = st.topic[st.tab] ?? rub.topics[0]?.id ?? '';
+  // A selected topic that left the criteria no longer counts: the first one stands in, for display and notes.
+  const picked = st.topic[st.tab];
+  const selTopicId = rub.topics.some((t) => t.id === picked) ? (picked ?? '') : (rub.topics[0]?.id ?? '');
   const N = rub.topics.length;
   let mTot = 0;
   let nTot = 0;
@@ -954,8 +966,8 @@ export function buildGradeView(
     memberLevel: member?.level ?? '',
     memberTrackAria: 'Track của ' + (member?.name ?? ''),
     memberLevelAria: 'Level hiện tại của ' + (member?.name ?? ''),
-    trackOptions: criteria.tracks,
-    levelOptions: LEVELS,
+    trackOptions: selectOptions(criteria.tracks, member?.track ?? ''),
+    levelOptions: selectOptions(LEVELS, member?.level ?? ''),
     onMemberTrack: (value: string) => actions.setMember(memberId, { track: value }),
     onMemberLevel: (value: string) => actions.setMember(memberId, { level: value }),
     runChip,

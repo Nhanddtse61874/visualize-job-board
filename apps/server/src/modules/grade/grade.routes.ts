@@ -1,7 +1,7 @@
 import { GRADE_SOURCE_TYPES, gradeCriteriaEditSchema } from '@dev-cockpit/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { GradeService } from './grade.service.js';
+import { GradeError, type GradeService } from './grade.service.js';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
 const level = z.string().trim().min(1).max(200);
@@ -65,9 +65,12 @@ export function registerGradeRoutes(app: FastifyInstance, grade: GradeService): 
     return grade.setReqNote(key, text);
   });
 
-  app.put('/api/grade/criteria', async (request) =>
-    grade.saveCriteria(gradeCriteriaEditSchema.parse(request.body)),
-  );
+  app.put('/api/grade/criteria', async (request) => {
+    // The answer is for the editor's user: a body of the wrong shape gets a Vietnamese message, not zod's.
+    const parsed = gradeCriteriaEditSchema.safeParse(request.body);
+    if (!parsed.success) throw new GradeError('Bộ tiêu chí gửi lên không đúng dạng', 400);
+    return grade.saveCriteria(parsed.data);
+  });
 
   app.put('/api/grade/report-template', async (request) =>
     grade.setReportTemplate(reportTemplateSchema.parse(request.body).text),

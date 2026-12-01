@@ -460,6 +460,7 @@ Cài đặt</button>
 </div>
 
 <sc-if value="{{cr.hasProblem}}" hint-placeholder-val="{{false}}"><div role="alert" style="font-size: 12px; color: #F2B33D; line-height: 1.5">⚠ {{cr.problem}}</div></sc-if>
+<sc-if value="{{cr.hasReload}}" hint-placeholder-val="{{false}}"><div><button type="button" onClick="{{cr.reload}}" style="height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer">Tải lại bộ tiêu chí</button></div></sc-if>
 <sc-if value="{{cr.hasLoss}}" hint-placeholder-val="{{false}}"><div style="font-size: 12px; color: #F2B33D; line-height: 1.5">⚠ {{cr.loss}}</div></sc-if>
 <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px">
 <span style="flex: 1; font-size: 12px; color: #A0A8B6">{{cr.status}}</span>
@@ -1091,7 +1092,8 @@ class Component extends DCLogic {
         saveDisabled: canSave ? 'false' : 'true',
         saveStyle: canSave ? 'height:34px;padding:0 14px;border-radius:8px;border:0;background:#5B9BFF;color:#0B0D11;font:inherit;font-size:12px;font-weight:700;cursor:pointer' : 'height:34px;padding:0 14px;border-radius:8px;border:1px solid #343A47;background:#262B36;color:#6B7385;font:inherit;font-size:12px;font-weight:700;cursor:default',
         save: function () { if (canSave) self.setState({ critSaved: JSON.stringify(self.state.crit) }); },
-        reset: function () { self.setState({ crit: JSON.parse(self.state.critSaved) }); }
+        reset: function () { self.setState({ crit: JSON.parse(self.state.critSaved) }); },
+        hasReload: false, reload: function () { self.setState({ crit: JSON.parse(self.state.critSaved) }); }
       };
     }
     if (pm && pm.report) {

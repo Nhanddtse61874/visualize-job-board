@@ -284,6 +284,19 @@ export function GradeCriteriaEditor({ v }: { v: CriteriaEditorView }) {
           ⚠ {v.problem}
         </div>
       )}
+      {v.hasReload && (
+        <div>
+          <button
+            type="button"
+            onClick={v.reload}
+            style={css(
+              'height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer',
+            )}
+          >
+            Tải lại bộ tiêu chí
+          </button>
+        </div>
+      )}
       {v.hasLoss && <div style={css('font-size: 12px; color: #F2B33D; line-height: 1.5')}>⚠ {v.loss}</div>}
       <div
         style={css(

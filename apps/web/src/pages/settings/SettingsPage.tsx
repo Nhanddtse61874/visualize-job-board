@@ -17,7 +17,13 @@ import { ApiError, api } from '../../lib/api';
 import { useResource } from '../../lib/use-resource';
 import { FolderPickerDialog } from './FolderPickerDialog';
 import { folderPickOf, type FolderPickTarget } from './folder-picker.view';
-import { buildCriteriaEditorView, draftOf, inputOf, type CriteriaDraft } from './grade-criteria.view';
+import {
+  buildCriteriaEditorView,
+  draftOf,
+  inputOf,
+  storedDataOf,
+  type CriteriaDraft,
+} from './grade-criteria.view';
 import { buildReportTemplateView } from './grade-report.view';
 import { ModuleSettingsDialog } from './ModuleSettingsDialog';
 import { SettingsContent } from './SettingsContent';
@@ -85,6 +91,7 @@ export function SettingsPage() {
   const [criteriaTab, setCriteriaTab] = useState<GradeTabId>('org');
   const [criteriaOpen, setCriteriaOpen] = useState<string | null>(null);
   const [criteriaError, setCriteriaError] = useState<string | null>(null);
+  const [criteriaStale, setCriteriaStale] = useState(false);
   const [templateDraft, setTemplateDraft] = useState<string | null>(null);
   const pendingTemplate = useRef<{ text: string; timer: ReturnType<typeof setTimeout> } | null>(null);
 
@@ -167,10 +174,13 @@ export function SettingsPage() {
   // A draft made from criteria that have changed since is dropped: its original keys would no longer fit.
   const saved = grade.data;
   const draft =
-    saved && storedDraft && storedDraft.base === JSON.stringify(saved.criteria)
+    saved &&
+    storedDraft &&
+    storedDraft.base === JSON.stringify(saved.criteria) &&
+    storedDraft.revision === saved.criteriaRev
       ? storedDraft
       : saved
-        ? draftOf(saved.criteria)
+        ? draftOf(saved.criteria, saved.criteriaRev)
         : null;
   const criteriaView =
     saved && draft
@@ -183,11 +193,14 @@ export function SettingsPage() {
             tab: criteriaTab,
             open: criteriaOpen,
             error: criteriaError,
+            data: storedDataOf(saved),
+            stale: criteriaStale,
           },
           {
             setDraft: (next) => {
               setStoredDraft(next);
               setCriteriaError(null);
+              setCriteriaStale(false);
             },
             setTab: (tab) => {
               setCriteriaTab(tab);
@@ -201,16 +214,28 @@ export function SettingsPage() {
                   setGrade(state);
                   setStoredDraft(null);
                   setCriteriaError(null);
+                  setCriteriaStale(false);
                   setCriteriaOpen(null);
                 })
-                .catch((error: unknown) =>
-                  setCriteriaError(error instanceof ApiError ? error.message : 'Không lưu được bộ tiêu chí'),
-                );
+                .catch((error: unknown) => {
+                  // Only the server's own Vietnamese reasons are shown as they are.
+                  const known = error instanceof ApiError && (error.status === 400 || error.status === 409);
+                  setCriteriaError(known ? error.message : 'Không lưu được bộ tiêu chí');
+                  setCriteriaStale(error instanceof ApiError && error.status === 409);
+                });
             },
             reset: () => {
               setStoredDraft(null);
               setCriteriaError(null);
+              setCriteriaStale(false);
               setCriteriaOpen(null);
+            },
+            reload: () => {
+              setStoredDraft(null);
+              setCriteriaError(null);
+              setCriteriaStale(false);
+              setCriteriaOpen(null);
+              grade.reload();
             },
           },
         )

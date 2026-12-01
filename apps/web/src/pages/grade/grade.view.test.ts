@@ -139,6 +139,7 @@ function state(change: Partial<GradeState> = {}): GradeState {
     previousPeriod: { id: 'FY2026_1st', from: '2026-04-01', to: '2026-09-30', label: '04/2026 – 09/2026' },
     criteria: CRITERIA,
     criteriaIsSample: true,
+    criteriaRev: 0,
     members: [me, minhAnh],
     evaluation: {
       running: false,
@@ -567,6 +568,14 @@ describe('notes per requirement', () => {
     expect(cleared).toMatchObject({ hasNote: false, canAddNote: true });
   });
 
+  it('writes the note of the first topic when the selected one left the criteria', () => {
+    const { v, act } = build(state(), { topic: { org: 'gone', prod: null } });
+    expect(v.detail.idx).toBe('1');
+    expect(v.detail.name).toBe(CRITERIA.tabs.org.topics[0]?.name);
+    v.onNote('x');
+    expect(act.setNote).toHaveBeenCalledWith(CRITERIA.tabs.org.topics[0]?.id, 'x');
+  });
+
   it('labels the note of the topic as the general one', () => {
     expect(build().v.detail.note).toBe('Note đã lưu');
   });
@@ -579,8 +588,9 @@ describe('track, level and report', () => {
     expect(v.memberTrack).toBe('Dev');
     expect(v.memberLevelAria).toBe('Level hiện tại của Tôi');
     expect(v.memberTrackAria).toBe('Track của Tôi');
-    expect(v.trackOptions).toEqual(CRITERIA.tracks);
-    expect(v.levelOptions).toEqual(CRITERIA.levels);
+    expect(v.trackOptions.map((op) => op.value)).toEqual(CRITERIA.tracks);
+    expect(v.levelOptions.map((op) => op.value)).toEqual(CRITERIA.levels);
+    expect(v.levelOptions.some((op) => op.disabled)).toBe(false);
     v.onMemberLevel('PE3');
     expect(act.setMember).toHaveBeenCalledWith('me', { level: 'PE3' });
     v.onMemberTrack('BSE');
@@ -589,6 +599,21 @@ describe('track, level and report', () => {
     expect(other.v.memberLevelAria).toBe('Level hiện tại của Minh Anh');
     other.v.onMemberLevel('PE3');
     expect(other.act.setMember).toHaveBeenCalledWith('m1', { level: 'PE3' });
+  });
+
+  it('shows a level or track the criteria no longer have, and lets the user pick a valid one', () => {
+    const lost = { ...me, level: 'ZZ', track: 'Ops' };
+    const { v, act } = build(state({ members: [lost, minhAnh] }));
+    expect(v.memberLevel).toBe('ZZ');
+    expect(v.levelOptions[0]).toEqual({
+      value: 'ZZ',
+      label: 'ZZ (không còn trong bộ tiêu chí)',
+      disabled: true,
+    });
+    expect(v.levelOptions.slice(1).every((op) => !op.disabled)).toBe(true);
+    expect(v.trackOptions[0]).toMatchObject({ value: 'Ops', disabled: true });
+    v.onMemberLevel('PE3');
+    expect(act.setMember).toHaveBeenCalledWith('me', { level: 'PE3' });
   });
 
   it('follows the template for the export button', () => {

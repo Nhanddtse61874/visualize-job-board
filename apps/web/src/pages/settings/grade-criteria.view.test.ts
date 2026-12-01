@@ -1,5 +1,6 @@
 import { planCriteriaChange, type GradeCriteria } from '@dev-cockpit/shared';
 import { describe, expect, it, vi } from 'vitest';
+import { EMPTY_GRADE } from '../../test/api-stub';
 import {
   addLevel,
   addTopic,
@@ -7,6 +8,9 @@ import {
   buildCriteriaEditorView,
   criteriaLossText,
   draftOf,
+  NO_STORED_DATA,
+  storedDataOf,
+  type StoredData,
   inputOf,
   moveLevel,
   moveTopicReq,
@@ -44,13 +48,17 @@ const CRITERIA: GradeCriteria = {
 };
 const ME = { name: 'Tôi', level: 'PE2', track: 'Dev' };
 
-function editor(draft: CriteriaDraft, extra: { open?: string | null; error?: string | null } = {}) {
+function editor(
+  draft: CriteriaDraft,
+  extra: { open?: string | null; error?: string | null; data?: StoredData; stale?: boolean } = {},
+) {
   const ops: CriteriaEditorOps = {
     setDraft: vi.fn(),
     setTab: vi.fn(),
     setOpen: vi.fn(),
     save: vi.fn(),
     reset: vi.fn(),
+    reload: vi.fn(),
   };
   const view = buildCriteriaEditorView(
     {
@@ -61,6 +69,8 @@ function editor(draft: CriteriaDraft, extra: { open?: string | null; error?: str
       tab: 'org',
       open: extra.open ?? null,
       error: extra.error ?? null,
+      data: extra.data ?? NO_STORED_DATA,
+      stale: extra.stale ?? false,
     },
     ops,
   );
@@ -69,6 +79,38 @@ function editor(draft: CriteriaDraft, extra: { open?: string | null; error?: str
 
 const rid = (draft: CriteriaDraft, name: string): string =>
   draft.levels.find((row) => row.name === name)!.rid;
+
+describe('stored data', () => {
+  it('collects what holds a score, note, result, discussion or proposal', () => {
+    const data = storedDataOf({
+      ...EMPTY_GRADE,
+      members: [
+        {
+          id: 'me',
+          name: 'Tôi',
+          track: 'Dev',
+          level: 'PE2',
+          full: true,
+          color: '#fff',
+          window: null,
+          scores: { o1: { cur: 3, target: null }, o2: { cur: null, target: null } },
+          oneOnOnes: [],
+          extract: null,
+        },
+      ],
+      evaluation: {
+        ...EMPTY_GRADE.evaluation,
+        results: { 'o1|PE2|0': { status: 'met', evidence: [], summary: [] } },
+        threads: { 'o1|PE2|1': [{ who: 'me', text: 'x', pending: false }], 'o1|PE2|2': [] },
+        reqNotes: { 'o2|PE2|0': { text: 'n', by: 'me' } },
+        notes: { o3: 'ghi chú', o4: '  ' },
+        proposals: { o5: { score: 4, conf: '70%', reason: '' } },
+      },
+    });
+    expect([...data.reqKeys].sort()).toEqual(['o1|PE2|0', 'o1|PE2|1', 'o2|PE2|0']);
+    expect([...data.topicIds].sort()).toEqual(['o1', 'o3', 'o5']);
+  });
+});
 
 describe('criteria draft', () => {
   it('starts from the saved criteria with nothing to save', () => {
@@ -127,9 +169,12 @@ describe('criteria draft', () => {
     expect(view.status).toBe('Có thay đổi chưa lưu');
 
     const withReqs = removeLevel(base, rid(base, 'PE2'));
-    expect(criteriaLossText(CRITERIA, inputOf(withReqs))).toBe(
-      'Lưu sẽ bỏ 4 yêu cầu cùng kết quả đánh giá, trao đổi và note.',
+    // Only requirements that hold something are listed.
+    const data: StoredData = { reqKeys: new Set(['o1|PE2|1', 'o2|PE2|0']), topicIds: new Set() };
+    expect(criteriaLossText(CRITERIA, inputOf(withReqs), data)).toBe(
+      'Lưu sẽ bỏ 2 yêu cầu có kết quả, trao đổi hoặc note: “o1 hai” (Topic o1 · PE2), “o2 một” (Topic o2 · PE2).',
     );
+    expect(criteriaLossText(CRITERIA, inputOf(withReqs), NO_STORED_DATA)).toBeNull();
   });
 
   it('refuses to drop a level a member uses', () => {
@@ -145,11 +190,50 @@ describe('criteria draft', () => {
     const base = draftOf(CRITERIA);
     const topic = base.tabs.org.topics[1]!;
     const draft = removeTopic(base, 'org', topic.rid);
-    expect(criteriaLossText(CRITERIA, inputOf(draft))).toBe(
-      'Lưu sẽ bỏ 1 topic cùng điểm và note chung và 2 yêu cầu cùng kết quả đánh giá, trao đổi và note.',
+    const data: StoredData = { reqKeys: new Set(['o2|PE2|1']), topicIds: new Set(['o2']) };
+    expect(criteriaLossText(CRITERIA, inputOf(draft), data)).toBe(
+      'Lưu sẽ bỏ 1 topic có điểm hoặc note chung: “Topic o2” · 1 yêu cầu có kết quả, trao đổi hoặc note: “o2 hai” (Topic o2 · PE2).',
     );
-    expect(editor(draft).view.loss).toContain('Lưu sẽ bỏ 1 topic');
-    expect(criteriaLossText(CRITERIA, inputOf(base))).toBeNull();
+    expect(editor(draft, { data }).view.loss).toContain('Lưu sẽ bỏ 1 topic');
+    // A topic with nothing stored on it goes without a warning.
+    expect(criteriaLossText(CRITERIA, inputOf(draft), NO_STORED_DATA)).toBeNull();
+    expect(criteriaLossText(CRITERIA, inputOf(base), data)).toBeNull();
+  });
+
+  it('lists at most five of what is lost', () => {
+    const many = {
+      ...CRITERIA,
+      tabs: {
+        ...CRITERIA.tabs,
+        org: { ...CRITERIA.tabs.org, topics: topics(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'], 'PE2') },
+      },
+    };
+    const base = draftOf(many);
+    const gone = {
+      ...base,
+      tabs: { ...base.tabs, org: { ...base.tabs.org, topics: base.tabs.org.topics.slice(0, 1) } },
+    };
+    const data: StoredData = {
+      reqKeys: new Set(),
+      topicIds: new Set(['a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7']),
+    };
+    const text = criteriaLossText(many, inputOf(gone), data) ?? '';
+    expect(text).toContain('6 topic có điểm hoặc note chung');
+    expect(text).toContain('… (+1)');
+    expect(text).not.toContain('Topic a7');
+  });
+
+  it('offers a reload when the server says the criteria changed elsewhere', () => {
+    const base = draftOf(CRITERIA, 3);
+    const stale = editor(base, {
+      error: 'Bộ tiêu chí vừa được sửa ở nơi khác — tải lại rồi sửa tiếp',
+      stale: true,
+    });
+    expect(stale.view.hasReload).toBe(true);
+    stale.view.reload();
+    expect(stale.ops.reload).toHaveBeenCalledTimes(1);
+    expect(editor(base).view.hasReload).toBe(false);
+    expect(inputOf(base).revision).toBe(3);
   });
 
   it('keeps the original key of a reworded, moved or removed requirement', () => {

@@ -71,7 +71,7 @@ const REPORT_TEMPLATE_KEY = 'report_template';
 export class GradeError extends Error {
   constructor(
     message: string,
-    readonly statusCode: 400 | 404,
+    readonly statusCode: 400 | 404 | 409,
   ) {
     super(message);
   }
@@ -156,7 +156,7 @@ export class GradeService {
   importCriteriaFile(home: string): void {
     if (this.repo.config(CRITERIA_KEY) !== null) return;
     const criteria = readCriteriaFile(home);
-    if (criteria) this.repo.setConfig(CRITERIA_KEY, JSON.stringify(criteria), this.clock.now().toISOString());
+    if (criteria) this.repo.importCriteria(criteria, this.clock.now().toISOString());
   }
 
   /** The first start creates the user's own member. */
@@ -223,6 +223,7 @@ export class GradeService {
       previousPeriod: previous,
       criteria,
       criteriaIsSample: isSample,
+      criteriaRev: this.repo.criteriaRev(),
       members,
       evaluation: {
         running: runs.some((run) => run.status === 'running'),
@@ -384,6 +385,8 @@ export class GradeService {
    * Refused while an agent works with the old keys.
    */
   saveCriteria(input: GradeCriteriaEdit): GradeState {
+    if (input.revision !== this.repo.criteriaRev())
+      throw new GradeError('Bộ tiêu chí vừa được sửa ở nơi khác — tải lại rồi sửa tiếp', 409);
     if (this.repo.hasRunningRun())
       throw new GradeError('Đang chạy đánh giá. Lưu bộ tiêu chí sau khi lần đánh giá xong.', 400);
     if (this.repo.hasPendingThread())
@@ -391,16 +394,17 @@ export class GradeService {
         'Agent đang trả lời một trao đổi. Lưu bộ tiêu chí sau khi agent trả lời xong.',
         400,
       );
-    const problems = criteriaEditProblems(input, this.repo.members());
+    const saved = this.loaded().criteria;
+    const problems = criteriaEditProblems(input, this.repo.members(), saved);
     if (problems[0] !== undefined) throw new GradeError(problems[0], 400);
     let change;
     try {
-      change = planCriteriaChange(this.loaded().criteria, input);
+      change = planCriteriaChange(saved, input);
     } catch (error) {
       if (error instanceof CriteriaEditError) throw new GradeError(error.message, 400);
       throw error;
     }
-    this.repo.applyCriteriaChange(change, this.clock.now().toISOString());
+    this.repo.applyCriteriaChange(saved, change, this.clock.now().toISOString());
     // A proposal for a topic that is gone leaves nothing for its run to wait for.
     this.settleAnsweredRuns();
     return this.changed();
@@ -484,8 +488,11 @@ export class GradeService {
     const { criteria } = this.loaded();
     const window = this.windowOf(me, criteria);
     const scores = this.repo.scores()[ME_ID] ?? {};
+    // Only what the user wrote: the agent's own mapped notes are not fed back as the user's words.
     const reqNoteTexts = Object.fromEntries(
-      Object.entries(this.repo.reqNotes(ME_ID)).map(([key, note]) => [key, note.text]),
+      Object.entries(this.repo.reqNotes(ME_ID))
+        .filter(([, note]) => note.by === 'me')
+        .map(([key, note]) => [key, note.text]),
     );
     if (this.options.evaluateDelayMs) await sleep(this.options.evaluateDelayMs);
     const { output, run } = await this.agents.run({

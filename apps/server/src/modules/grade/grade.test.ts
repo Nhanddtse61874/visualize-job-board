@@ -486,7 +486,7 @@ describe('members and scores', () => {
 });
 
 /** What the criteria editor sends for criteria that were not touched. */
-function editOf(criteria: GradeCriteria): GradeCriteriaEdit {
+function editOf(criteria: GradeCriteria, revision = 0): GradeCriteriaEdit {
   const tab = (key: 'org' | 'prod'): GradeCriteriaEdit['tabs']['org'] => ({
     name: criteria.tabs[key].name,
     levels: [...criteria.tabs[key].levels],
@@ -504,6 +504,7 @@ function editOf(criteria: GradeCriteria): GradeCriteriaEdit {
     })),
   });
   return {
+    revision,
     levels: criteria.levels.map((name) => ({ from: name, name })),
     tracks: criteria.tracks.map((name) => ({ from: name, name })),
     tabs: { org: tab('org'), prod: tab('prod') },
@@ -637,20 +638,21 @@ describe('criteria', () => {
     const reworded = editOf(SAMPLE_CRITERIA);
     reworded.tabs.org.topics[0]!.req.PE2![0]!.text = 'Hoàn toàn khác';
     let state = (await call(app, 'PUT', '/api/grade/criteria', reworded)).body;
+    expect(state.criteriaRev).toBe(1);
     expect(state.evaluation.reqNotes['o1|PE2|0']?.text).toBe('Ghi chú 0');
 
-    const swapped = editOf(state.criteria);
+    const swapped = editOf(state.criteria, state.criteriaRev);
     swapped.tabs.org.topics[0]!.req.PE2!.reverse();
     state = (await call(app, 'PUT', '/api/grade/criteria', swapped)).body;
     expect(state.evaluation.reqNotes['o1|PE2|0']?.text).toBe('Ghi chú 1');
     expect(state.evaluation.reqNotes['o1|PE2|1']?.text).toBe('Ghi chú 0');
 
-    const removed = editOf(state.criteria);
+    const removed = editOf(state.criteria, state.criteriaRev);
     removed.tabs.org.topics[0]!.req.PE2!.shift();
     state = (await call(app, 'PUT', '/api/grade/criteria', removed)).body;
     expect(state.evaluation.reqNotes).toEqual({ 'o1|PE2|0': { text: 'Ghi chú 0', by: 'me' } });
 
-    const added = editOf(state.criteria);
+    const added = editOf(state.criteria, state.criteriaRev);
     added.tabs.org.topics[0]!.req.PE2!.push({ text: 'Mới', origKey: null });
     state = (await call(app, 'PUT', '/api/grade/criteria', added)).body;
     expect(state.evaluation.reqNotes['o1|PE2|1']).toBeUndefined();
@@ -722,6 +724,164 @@ describe('criteria', () => {
     const published = events.filter((event) => event.type === 'grade.changed');
     expect(published.at(-1)?.payload).toEqual(body);
     expect(body.criteria.tabs.org.name).toBe('Tổ chức');
+  });
+});
+
+describe('criteria: leftovers, versions and messages', () => {
+  const insertOrphans = (app: App, sql: string[]): void => {
+    for (const statement of sql) app.db.get().prepare(statement).run();
+  };
+  const resultOf = (key: string, text: string, period: string) =>
+    `INSERT INTO grade_results (member_id, period, req_key, status, evidence, summary) VALUES ('me', '${period}', '${key}', 'met', '[]', '["${text}"]')`;
+  const threadOf = (key: string, text: string, period: string) =>
+    `INSERT INTO grade_thread_messages (member_id, period, req_key, who, text, pending, created_at) VALUES ('me', '${period}', '${key}', 'me', '${text}', 0, '2026-11-20T00:00:00.000Z')`;
+
+  it('removes leftovers of old hand edits first, so a moved requirement does not collide with one', async () => {
+    const { app } = await start();
+    const where = period(app);
+    insertOrphans(app, [
+      resultOf('o1|PE2|1', 'thật', where),
+      resultOf('o1|PE2|2', 'mồ côi', where),
+      threadOf('o1|PE2|2', 'mồ côi', where),
+    ]);
+    const input = editOf(SAMPLE_CRITERIA);
+    // A requirement added in the middle pushes the second one onto the key of the leftover.
+    input.tabs.org.topics[0]!.req.PE2!.splice(1, 0, { text: 'Mới ở giữa', origKey: null });
+    const response = await call(app, 'PUT', '/api/grade/criteria', input);
+    expect(response.status).toBe(200);
+    expect(response.body.evaluation.results['o1|PE2|2']?.summary).toEqual(['thật']);
+    expect(response.body.evaluation.results['o1|PE2|1']).toBeUndefined();
+    expect(response.body.evaluation.threads['o1|PE2|2']).toBeUndefined();
+  });
+
+  it('gives a requirement that takes a leftover key none of its data', async () => {
+    const { app } = await start();
+    const where = period(app);
+    insertOrphans(app, [resultOf('o1|PE2|2', 'mồ côi', where), threadOf('o1|PE2|2', 'mồ côi', where)]);
+    const input = editOf(SAMPLE_CRITERIA);
+    input.tabs.org.topics[0]!.req.PE2!.push({ text: 'Thêm vào cuối', origKey: null });
+    const state = (await call(app, 'PUT', '/api/grade/criteria', input)).body;
+    expect(state.criteria.tabs.org.topics[0]?.req.PE2).toHaveLength(3);
+    expect(state.evaluation.results['o1|PE2|2']).toBeUndefined();
+    expect(state.evaluation.threads['o1|PE2|2']).toBeUndefined();
+  });
+
+  it('gives a new topic none of the data left under its id', async () => {
+    const { app } = await start();
+    insertOrphans(app, [
+      "INSERT INTO grade_scores (member_id, topic_id, cur, target) VALUES ('me', 'o13', 4, 5)",
+      "INSERT INTO grade_notes (member_id, topic_id, text) VALUES ('me', 'o13', 'cũ')",
+    ]);
+    const input = editOf(SAMPLE_CRITERIA);
+    input.tabs.org.topics.push({ id: null, name: 'Mới', desc: '', req: {} });
+    const state = (await call(app, 'PUT', '/api/grade/criteria', input)).body;
+    expect(state.criteria.tabs.org.topics.at(-1)?.id).toBe('o13');
+    expect(state.members[0]?.scores.o13).toBeUndefined();
+    expect(state.evaluation.notes.o13).toBeUndefined();
+  });
+
+  it('sweeps leftovers when it imports the old criteria file', async () => {
+    const home = temp.create();
+    const first = await start({ home });
+    insertOrphans(first.app, [resultOf('zz|PE2|0', 'mồ côi', period(first.app))]);
+    insertOrphans(first.app, [
+      "INSERT INTO grade_scores (member_id, topic_id, cur, target) VALUES ('me', 'zz', 2, 2)",
+    ]);
+    await first.app.server.close();
+    apps.splice(0);
+    writeFileSync(path.join(home, CRITERIA_FILE_NAME), JSON.stringify(SAMPLE_CRITERIA));
+
+    const second = await start({ home });
+    const state = await getState(second.app);
+    expect(state.evaluation.results['zz|PE2|0']).toBeUndefined();
+    expect(state.members[0]?.scores.zz).toBeUndefined();
+    expect(state.criteriaRev).toBe(1);
+  });
+
+  it('refuses a save made on top of criteria that were saved since (409)', async () => {
+    const { app } = await start();
+    const base = await getState(app);
+    expect(base.criteriaRev).toBe(0);
+    const mine = editOf(SAMPLE_CRITERIA, base.criteriaRev);
+    mine.tabs.org.name = 'Của tôi';
+    expect((await call(app, 'PUT', '/api/grade/criteria', mine)).status).toBe(200);
+
+    // The same draft again: it was made before that save.
+    const stale = editOf(SAMPLE_CRITERIA, base.criteriaRev);
+    stale.tabs.org.name = 'Của tab khác';
+    const response = await call<{ error: { message: string } }>(app, 'PUT', '/api/grade/criteria', stale);
+    expect(response.status).toBe(409);
+    expect(response.body.error.message).toBe('Bộ tiêu chí vừa được sửa ở nơi khác — tải lại rồi sửa tiếp');
+    expect((await getState(app)).criteria.tabs.org.name).toBe('Của tôi');
+    expect(() => app.grade.saveCriteria(stale)).toThrow(/tải lại/);
+
+    const now = await getState(app);
+    expect(now.criteriaRev).toBe(1);
+    expect(
+      (await call(app, 'PUT', '/api/grade/criteria', editOf(now.criteria, now.criteriaRev))).status,
+    ).toBe(200);
+  });
+
+  it('lets a member whose level the criteria no longer have stay, and saves anyway', async () => {
+    const { app } = await start();
+    app.db.get().prepare("UPDATE grade_members SET level = 'ZZ'").run();
+    const input = editOf(SAMPLE_CRITERIA);
+    input.tabs.org.name = 'Vẫn lưu được';
+    const response = await call(app, 'PUT', '/api/grade/criteria', input);
+    expect(response.status).toBe(200);
+    expect(response.body.members[0]?.level).toBe('ZZ');
+  });
+
+  it('answers a body of the wrong shape, or a too long text, in Vietnamese', async () => {
+    const { app } = await start();
+    const shape = await call<{ error: { message: string } }>(app, 'PUT', '/api/grade/criteria', {
+      levels: [],
+    });
+    expect(shape.status).toBe(400);
+    expect(shape.body.error.message).toBe('Bộ tiêu chí gửi lên không đúng dạng');
+    const long = editOf(SAMPLE_CRITERIA);
+    long.tabs.org.principle = 'p'.repeat(4001);
+    const tooLong = await call<{ error: { message: string } }>(app, 'PUT', '/api/grade/criteria', long);
+    expect(tooLong.status).toBe(400);
+    expect(tooLong.body.error.message).toContain('quá dài (tối đa 4000 ký tự)');
+    const lines = editOf(SAMPLE_CRITERIA);
+    lines.tabs.org.topics[0]!.name = 'a\nb';
+    const multi = await call<{ error: { message: string } }>(app, 'PUT', '/api/grade/criteria', lines);
+    expect(multi.body.error.message).toContain('không được xuống dòng');
+  });
+
+  it('does not feed the notes the Supervisor mapped back as the notes of the user', async () => {
+    const { app, llm } = await start();
+    await call(app, 'PUT', '/api/grade/req-notes', { key: 'o1|PE2|1', text: 'Tự viết' });
+    const answer = (note: string[]) => ({
+      output: {
+        topics: [
+          {
+            topicId: 'o1',
+            score: null,
+            confidence: 0,
+            reason: '',
+            requirements: [{ key: 'o1|PE2|0', status: 'unmet', summary: [], evidence: [], note }],
+          },
+        ],
+      },
+      costUsd: 1,
+      tokens: 1000,
+      durationMs: 1000,
+      contextPercent: 5,
+    });
+    llm.register('supervisor.evaluate', () => answer(['Agent đã map']));
+    await call(app, 'POST', '/api/grade/evaluate');
+    await app.grade.idle();
+    expect((await getState(app)).evaluation.reqNotes['o1|PE2|0']?.by).toBe('agent');
+
+    await call(app, 'POST', '/api/grade/evaluate');
+    await app.grade.idle();
+    const prompt = llm.requests.at(-1)?.prompt ?? '';
+    const notes = JSON.parse(readTag(prompt, 'user_notes') ?? '{}') as {
+      requirements: Record<string, string>;
+    };
+    expect(notes.requirements).toEqual({ 'o1|PE2|1': 'Tự viết' });
   });
 });
 

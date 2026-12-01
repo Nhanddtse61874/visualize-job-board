@@ -211,8 +211,8 @@ export function GradeContent({ v }: { v: GradeView }) {
                 )}
               >
                 {v.trackOptions.map((op) => (
-                  <option key={op} value={op}>
-                    {op}
+                  <option key={op.value} value={op.value} disabled={op.disabled}>
+                    {op.label}
                   </option>
                 ))}
               </select>
@@ -232,8 +232,8 @@ export function GradeContent({ v }: { v: GradeView }) {
                 )}
               >
                 {v.levelOptions.map((op) => (
-                  <option key={op} value={op}>
-                    {op}
+                  <option key={op.value} value={op.value} disabled={op.disabled}>
+                    {op.label}
                   </option>
                 ))}
               </select>

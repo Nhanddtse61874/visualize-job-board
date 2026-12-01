@@ -13,24 +13,31 @@ import {
  * (`origKey`), so a rename, a reorder or a rewording keeps the scores, notes, results and discussions
  * that hang on them. Only the shape is checked here; `criteriaEditProblems` checks the meaning.
  */
-const editRow = z.strictObject({ from: z.string().max(200).nullable(), name: z.string().max(200) });
-const editReq = z.strictObject({ text: z.string().max(600), origKey: z.string().max(300).nullable() });
+const HARD_TEXT = 20_000;
+const HARD_ITEMS = 200;
+const editRow = z.strictObject({
+  from: z.string().max(HARD_TEXT).nullable(),
+  name: z.string().max(HARD_TEXT),
+});
+const editReq = z.strictObject({ text: z.string().max(HARD_TEXT), origKey: z.string().max(300).nullable() });
 const editTopic = z.strictObject({
   id: z.string().max(40).nullable(),
-  name: z.string().max(200),
-  desc: z.string().max(600),
-  req: z.record(z.string().max(200), z.array(editReq).max(40)),
+  name: z.string().max(HARD_TEXT),
+  desc: z.string().max(HARD_TEXT),
+  req: z.record(z.string().max(HARD_TEXT), z.array(editReq).max(HARD_ITEMS)),
 });
 const editTab = z.strictObject({
-  name: z.string().max(200),
-  levels: z.array(z.string().max(200)).max(12),
-  principle: z.string().max(4000),
-  topics: z.array(editTopic).max(40),
+  name: z.string().max(HARD_TEXT),
+  levels: z.array(z.string().max(HARD_TEXT)).max(HARD_ITEMS),
+  principle: z.string().max(HARD_TEXT),
+  topics: z.array(editTopic).max(HARD_ITEMS),
 });
 
 export const gradeCriteriaEditSchema = z.strictObject({
-  levels: z.array(editRow).max(12),
-  tracks: z.array(editRow).max(12),
+  /** `criteriaRev` of the state the draft was made from; a save on top of newer criteria is refused. */
+  revision: z.number().int().min(0),
+  levels: z.array(editRow).max(HARD_ITEMS),
+  tracks: z.array(editRow).max(HARD_ITEMS),
   tabs: z.strictObject({ org: editTab, prod: editTab }),
 });
 export type GradeCriteriaEdit = z.infer<typeof gradeCriteriaEditSchema>;
@@ -44,6 +51,11 @@ export const DEFAULT_TAB_NAMES: Record<GradeTabId, string> = { org: 'Organizatio
 const MAX_ROWS = 12;
 const MAX_TOPICS = 40;
 const MAX_REQUIREMENTS = 12;
+const MAX_NAME = 200;
+const MAX_DESC = 600;
+const MAX_REQ_TEXT = 600;
+const MAX_PRINCIPLE = 4000;
+const multiLine = (text: string): boolean => /[\r\n]/.test(text);
 
 /** Every requirement key of the criteria, whatever level of its topic. */
 export function criteriaKeys(criteria: GradeCriteria): Set<string> {
@@ -61,6 +73,9 @@ function rowProblems(rows: GradeCriteriaEditRow[], noun: 'bậc' | 'track'): str
   if (rows.length > MAX_ROWS) out.push(`Tối đa ${MAX_ROWS} ${noun}`);
   const names = rows.map((row) => row.name.trim());
   if (names.some((name) => name === '')) out.push(`Tên ${noun} không được để trống`);
+  if (names.some(multiLine)) out.push(`Tên ${noun} không được xuống dòng`);
+  if (names.some((name) => name.length > MAX_NAME))
+    out.push(`Tên ${noun} quá dài (tối đa ${MAX_NAME} ký tự)`);
   if (noun === 'bậc' && names.some((name) => name.includes('|'))) out.push('Tên bậc không được chứa dấu |');
   const seen = new Set<string>();
   for (const name of names) {
@@ -79,14 +94,16 @@ function rowProblems(rows: GradeCriteriaEditRow[], noun: 'bậc' | 'track'): str
 export function criteriaEditProblems(
   input: GradeCriteriaEdit,
   members: { name: string; level: string; track: string }[],
+  /** The saved criteria: only a level or track that exists there can be refused for a member who uses it. */
+  saved: GradeCriteria,
 ): string[] {
   const out = [...rowProblems(input.levels, 'bậc'), ...rowProblems(input.tracks, 'track')];
   const levelFrom = new Set(input.levels.map((row) => row.from));
   const trackFrom = new Set(input.tracks.map((row) => row.from));
   for (const member of members) {
-    if (!levelFrom.has(member.level))
+    if (saved.levels.includes(member.level) && !levelFrom.has(member.level))
       out.push(`Không bỏ được bậc ${member.level}: ${member.name} đang ở bậc này`);
-    if (!trackFrom.has(member.track))
+    if (saved.tracks.includes(member.track) && !trackFrom.has(member.track))
       out.push(`Không bỏ được track ${member.track}: ${member.name} đang thuộc track này`);
   }
   const levelNames = new Set(input.levels.map((row) => row.name.trim()));
@@ -94,6 +111,10 @@ export function criteriaEditProblems(
     const data = input.tabs[tab];
     const label = data.name.trim() || DEFAULT_TAB_NAMES[tab];
     if (data.name.trim() === '') out.push('Tên mục không được để trống');
+    if (multiLine(data.name)) out.push(`Tên mục ${label} không được xuống dòng`);
+    if (data.name.trim().length > MAX_NAME) out.push(`Tên mục quá dài (tối đa ${MAX_NAME} ký tự)`);
+    if (data.principle.length > MAX_PRINCIPLE)
+      out.push(`Nguyên tắc chung của mục ${label} quá dài (tối đa ${MAX_PRINCIPLE} ký tự)`);
     if (data.levels.some((level) => !levelNames.has(level.trim())))
       out.push(`Mục ${label} có bậc không có trong danh sách bậc`);
     if (data.levels.length === 0) out.push(`Mục ${label} cần ít nhất một bậc có tiêu chí`);
@@ -102,7 +123,14 @@ export function criteriaEditProblems(
     data.topics.forEach((topic, index) => {
       const name = topic.name.trim();
       if (name === '') out.push(`Topic #${index + 1} của mục ${label} chưa có tên`);
+      if (multiLine(name)) out.push(`Tên topic “${name.replace(/\s+/g, ' ')}” không được xuống dòng`);
+      if (name.length > MAX_NAME)
+        out.push(`Tên topic #${index + 1} của mục ${label} quá dài (tối đa ${MAX_NAME} ký tự)`);
+      if (topic.desc.trim().length > MAX_DESC)
+        out.push(`Mô tả topic “${name}” quá dài (tối đa ${MAX_DESC} ký tự)`);
       for (const [level, reqs] of Object.entries(topic.req)) {
+        if (reqs.some((req) => req.text.trim().length > MAX_REQ_TEXT))
+          out.push(`Yêu cầu của topic “${name}” ở bậc ${level} quá dài (tối đa ${MAX_REQ_TEXT} ký tự)`);
         if (reqs.filter((req) => req.text.trim() !== '').length > MAX_REQUIREMENTS)
           out.push(`Topic “${name}” có hơn ${MAX_REQUIREMENTS} yêu cầu ở bậc ${level}`);
       }
@@ -210,8 +238,7 @@ export function planCriteriaChange(old: GradeCriteria, input: GradeCriteriaEdit)
     tracks: input.tracks.map((row) => row.name.trim()),
     tabs: { org: tab('org'), prod: tab('prod') },
   });
-  if (!parsed.success)
-    throw new CriteriaEditError(`Bộ tiêu chí không hợp lệ: ${parsed.error.issues[0]?.message ?? ''}`);
+  if (!parsed.success) throw new CriteriaEditError('Bộ tiêu chí không hợp lệ');
 
   const keyMap: Record<string, string | null> = {};
   for (const key of oldKeys) {

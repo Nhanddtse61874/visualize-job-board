@@ -209,6 +209,8 @@ export interface GradeState {
   criteria: GradeCriteria;
   /** True while the criteria are the sample content of the design. */
   criteriaIsSample: boolean;
+  /** Grows with every save of the criteria; a save made on top of an older one is refused. */
+  criteriaRev: number;
   members: GradeMember[];
   evaluation: GradeEvaluation;
   /** The report template of "Xuất báo cáo"; null until the user writes one. */

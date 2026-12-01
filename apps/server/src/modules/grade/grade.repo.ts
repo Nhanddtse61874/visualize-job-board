@@ -1,5 +1,6 @@
 import {
   criteriaKeys,
+  type GradeCriteria,
   type CriteriaChange,
   type GradeAction,
   type GradeEvidence,
@@ -340,6 +341,50 @@ export class GradeRepo {
     ).run(key, value, at);
   }
 
+  /** How many times the criteria were saved (or imported); 0 while the sample is in use. */
+  criteriaRev(): number {
+    return Number(this.config('criteria_rev') ?? 0) || 0;
+  }
+
+  /** Stores criteria without moving any data, e.g. the ones imported from the old file. */
+  importCriteria(criteria: GradeCriteria, at: string): void {
+    this.db.get().transaction(() => {
+      this.setConfig('criteria', JSON.stringify(criteria), at);
+      this.setConfig('criteria_rev', String(this.criteriaRev() + 1), at);
+      this.sweep(criteria);
+    })();
+  }
+
+  /**
+   * Removes what hangs on requirements and topics the criteria do not have: leftovers of the times the
+   * criteria file was edited by hand. They must never land on a requirement or topic that takes the key later.
+   */
+  private sweep(criteria: GradeCriteria): void {
+    const db = this.db.get();
+    const known = criteriaKeys(criteria);
+    for (const table of ['grade_results', 'grade_thread_messages', 'grade_req_notes']) {
+      const stored = db.prepare(`SELECT DISTINCT req_key FROM ${table}`).all() as { req_key: string }[];
+      for (const { req_key } of stored)
+        if (!known.has(req_key)) db.prepare(`DELETE FROM ${table} WHERE req_key = ?`).run(req_key);
+    }
+    const topics = new Set(
+      [...criteria.tabs.org.topics, ...criteria.tabs.prod.topics].map((topic) => topic.id),
+    );
+    for (const table of ['grade_scores', 'grade_notes', 'grade_proposals']) {
+      const stored = db.prepare(`SELECT DISTINCT topic_id FROM ${table}`).all() as { topic_id: string }[];
+      for (const { topic_id } of stored)
+        if (!topics.has(topic_id)) db.prepare(`DELETE FROM ${table} WHERE topic_id = ?`).run(topic_id);
+    }
+    const steps = db
+      .prepare('SELECT DISTINCT topic_id FROM grade_steps WHERE topic_id IS NOT NULL')
+      .all() as {
+      topic_id: string;
+    }[];
+    for (const { topic_id } of steps)
+      if (!topics.has(topic_id))
+        db.prepare('UPDATE grade_steps SET topic_id = NULL WHERE topic_id = ?').run(topic_id);
+  }
+
   /** True while an evaluation runs, in any period. */
   hasRunningRun(): boolean {
     return (
@@ -360,10 +405,13 @@ export class GradeRepo {
    * renamed levels and tracks, requirement data follows its new key (or goes when the requirement is gone),
    * and data of topics that no longer exist is removed.
    */
-  applyCriteriaChange(change: CriteriaChange, at: string): void {
+  applyCriteriaChange(saved: GradeCriteria, change: CriteriaChange, at: string): void {
     const db = this.db.get();
     db.transaction(() => {
+      // Leftovers first: they could collide with, or be taken over by, a requirement that moves or is added.
+      this.sweep(saved);
       this.setConfig('criteria', JSON.stringify(change.criteria), at);
+      this.setConfig('criteria_rev', String(this.criteriaRev() + 1), at);
 
       const levelRenames = new Map(Object.entries(change.levelRenames));
       const trackRenames = new Map(Object.entries(change.trackRenames));
@@ -400,28 +448,8 @@ export class GradeRepo {
           else db.prepare(`UPDATE ${table} SET req_key = '~' || ? WHERE req_key = ?`).run(to, from);
         }
         db.prepare(`UPDATE ${table} SET req_key = substr(req_key, 2) WHERE req_key LIKE '~%'`).run();
-        const known = criteriaKeys(change.criteria);
-        const stored = db.prepare(`SELECT DISTINCT req_key FROM ${table}`).all() as { req_key: string }[];
-        for (const { req_key } of stored)
-          if (!known.has(req_key)) db.prepare(`DELETE FROM ${table} WHERE req_key = ?`).run(req_key);
       }
-
-      const topics = new Set(
-        [...change.criteria.tabs.org.topics, ...change.criteria.tabs.prod.topics].map((topic) => topic.id),
-      );
-      for (const table of ['grade_scores', 'grade_notes', 'grade_proposals']) {
-        const stored = db.prepare(`SELECT DISTINCT topic_id FROM ${table}`).all() as { topic_id: string }[];
-        for (const { topic_id } of stored)
-          if (!topics.has(topic_id)) db.prepare(`DELETE FROM ${table} WHERE topic_id = ?`).run(topic_id);
-      }
-      const steps = db
-        .prepare('SELECT DISTINCT topic_id FROM grade_steps WHERE topic_id IS NOT NULL')
-        .all() as {
-        topic_id: string;
-      }[];
-      for (const { topic_id } of steps)
-        if (!topics.has(topic_id))
-          db.prepare('UPDATE grade_steps SET topic_id = NULL WHERE topic_id = ?').run(topic_id);
+      this.sweep(change.criteria);
     })();
   }
 
