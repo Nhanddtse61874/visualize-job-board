@@ -30,6 +30,7 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | Khung Trợ lý AI có hai tin nhắn, không cuộn | Cuộc trò chuyện cuộn trong khung (cao tối đa 460px), luôn hiện tin mới nhất | Hội thoại thật dài hơn design; bạn yêu cầu (22/11/2026) |
 | Agent & phase: một dòng ASSIST cho mỗi lần Trợ lý chạy | Câu hỏi chat của Trợ lý dùng chung một session trong ngày, nên là một dòng ASSIST cho mỗi session | Bạn yêu cầu (22/11/2026) |
 | "Đổi thư mục" và "+ Thêm team" chưa vẽ thứ mở ra (bản đầu dùng hộp thoại chọn thư mục của Windows) | Popup "Chọn thư mục" trong trang: ô đường dẫn, lên thư mục cha, ổ đĩa, thư mục con, tạo thư mục; đã vẽ vào `Settings.dc.html` ngày 01/12/2026 | KAN-19: hộp thoại Windows mở phía sau trình duyệt và giữ request tới khi đóng, bấm nhiều lần làm treo dashboard (bạn yêu cầu 01/12/2026, KAN-19) |
+| Jira: khung "Ticket & pipeline agent" và khung "Bảng" riêng, bảng lồng sub-task trong thẻ ticket cha | Một khung "Ticket" với nút "Cách xem: Danh sách | Bảng" (mặc định Danh sách, `?view=board`); Danh sách nhóm cha → sub-task kèm tiến độ, dòng ngữ cảnh cho ticket cha bị lọc, "Gập tất cả"; Bảng cho mỗi sub-task một thẻ ở cột trạng thái của nó; "Đi tới mục" còn mục "Ticket". Đã sửa `Jira.dc.html`; canvas cần được chép tay theo bản này | Bạn yêu cầu 01/12/2026, KAN-24 |
 
 ## Giả định chưa được xác nhận
 
@@ -56,7 +57,7 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | `mcp-server` | MCP server của dashboard cho các session: `list_tasks`, `get_plan`, `search_logs` | `tasks-plan`, `logs`, `jira` |
 | `assign` | "Giao cho agent" từ thẻ Jira và dòng PR: mở một session Claude Code trong repo (plugin và skill đã cài tự làm theo hướng dẫn) hoặc chạy nền một agent chỉ đọc của dashboard, với model cho lần đó (design thêm 22/11/2026: `Assign.dc.html`) | `jira`, `pr-ci`, `storage` (workspace), `own-agents`, `meetings` |
 | `modules` | Mỗi tab lớn là một module bật/tắt được (ẩn khỏi menu và Tổng quan, dừng job nền, giữ dữ liệu); màn hình Module & cài đặt chia thành thẻ module với popup cài đặt riêng và phần dùng chung (design thêm 30/11/2026) · delta spec `SPEC-modules.md` | `settings`, `overview` và các module có tab |
-| `jira-board` | Màn hình Jira riêng: bộ lọc (Của tôi / Cả project, loại, ưu tiên, agent, hạn, tìm), chỉ số, biểu đồ, cây ticket với pipeline phase agent, dòng thời gian theo hạn, bảng, panel chi tiết (design thêm 30/11/2026: `Jira.dc.html`) · spec `SPEC-jira-board.md` | `jira`, `agent-runs`, `assign`, `sessions` |
+| `jira-board` | Màn hình Jira riêng: bộ lọc (Của tôi / Cả project, loại, ưu tiên, agent, hạn, tìm), chỉ số, biểu đồ, danh sách ticket cha → sub-task kèm pipeline phase agent và bảng theo trạng thái (một khung, nút Danh sách / Bảng), dòng thời gian theo hạn, panel chi tiết (design thêm 30/11/2026: `Jira.dc.html`) · spec `SPEC-jira-board.md` | `jira`, `agent-runs`, `assign`, `sessions` |
 | `chibi-theme` | Theme thứ hai "Chibi" chạy song song theme mặc định: lớp vỏ pastel cho mọi trang, nhân vật chibi theo trạng thái, cảnh hoạt động khi đang chạy, biến thể mệt sau 1 giờ (design thêm 30/11/2026) · delta spec `SPEC-chibi-theme.md` | `modules` (thẻ Giao diện), `agent-runs`, `own-agents` |
 
 ## Thứ tự làm

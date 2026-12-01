@@ -9,7 +9,7 @@ Màn hình "Tổng quan" (`design/prototype/Main.dc.html`): gom dữ liệu từ
 | 5 chỉ số chính | Jira, lịch họp, lần chạy agent, việc cá nhân |
 | Phase đang chạy | `agent-runs` |
 | Dòng thời gian hôm nay | cuộc họp, sự kiện agent, khối tập trung, hạn chót Jira; vạch "BÂY GIỜ" chạy theo giờ |
-| Task Jira của tôi | Jira: một cột cho mỗi trạng thái, ticket lớn gom sub-task; trạng thái agent trên từng ticket lấy từ `agent-runs` |
+| Task Jira của tôi | Jira: một cột cho mỗi trạng thái, ticket lớn gom sub-task (sub-task có ticket cha không nằm trên bảng là một thẻ riêng); trạng thái agent trên từng ticket lấy từ `agent-runs` |
 | PR & CI | `pr-ci` |
 | Cần bạn xử lý | phase chờ xác nhận hoặc lỗi, cuộc họp bắt đầu trong 30 phút, ticket ưu tiên cao đến hạn hôm nay chưa có agent |
 | Việc cá nhân | `tasks-plan`, cùng ghi chú nhanh còn trong inbox |
