@@ -186,6 +186,54 @@ describe('links that cannot be followed', () => {
   });
 });
 
+describe('reads that run at the same time', () => {
+  const tick = (): Promise<void> => new Promise((resolve) => setImmediate(resolve));
+
+  it('share the one read of a healthy folder', async () => {
+    const dir = temp.create();
+    const readFolder = vi.fn(async () => {
+      await tick();
+      return [
+        { name: 'a', isDirectory: () => true, isFile: () => false, isSymbolicLink: () => false },
+      ] as never[];
+    });
+    const browser = new DiskFolderBrowser({ defaultDir: dir, fs: { readFolder } });
+    // The picker asks twice when it opens (React StrictMode in development): both are answered.
+    const [first, second] = await Promise.all([browser.list(dir), browser.list(dir)]);
+    expect(readFolder).toHaveBeenCalledTimes(1);
+    expect(first.folders.map((folder) => folder.name)).toEqual(['a']);
+    expect(second.folders.map((folder) => folder.name)).toEqual(['a']);
+    // Once it has ended, the next request reads again.
+    await browser.list(dir);
+    expect(readFolder).toHaveBeenCalledTimes(2);
+  });
+
+  it('list two links to the same target, both', async () => {
+    const dir = temp.create();
+    const link = (name: string) => ({
+      name,
+      isDirectory: () => false,
+      isFile: () => false,
+      isSymbolicLink: () => true,
+    });
+    const readFolder = vi.fn(async () => [link('one'), link('two')] as never[]);
+    const readlink = vi.fn(async (at: string) => {
+      await tick();
+      if (path.basename(at) === 'target') throw Object.assign(new Error('not a link'), { code: 'EINVAL' });
+      return 'target';
+    });
+    const canOpenFolder = vi.fn(async () => {
+      await tick();
+      return true;
+    });
+    const browser = new DiskFolderBrowser({ defaultDir: dir, fs: { readFolder, readlink, canOpenFolder } });
+    const listing = await browser.list(dir);
+    expect(listing.folders.map((folder) => folder.name)).toEqual(['one', 'two']);
+    // The shared hop of the chain was read once.
+    expect(readlink.mock.calls.filter(([at]) => path.basename(at) === 'target')).toHaveLength(1);
+  });
+});
+
 describe('a read that never comes back', () => {
   afterEach(() => vi.useRealTimers());
 

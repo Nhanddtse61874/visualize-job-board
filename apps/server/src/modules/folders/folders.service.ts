@@ -90,6 +90,14 @@ export function isNetworkTarget(target: string): boolean {
   return /^[\\/]{2}/.test(local);
 }
 
+/** A read in flight: its result, and the moment everyone waiting for it gives up. */
+interface PendingRead {
+  work: Promise<unknown>;
+  deadline: Promise<never>;
+  /** True once the deadline has passed with the read still hanging. */
+  expired: boolean;
+}
+
 /** Reads the folders of this machine. Only names of folders leave the server, never files. */
 export class DiskFolderBrowser implements FolderBrowser {
   private rootsCache: { at: number; roots: string[] } | null = null;
@@ -97,11 +105,12 @@ export class DiskFolderBrowser implements FolderBrowser {
   /** Drive letters whose last probe has not answered yet: a stuck drive is not probed again. */
   private readonly pendingDrives = new Set<string>();
   /**
-   * Reads (`dir:`, `open:`, `link:` + path) that were started and have not come back. Giving up on a
-   * dead drive stops the wait, not the read: it keeps one of the few threads the OS calls share, so the
-   * same read is not started again until it ends.
+   * Reads (`dir:`, `open:`, `link:` + path) that were started and have not come back. Requests for the
+   * same read share the one that runs. Giving up on a dead drive stops the wait, not the read: it keeps
+   * one of the few threads the OS calls share, so once a read has outlived its timeout it is not started
+   * again until it ends.
    */
-  private readonly pendingReads = new Set<string>();
+  private readonly pendingReads = new Map<string, PendingRead>();
 
   constructor(
     private readonly options: {
@@ -154,12 +163,30 @@ export class DiskFolderBrowser implements FolderBrowser {
   private async guarded<T>(kind: string, target: string, start: () => Promise<T>): Promise<T> {
     const resolved = path.resolve(target);
     const key = `${kind}:${process.platform === 'win32' ? resolved.toLowerCase() : resolved}`;
-    if (this.pendingReads.has(key)) throw new FolderError('Thư mục không phản hồi');
-    this.pendingReads.add(key);
-    const work = start().finally(() => this.pendingReads.delete(key));
-    // When the timeout has already answered, a late failure of the read is nobody's to handle.
-    work.catch(() => undefined);
-    return withTimeout(work, READ_TIMEOUT_MS);
+    let read = this.pendingReads.get(key);
+    // Past its timeout and still hanging: it holds a thread, so no new read is started behind it.
+    if (read?.expired) throw new FolderError('Thư mục không phản hồi');
+    if (!read) {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const created = { expired: false } as PendingRead;
+      created.work = start().finally(() => {
+        clearTimeout(timer);
+        this.pendingReads.delete(key);
+      });
+      // When the deadline has already answered, a late failure of the read is nobody's to handle.
+      created.work.catch(() => undefined);
+      created.deadline = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          created.expired = true;
+          reject(new FolderError('Thư mục không phản hồi'));
+        }, READ_TIMEOUT_MS);
+        timer.unref();
+      });
+      created.deadline.catch(() => undefined);
+      this.pendingReads.set(key, created);
+      read = created;
+    }
+    return Promise.race([read.work as Promise<T>, read.deadline]);
   }
 
   async list(input?: string): Promise<FolderListing> {
