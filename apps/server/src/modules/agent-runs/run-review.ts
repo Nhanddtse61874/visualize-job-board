@@ -16,20 +16,27 @@ export function stopOf(session: Pick<SessionInfo, 'stoppedAt' | 'updatedAt'>): s
 }
 
 /**
- * When a stopped session was settled: when it stopped, or later when the user approved its result or
- * closed it. The day a ticket counts as done by an agent.
+ * When a stopped session was accepted, which is the day a ticket counts as done by an agent: the first sign
+ * after it stopped that the result was taken: the user's approval, closing the session, or one of `signals`
+ * (a merged PR, a ticket done in Jira, another phase or a sub-task that went on). When none is known, the
+ * moment it stopped.
  */
 export function settledAtOf(
   session: Pick<SessionInfo, 'id' | 'ended' | 'endReason' | 'stoppedAt' | 'updatedAt'>,
   reviews: Reviews,
+  signals: readonly (string | null)[] = [],
 ): string {
   const stop = stopOf(session);
-  const moments = [stop];
+  const stopMs = Date.parse(stop);
+  const moments: string[] = [];
   const approved = reviews.approvals.get(session.id);
-  if (approved !== undefined && Date.parse(approved) >= Date.parse(stop)) moments.push(approved);
-  if (closedByUser(session) && Date.parse(session.updatedAt) > Date.parse(stop))
-    moments.push(session.updatedAt);
-  return moments.reduce((latest, at) => (Date.parse(at) > Date.parse(latest) ? at : latest));
+  if (approved !== undefined) moments.push(approved);
+  if (closedByUser(session)) moments.push(session.updatedAt);
+  for (const signal of signals) if (signal !== null) moments.push(signal);
+  const after = moments.filter((at) => Date.parse(at) >= stopMs);
+  return after.length === 0
+    ? stop
+    : after.reduce((first, at) => (Date.parse(at) < Date.parse(first) ? at : first));
 }
 
 /**

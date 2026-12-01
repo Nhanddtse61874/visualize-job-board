@@ -202,9 +202,10 @@ export function agentRunsOverviewPart(
       const today = toIsoDate(clock.now());
       return ticketRuns().filter((run) => {
         if (run.lead || runStateOf(run) !== 'done') return false;
+        // The day it became done: when it was accepted (approval, close, merge…), not only when the agent stopped.
+        const accepted = run.phases.flatMap((phase) => (phase.settledAt ? [phase.settledAt] : [])).sort();
         const last = run.phases.findLastIndex((phase) => phase.startedAt !== null);
-        // The day it became done: when the user approved it, not only when the agent stopped.
-        const end = run.phases[last]?.settledAt ?? endOf(run, last);
+        const end = accepted.at(-1) ?? endOf(run, last);
         return end !== null && toIsoDate(new Date(end)) === today;
       }).length;
     },

@@ -1438,7 +1438,7 @@ describe('review and "Nhắn cho agent"', () => {
 
 describe('what Overview shows of the runs', () => {
   const noon = { now: () => new Date(2026, 10, 20, 12, 0) };
-  const partOf = (runs: AgentRun[]) =>
+  const partOf = (runs: AgentRun[], clock: { now: () => Date } = noon) =>
     agentRunsOverviewPart(
       {
         overview: (): AgentRunsOverview => ({
@@ -1450,7 +1450,7 @@ describe('what Overview shows of the runs', () => {
           tickets: ticketStatusesOf(runs),
         }),
       } as unknown as AgentRunsService,
-      noon,
+      clock,
     );
   const ownRun = (kind: 'plan' | 'grade'): AgentRun =>
     ownRunToAgentRun({
@@ -1516,5 +1516,40 @@ describe('what Overview shows of the runs', () => {
     // Stopped today and already accepted: today's.
     const today = session('PROJ-152 · QA', at(20, 7, 0));
     expect(partOf(build([today], { approvals: new Map(), since: at(20, 9, 0) })).doneByAgentToday()).toBe(1);
+  });
+
+  it('counts the run on the day its last stopped phase was approved, after a loop back to Develop', () => {
+    const develop = session('PROJ-150 · Develop', at(19, 20, 0), { stoppedAt: at(19, 22, 0) });
+    const qa = session('PROJ-150 · QA', at(19, 20, 30), { stoppedAt: at(19, 21, 0) });
+    const approvedToday: Reviews = { approvals: new Map([[develop.id, at(20, 8, 0)]]), since: null };
+    const runs = build([develop, qa], approvedToday);
+    expect(partOf(runs).doneByAgentToday()).toBe(1);
+    expect(partOf(runs, { now: () => new Date(2026, 10, 19, 23, 0) }).doneByAgentToday()).toBe(0);
+  });
+
+  it('counts the run on the day the user approved it, not the day the agent stopped', () => {
+    const qa = session('PROJ-150 · QA', at(19, 22, 0));
+    const approved: Reviews = { approvals: new Map([[qa.id, at(20, 8, 0)]]), since: null };
+    const runs = build([qa], approved);
+    expect(partOf(runs).doneByAgentToday()).toBe(1);
+    expect(partOf(runs, { now: () => new Date(2026, 10, 19, 23, 0) }).doneByAgentToday()).toBe(0);
+  });
+
+  it('counts the run on the day its PR was merged, when that is later than the stop', () => {
+    const qa = session('PROJ-150 · QA', at(19, 20, 0), { stoppedAt: at(19, 22, 0) });
+    const runs = orderRuns(
+      buildAiddRuns({
+        sessions: [qa],
+        teams: [GAME],
+        issues: ISSUES,
+        prs: [{ ...pr(230, 'PROJ-150', 'pass', 'merged'), mergedAt: at(20, 9, 0) }],
+        planningFiles: () => [],
+        today: '2026-11-20',
+        reviews: NO_REVIEWS,
+      }),
+      [],
+    );
+    expect(partOf(runs).doneByAgentToday()).toBe(1);
+    expect(partOf(runs, { now: () => new Date(2026, 10, 19, 23, 0) }).doneByAgentToday()).toBe(0);
   });
 });
