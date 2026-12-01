@@ -646,7 +646,7 @@ Cài đặt</button>
 
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"open":{"editor":"enum","options":["","agents","tasks","grade","jira","git","meetings"],"default":""},"off":{"editor":"text","default":""},"pick":{"editor":"enum","options":["","logs","team"],"default":""},"pickError":{"editor":"text","default":""},"pickSaving":{"editor":"enum","options":["","saving"],"default":""},"$preview":{"width":1440,"height":2400}}'>
+<script type="text/x-dc" data-dc-script data-props='{"stale":{"editor":"boolean","default":false},"open":{"editor":"enum","options":["","agents","tasks","grade","jira","git","meetings"],"default":""},"off":{"editor":"text","default":""},"pick":{"editor":"enum","options":["","logs","team"],"default":""},"pickError":{"editor":"text","default":""},"pickSaving":{"editor":"enum","options":["","saving"],"default":""},"$preview":{"width":1440,"height":2400}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -1019,12 +1019,14 @@ class Component extends DCLogic {
       else if (!tkNames.length) problem = 'Cần ít nhất một track';
       else if (tkNames.some(function (n) { return !n; })) problem = 'Tên track không được để trống';
       else if (tkNames.some(function (n, i) { return tkNames.indexOf(n) !== i; })) problem = 'Hai track trùng tên';
-      var rids = function (c) { var out = {}; ['org', 'prod'].forEach(function (k) { c.tabs[k].topics.forEach(function (tp) { Object.keys(tp.req).forEach(function (l) { tp.req[l].forEach(function (r) { out[r.rid] = true; }); }); }); }); return out; };
-      var tids = function (c) { var out = {}; ['org', 'prod'].forEach(function (k) { c.tabs[k].topics.forEach(function (tp) { out[tp.rid] = true; }); }); return out; };
+      var rids = function (c) { var out = {}; ['org', 'prod'].forEach(function (k) { c.tabs[k].topics.forEach(function (tp) { Object.keys(tp.req).forEach(function (l) { tp.req[l].forEach(function (r) { out[r.rid] = r.text + ' (' + tp.name + ')'; }); }); }); }); return out; };
+      var tids = function (c) { var out = {}; ['org', 'prod'].forEach(function (k) { c.tabs[k].topics.forEach(function (tp) { out[tp.rid] = tp.name; }); }); return out; };
       var savedC = JSON.parse(st.critSaved), nowR = rids(d), nowT = tids(d);
-      var lostR = Object.keys(rids(savedC)).filter(function (r) { return !nowR[r]; }).length;
-      var lostT = Object.keys(tids(savedC)).filter(function (r) { return !nowT[r]; }).length;
-      var loss = [lostT ? lostT + ' topic cùng điểm và note chung' : '', lostR ? lostR + ' yêu cầu cùng kết quả đánh giá, trao đổi và note' : ''].filter(Boolean);
+      // The prototype treats every requirement and topic as holding data; the app lists only those that do, in any period.
+      var savedR = rids(savedC), savedT = tids(savedC);
+      var lostR = Object.keys(savedR).filter(function (r) { return !nowR[r]; }).map(function (r) { return '“' + savedR[r] + '”'; });
+      var lostT = Object.keys(savedT).filter(function (r) { return !nowT[r]; }).map(function (r) { return '“' + savedT[r] + '”'; });
+      var loss = [lostT.length ? lostT.length + ' topic có điểm, note, đề xuất hoặc bước đã gắn: ' + lostT.slice(0, 5).join(', ') : '', lostR.length ? lostR.length + ' yêu cầu có kết quả, trao đổi hoặc note: ' + lostR.slice(0, 5).join(', ') : ''].filter(Boolean);
       var btn = function (ok) { return 'width:22px;height:24px;border-radius:6px;border:0;background:transparent;font:inherit;font-size:13px;' + (ok ? 'color:#A0A8B6;cursor:pointer' : 'color:#4A5160;cursor:default'); };
       var reqBtn = function (ok) { return 'width:28px;height:28px;border-radius:6px;border:0;background:transparent;font:inherit;font-size:13px;' + (ok ? 'color:#A0A8B6;cursor:pointer' : 'color:#4A5160;cursor:default'); };
       var segOn = 'flex:1;min-height:36px;padding:0 10px;border-radius:8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;background:rgba(91,155,255,0.16);color:#7FB2FF;border:1px solid rgba(91,155,255,0.45)';
@@ -1087,13 +1089,13 @@ class Component extends DCLogic {
                 }) };
             }) };
         }),
-        hasProblem: !!problem, problem: problem, hasLoss: loss.length > 0, loss: 'Lưu sẽ bỏ ' + loss.join(' và ') + '.',
+        hasProblem: !!problem || !!props.stale, problem: props.stale ? 'Bộ tiêu chí vừa được sửa ở nơi khác — tải lại rồi sửa tiếp' : problem, hasLoss: loss.length > 0, loss: 'Lưu sẽ bỏ ' + loss.join(' · ') + '.',
         status: dirty ? 'Có thay đổi chưa lưu' : 'Chưa có thay đổi',
         saveDisabled: canSave ? 'false' : 'true',
         saveStyle: canSave ? 'height:34px;padding:0 14px;border-radius:8px;border:0;background:#5B9BFF;color:#0B0D11;font:inherit;font-size:12px;font-weight:700;cursor:pointer' : 'height:34px;padding:0 14px;border-radius:8px;border:1px solid #343A47;background:#262B36;color:#6B7385;font:inherit;font-size:12px;font-weight:700;cursor:default',
         save: function () { if (canSave) self.setState({ critSaved: JSON.stringify(self.state.crit) }); },
         reset: function () { self.setState({ crit: JSON.parse(self.state.critSaved) }); },
-        hasReload: false, reload: function () { self.setState({ crit: JSON.parse(self.state.critSaved) }); }
+        hasReload: !!props.stale, reload: function () { self.setState({ crit: JSON.parse(self.state.critSaved) }); }
       };
     }
     if (pm && pm.report) {

@@ -27,6 +27,8 @@ Nguồn thiết kế: `design/prototype/*.dc.html` (6 màn hình). Nguyên tắc
 | Grade: nút "Xuất báo cáo · chưa có template" không làm gì | Có template thì xuất `.md` vào thư mục xuất file; chưa có thì mở popup Grade roles | Bạn yêu cầu (01/12/2026, KAN-22) |
 | Grade: không sửa được track, level của thành viên | Hai select "Track", "Level hiện tại" ở hàng thành viên | Bạn yêu cầu (01/12/2026, KAN-22) |
 | Grade: chỉ có note chung theo topic | Note riêng cho từng yêu cầu; sau mỗi lần đánh giá Supervisor map ý từ note chung vào từng yêu cầu, không ghi đè note bạn viết | Bạn yêu cầu (01/12/2026, KAN-23) |
+| Grade: chọn level, track của thành viên chỉ có giá trị hợp lệ | Giá trị hiện tại mà bộ tiêu chí không còn có vẫn hiện, tắt chọn, ghi "(không còn trong bộ tiêu chí)"; vẽ ở `Grade.dc.html` (prop `unknownLevel`) | Không để màn hình nói sai level, track của member sau khi bộ tiêu chí đổi (bạn yêu cầu 01/12/2026, KAN-22) |
+| Popup Grade roles, trình sửa bộ tiêu chí không có báo lỗi lưu | Cảnh báo "Lưu sẽ bỏ …" liệt kê topic, yêu cầu đang có dữ liệu ở mọi kỳ; thông báo "vừa được sửa ở nơi khác" kèm nút "Tải lại bộ tiêu chí"; vẽ ở `Settings.dc.html` (prop `stale`) | Lưu không được âm thầm xoá dữ liệu hay đè bản sửa ở tab khác (bạn yêu cầu 01/12/2026, KAN-22) |
 | Thông báo "Kênh: Claude app" và chữ "desktop · Claude app" ở sơ đồ luồng | Bỏ kênh này; sơ đồ ghi "desktop" | Bạn yêu cầu bỏ |
 | Jira "REST · polling 2 phút", "REST API · …" | "MCP · polling 2 phút", "MCP Atlassian · …" | Jira đi qua MCP |
 | Lịch Teams "Graph · calendarView", "Microsoft Graph · /me/calendarView · …" và cảnh báo quyền Calendars.Read | "Outlook · trên máy", bỏ cảnh báo quyền | Lịch đọc từ Outlook |

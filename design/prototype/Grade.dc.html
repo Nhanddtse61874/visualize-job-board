@@ -111,12 +111,12 @@ Module &amp; cài đặt</a>
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid #232731">
 <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8A93A2">Track
 <select value="{{memberTrack}}" onChange="{{onMemberTrack}}" aria-label="{{memberTrackAria}}" style="height: 30px; padding: 0 8px; border-radius: 8px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px">
-<sc-for list="{{trackOptions}}" as="op" hint-placeholder-count="2"><option value="{{op}}">{{op}}</option></sc-for>
+<sc-for list="{{trackOptions}}" as="op" hint-placeholder-count="2"><option value="{{op.value}}" disabled="{{op.disabled}}">{{op.label}}</option></sc-for>
 </select>
 </label>
 <label style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8A93A2; margin-right: 8px">Level hiện tại
 <select value="{{memberLevel}}" onChange="{{onMemberLevel}}" aria-label="{{memberLevelAria}}" style="height: 30px; padding: 0 8px; border-radius: 8px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px">
-<sc-for list="{{levelOptions}}" as="op" hint-placeholder-count="6"><option value="{{op}}">{{op}}</option></sc-for>
+<sc-for list="{{levelOptions}}" as="op" hint-placeholder-count="6"><option value="{{op.value}}" disabled="{{op.disabled}}">{{op.label}}</option></sc-for>
 </select>
 </label>
 <span style="font-size: 12px; color: #8A93A2">Đánh giá kiểu</span>
@@ -687,7 +687,7 @@ Module &amp; cài đặt</a>
 </main>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"template":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":3200}}'>
+<script type="text/x-dc" data-dc-script data-props='{"template":{"editor":"boolean","default":false},"unknownLevel":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":3200}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -753,7 +753,7 @@ class Component extends DCLogic {
         };
       })(),
       members: [
-        { id: 'me', name: 'Tôi', track: 'Dev', level: 'PE2', full: true, color: '#5B9BFF' },
+        { id: 'me', name: 'Tôi', track: 'Dev', level: props.unknownLevel ? 'ZZ' : 'PE2', full: true, color: '#5B9BFF' },
         { id: 'm1', name: 'Minh Anh', track: 'Dev', level: 'PE2+', full: false, color: '#B3A6FF' },
         { id: 'm2', name: 'Quang Huy', track: 'BSE', level: 'PE1+', full: false, color: '#F2B33D' }
       ],
@@ -780,6 +780,8 @@ class Component extends DCLogic {
     var st = this.state;
     function hexA(h, al) { var v = parseInt(h.slice(1), 16); return 'rgba(' + ((v >> 16) & 255) + ',' + ((v >> 8) & 255) + ',' + (v & 255) + ',' + al + ')'; }
     function clone(x) { return JSON.parse(JSON.stringify(x)); }
+    // A current value the criteria no longer have stays in the select, disabled and said so; the user picks a valid one.
+    function optionsOf(all, cur) { var o = all.map(function (v) { return { value: v, label: v, disabled: false }; }); return all.indexOf(cur) < 0 ? [{ value: cur, label: cur + ' (không còn trong bộ tiêu chí)', disabled: true }].concat(o) : o; }
     function hs(s) { var x = 7; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) % 1000003; return x; }
     function slug(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
     function pager(total, page, size, go) {
@@ -1428,7 +1430,7 @@ class Component extends DCLogic {
       hasExportNote: !!st.exportNote, exportNote: st.exportNote,
       exportNoteStyle: 'font-size:12px;color:#5FD49C;font-family:JetBrains Mono,monospace;overflow-wrap:anywhere',
       memberTrack: member.track, memberLevel: member.level, memberTrackAria: 'Track của ' + member.name, memberLevelAria: 'Level hiện tại của ' + member.name,
-      trackOptions: ['Dev', 'BSE'], levelOptions: LEVELS,
+      trackOptions: optionsOf(['Dev', 'BSE'], member.track), levelOptions: optionsOf(LEVELS, member.level),
       onMemberTrack: function (e) { var v = e.target.value; self.setState({ members: self.state.members.map(function (m) { return m.id === member.id ? Object.assign({}, m, { track: v }) : m; }) }); },
       onMemberLevel: function (e) { var v = e.target.value; self.setState({ members: self.state.members.map(function (m) { return m.id === member.id ? Object.assign({}, m, { level: v }) : m; }) }); },
       runEval: function () {
