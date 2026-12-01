@@ -8,10 +8,15 @@ import type { JiraView } from './jira.view';
 const JUMP_TARGETS: JumpTarget[] = [
   { id: 'sec-filter', label: 'Bộ lọc', color: '#C9CED8' },
   { id: 'charts-title', label: 'Biểu đồ', color: '#5FD49C' },
-  { id: 'tree-title', label: 'Ticket & pipeline agent', color: '#7FB2FF' },
+  { id: 'tickets-title', label: 'Ticket', color: '#7FB2FF' },
   { id: 'due-title', label: 'Dòng thời gian theo hạn', color: '#F2B33D' },
-  { id: 'board-title', label: 'Bảng', color: '#9CC2FF' },
 ];
+
+const ELBOW =
+  'width: 10px; height: 14px; margin-top: -14px; box-sizing: border-box; border-left: 1.5px solid #3A404D; border-bottom: 1.5px solid #3A404D; border-bottom-left-radius: 5px';
+const GHOST_LINK =
+  'flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font-size: 12px; font-weight: 500; text-decoration: none';
+const KID_BAR = 'display: flex; gap: 2px; width: 96px; height: 6px; flex-shrink: 0';
 
 const SELECT =
   'height: 40px; padding: 0 10px; border-radius: 10px; background: #161920; border: 1px solid #262A33; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 400';
@@ -372,7 +377,7 @@ export function JiraContent({ v, closeRef }: { v: JiraView; closeRef: RefObject<
           </section>
 
           <section
-            aria-labelledby="tree-title"
+            aria-labelledby="tickets-title"
             style={css(
               'background: #12141A; border: 1px solid #262A33; border-radius: 14px; overflow: hidden',
             )}
@@ -382,116 +387,353 @@ export function JiraContent({ v, closeRef }: { v: JiraView; closeRef: RefObject<
                 'display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px',
               )}
             >
-              <h2 id="tree-title" style={css('margin: 0; font-size: 16px; font-weight: 600')}>
-                Ticket &amp; pipeline agent
-              </h2>
-              <div style={css('display: flex; gap: 14px; font-size: 12px; color: #A0A8B6; flex-wrap: wrap')}>
-                <span style={css('display: flex; align-items: center; gap: 6px')}>
-                  <span style={css(`${LEGEND_DOT}; background: #5FD49C`)}></span>Xong
-                </span>
-                <span style={css('display: flex; align-items: center; gap: 6px')}>
-                  <span style={css(`${LEGEND_DOT}; background: #7FB2FF`)}></span>Đang chạy
-                </span>
-                <span style={css('display: flex; align-items: center; gap: 6px')}>
-                  <span style={css(`${LEGEND_DOT}; background: #F2B33D`)}></span>Chờ bạn
-                </span>
-                <span style={css('display: flex; align-items: center; gap: 6px')}>
-                  <span style={css(`${LEGEND_DOT}; background: #FF8F8F`)}></span>Lỗi
-                </span>
-                <span style={css('display: flex; align-items: center; gap: 6px')}>
-                  <span
-                    style={css(`${LEGEND_DOT}; box-sizing: border-box; border: 1.5px dashed #6B7280`)}
-                  ></span>
-                  Chưa tới
-                </span>
+              <div style={css('display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px')}>
+                <h2 id="tickets-title" style={css('margin: 0; font-size: 16px; font-weight: 600')}>
+                  Ticket
+                </h2>
+                <div
+                  role="group"
+                  aria-label="Cách xem"
+                  style={css(
+                    'display: flex; padding: 3px; border-radius: 10px; background: #0D0F13; border: 1px solid #262A33',
+                  )}
+                >
+                  <button type="button" onClick={v.pickList} aria-pressed={v.listOn} style={css(v.listStyle)}>
+                    Danh sách
+                  </button>
+                  <button
+                    type="button"
+                    onClick={v.pickBoard}
+                    aria-pressed={v.boardOn}
+                    style={css(v.boardStyle)}
+                  >
+                    Bảng
+                  </button>
+                </div>
               </div>
+              <span style={css('font-size: 12px; color: #8A93A2')}>{v.viewHint}</span>
             </div>
-            <ul style={css('list-style: none; margin: 0; padding: 0; border-top: 1px solid #232731')}>
-              {v.treeEmpty && (
-                <li style={css('padding: 16px 18px; font-size: 13px; color: #8A93A2')}>{v.emptyLine}</li>
-              )}
-              {v.tree.map((t) => (
-                <li key={t.key} style={css(t.rowStyle)}>
-                  <span style={css('width: 28px; flex-shrink: 0; display: flex; justify-content: center')}>
-                    {t.canToggle && (
-                      <button
-                        type="button"
-                        onClick={t.toggle}
-                        aria-expanded={t.expanded}
-                        aria-label={t.toggleLabel}
-                        style={css(
-                          'width: 28px; height: 28px; border-radius: 8px; background: transparent; border: 1px solid #2A2F3A; color: #A0A8B6; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0',
-                        )}
-                      >
-                        <Svg d={t.chevron} size={14} width={2.2} />
-                      </button>
-                    )}
-                  </span>
-                  <button type="button" onClick={t.open} style={css(t.mainStyle)}>
-                    <span style={css('display: flex; align-items: center; gap: 8px; min-width: 0')}>
-                      <span
-                        style={css(
-                          "font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF; flex-shrink: 0",
-                        )}
-                      >
-                        {t.key}
-                      </span>
-                      <span style={css(t.typeStyle)}>{t.type}</span>
-                      <span style={css(t.prioStyle)}>{t.prio}</span>
-                      <span
-                        style={css(
-                          'font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
-                        )}
-                      >
-                        {t.title}
-                      </span>
+
+            {v.isList && (
+              <>
+                <div
+                  style={css(
+                    'display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 10px 18px; border-top: 1px solid #232731',
+                  )}
+                >
+                  <div
+                    style={css('display: flex; gap: 14px; font-size: 12px; color: #A0A8B6; flex-wrap: wrap')}
+                  >
+                    <span style={css('display: flex; align-items: center; gap: 6px')}>
+                      <span style={css(`${LEGEND_DOT}; background: #5FD49C`)}></span>Xong
                     </span>
-                    <span
+                    <span style={css('display: flex; align-items: center; gap: 6px')}>
+                      <span style={css(`${LEGEND_DOT}; background: #7FB2FF`)}></span>Đang chạy
+                    </span>
+                    <span style={css('display: flex; align-items: center; gap: 6px')}>
+                      <span style={css(`${LEGEND_DOT}; background: #F2B33D`)}></span>Chờ bạn
+                    </span>
+                    <span style={css('display: flex; align-items: center; gap: 6px')}>
+                      <span style={css(`${LEGEND_DOT}; background: #FF8F8F`)}></span>Lỗi
+                    </span>
+                    <span style={css('display: flex; align-items: center; gap: 6px')}>
+                      <span
+                        style={css(`${LEGEND_DOT}; box-sizing: border-box; border: 1.5px dashed #6B7280`)}
+                      ></span>
+                      Chưa tới
+                    </span>
+                  </div>
+                  {v.canFoldAll && (
+                    <button
+                      type="button"
+                      onClick={v.foldAll}
                       style={css(
-                        'display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 12px; color: #A0A8B6',
+                        'height: 32px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer',
                       )}
                     >
-                      <span>{t.status}</span>
-                      <span>{t.who}</span>
-                      <span style={css(t.dueStyle)}>{t.dueText}</span>
-                    </span>
-                  </button>
-                  <span
-                    style={css(
-                      'flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px',
-                    )}
-                  >
-                    {t.noRun && <span style={css('font-size: 12px; color: #8A93A2')}>{t.agent}</span>}
-                    {t.phases.map((p, index) => (
-                      <Fragment key={index}>
-                        {p.notFirst && <Svg d="M5 12h14 M13 6l6 6-6 6" size={14} stroke="#4A5160" />}
-                        <button type="button" onClick={p.open} title={p.tip} style={css(p.style)}>
-                          {p.look ? (
-                            <Chibi
-                              role={p.look.role}
-                              mood={p.look.mood}
-                              tired={p.look.tired}
-                              size={22}
-                              decorative
-                            />
-                          ) : (
-                            <span style={css(p.dotStyle)}></span>
-                          )}
-                          {p.name}
-                          <span
+                      {v.foldAllLabel}
+                    </button>
+                  )}
+                </div>
+                <ul style={css('list-style: none; margin: 0; padding: 0; border-top: 1px solid #232731')}>
+                  {v.treeEmpty && (
+                    <li style={css('padding: 16px 18px; font-size: 13px; color: #8A93A2')}>{v.emptyLine}</li>
+                  )}
+                  {v.tree.map((t) => (
+                    <li key={t.key} style={css(t.rowStyle)}>
+                      <span
+                        style={css('width: 28px; flex-shrink: 0; display: flex; justify-content: center')}
+                      >
+                        {t.canToggle && (
+                          <button
+                            type="button"
+                            onClick={t.toggle}
+                            aria-expanded={t.expanded}
+                            aria-label={t.toggleLabel}
                             style={css(
-                              "font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A0A8B6",
+                              'width: 28px; height: 28px; border-radius: 8px; background: transparent; border: 1px solid #2A2F3A; color: #A0A8B6; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0',
                             )}
                           >
-                            {p.meta}
+                            <Svg d={t.chevron} size={14} width={2.2} />
+                          </button>
+                        )}
+                        {t.isChild && <span aria-hidden="true" style={css(ELBOW)}></span>}
+                      </span>
+                      {t.ghost ? (
+                        <>
+                          <span
+                            style={css(
+                              'flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 4px',
+                            )}
+                          >
+                            <span style={css('display: flex; align-items: center; gap: 8px; min-width: 0')}>
+                              <span
+                                style={css(
+                                  "font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF; flex-shrink: 0",
+                                )}
+                              >
+                                {t.key}
+                              </span>
+                              <span
+                                style={css(
+                                  'font-size: 13px; font-weight: 500; color: #A0A8B6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
+                                )}
+                              >
+                                {t.title}
+                              </span>
+                            </span>
+                            <span style={css('font-size: 12px; color: #8A93A2')}>{t.ghostNote}</span>
                           </span>
-                        </button>
-                      </Fragment>
+                          <a
+                            href={t.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={t.linkLabel}
+                            style={css(GHOST_LINK)}
+                          >
+                            Mở trong Jira <Svg d={EXTERNAL_ICON} size={13} />
+                          </a>
+                        </>
+                      ) : (
+                        <>
+                          <button type="button" onClick={t.open} style={css(t.mainStyle)}>
+                            <span style={css('display: flex; align-items: center; gap: 8px; min-width: 0')}>
+                              <span
+                                style={css(
+                                  "font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF; flex-shrink: 0",
+                                )}
+                              >
+                                {t.key}
+                              </span>
+                              <span style={css(t.typeStyle)}>{t.type}</span>
+                              <span style={css(t.prioStyle)}>{t.prio}</span>
+                              <span
+                                style={css(
+                                  'font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
+                                )}
+                              >
+                                {t.title}
+                              </span>
+                            </span>
+                            <span
+                              style={css(
+                                'display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-size: 12px; color: #A0A8B6',
+                              )}
+                            >
+                              <span>{t.status}</span>
+                              <span>{t.who}</span>
+                              <span style={css(t.dueStyle)}>{t.dueText}</span>
+                              {t.hasKids && (
+                                <span style={css('display: inline-flex; align-items: center; gap: 6px')}>
+                                  <span aria-hidden="true" style={css(KID_BAR)}>
+                                    {t.kidSegs.map((g) => (
+                                      <span key={g.key} title={g.tip} style={css(g.style)}></span>
+                                    ))}
+                                  </span>
+                                  {t.kidsInfo}
+                                </span>
+                              )}
+                            </span>
+                          </button>
+                          <span
+                            style={css(
+                              'flex: 1 1 320px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px',
+                            )}
+                          >
+                            {t.noRun && <span style={css('font-size: 12px; color: #8A93A2')}>{t.agent}</span>}
+                            {t.phases.map((p, index) => (
+                              <Fragment key={index}>
+                                {p.notFirst && <Svg d="M5 12h14 M13 6l6 6-6 6" size={14} stroke="#4A5160" />}
+                                <button type="button" onClick={p.open} title={p.tip} style={css(p.style)}>
+                                  {p.look ? (
+                                    <Chibi
+                                      role={p.look.role}
+                                      mood={p.look.mood}
+                                      tired={p.look.tired}
+                                      size={22}
+                                      decorative
+                                    />
+                                  ) : (
+                                    <span style={css(p.dotStyle)}></span>
+                                  )}
+                                  {p.name}
+                                  <span
+                                    style={css(
+                                      "font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #A0A8B6",
+                                    )}
+                                  >
+                                    {p.meta}
+                                  </span>
+                                </button>
+                              </Fragment>
+                            ))}
+                          </span>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {v.isBoard && (
+              <>
+                {v.boardEmpty && (
+                  <p
+                    style={css(
+                      'margin: 0; padding: 16px 18px; font-size: 13px; color: #8A93A2; border-top: 1px solid #232731',
+                    )}
+                  >
+                    {v.emptyLine}
+                  </p>
+                )}
+                <div
+                  style={css(
+                    'overflow-x: auto; border-top: 1px solid #232731; background-color: #0D0F13; background-image: radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1.3px); background-size: 22px 22px',
+                  )}
+                >
+                  <div
+                    style={css(
+                      'display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 14px; min-width: 940px; padding: 16px; box-sizing: border-box',
+                    )}
+                  >
+                    {v.cols.map((col) => (
+                      <div
+                        key={col.name}
+                        style={css(
+                          'background: rgba(255,255,255,0.018); border: 1px solid rgba(255,255,255,0.05); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px',
+                        )}
+                      >
+                        <div
+                          style={css(
+                            'display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #8A93A2',
+                          )}
+                        >
+                          <span>{col.name}</span>
+                          <span
+                            style={css(
+                              "font-family: 'JetBrains Mono', monospace; padding: 1px 8px; border-radius: 999px; background: #1E222C; color: #C9CED8",
+                            )}
+                          >
+                            {col.count}
+                          </span>
+                        </div>
+                        {col.cards.map((c) => (
+                          <div key={c.key} style={css(c.cardStyle)}>
+                            {c.isChild && (
+                              <div
+                                style={css(
+                                  'font-size: 11px; color: #8A93A2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
+                                )}
+                              >
+                                {c.parentLine}
+                              </div>
+                            )}
+                            <div
+                              style={css(
+                                'display: flex; align-items: center; justify-content: space-between; gap: 8px',
+                              )}
+                            >
+                              <span style={css('display: flex; align-items: center; gap: 6px')}>
+                                <span
+                                  style={css(
+                                    'width: 14px; height: 14px; border-radius: 4px; background: #2B6FD6; display: inline-flex; align-items: center; justify-content: center',
+                                  )}
+                                >
+                                  <Svg d="M20 6L9 17l-5-5" size={9} width={3.5} stroke="#FFFFFF" />
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={c.open}
+                                  style={css(
+                                    "padding: 0; background: transparent; border: 0; cursor: pointer; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF",
+                                  )}
+                                >
+                                  {c.key}
+                                </button>
+                                <span style={css(c.typeStyle)}>{c.type}</span>
+                              </span>
+                              <span style={css(c.prioStyle)}>{c.prio}</span>
+                            </div>
+                            <div style={css('font-size: 13px; line-height: 1.4')}>{c.title}</div>
+                            <div style={css('display: flex; align-items: center; gap: 8px')}>
+                              <span style={css(c.avatarStyle)}>
+                                <Svg d={c.icon} size={11} width={2.4} />
+                              </span>
+                              <span style={css(c.agentTextStyle)}>{c.agent}</span>
+                              <span style={css(c.dotStyle)}></span>
+                            </div>
+                            {c.hasAssign && (
+                              <button
+                                type="button"
+                                onClick={c.openAssign}
+                                aria-label={`${c.assign} ${c.key}`}
+                                style={css(
+                                  'align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer',
+                                )}
+                              >
+                                <Svg d={ASSIGN_ICON} size={13} />
+                                {c.assign}
+                              </button>
+                            )}
+                            {c.hasKids && (
+                              <div
+                                style={css(
+                                  'border-top: 1px solid #2A2F3A; padding-top: 8px; display: flex; align-items: center; gap: 8px',
+                                )}
+                              >
+                                <span
+                                  style={css(
+                                    'font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2',
+                                  )}
+                                >
+                                  SUB-TASK
+                                </span>
+                                <span
+                                  aria-hidden="true"
+                                  style={css('flex: 1; min-width: 0; display: flex; gap: 2px; height: 6px')}
+                                >
+                                  {c.kidSegs.map((g) => (
+                                    <span key={g.key} title={g.tip} style={css(g.style)}></span>
+                                  ))}
+                                </span>
+                                <span
+                                  style={css(
+                                    "font-size: 11px; font-family: 'JetBrains Mono', monospace; color: #A0A8B6",
+                                  )}
+                                >
+                                  {c.kidsInfo}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     ))}
-                  </span>
-                </li>
-              ))}
-            </ul>
+                  </div>
+                </div>
+              </>
+            )}
           </section>
 
           <section
@@ -554,163 +796,6 @@ export function JiraContent({ v, closeRef }: { v: JiraView; closeRef: RefObject<
                   {c.key}
                 </button>
               ))}
-            </div>
-          </section>
-
-          <section
-            aria-labelledby="board-title"
-            style={css(
-              'background: #12141A; border: 1px solid #262A33; border-radius: 14px; overflow: hidden',
-            )}
-          >
-            <div
-              style={css(
-                'display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 18px',
-              )}
-            >
-              <h2 id="board-title" style={css('margin: 0; font-size: 16px; font-weight: 600')}>
-                Bảng
-              </h2>
-              <span style={css('font-size: 12px; color: #8A93A2')}>
-                Cột theo trạng thái Jira · ticket lớn gom sub-task bên trong · cột Done giữ 14 ngày
-              </span>
-            </div>
-            <div
-              style={css(
-                'overflow-x: auto; border-top: 1px solid #232731; background-color: #0D0F13; background-image: radial-gradient(rgba(255,255,255,0.075) 1px, transparent 1.3px); background-size: 22px 22px',
-              )}
-            >
-              <div
-                style={css(
-                  'display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 14px; min-width: 940px; padding: 16px; box-sizing: border-box',
-                )}
-              >
-                {v.cols.map((col) => (
-                  <div
-                    key={col.name}
-                    style={css(
-                      'background: rgba(255,255,255,0.018); border: 1px solid rgba(255,255,255,0.05); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px',
-                    )}
-                  >
-                    <div
-                      style={css(
-                        'display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #8A93A2',
-                      )}
-                    >
-                      <span>{col.name}</span>
-                      <span
-                        style={css(
-                          "font-family: 'JetBrains Mono', monospace; padding: 1px 8px; border-radius: 999px; background: #1E222C; color: #C9CED8",
-                        )}
-                      >
-                        {col.count}
-                      </span>
-                    </div>
-                    {col.cards.map((c) => (
-                      <div key={c.key} style={css(c.cardStyle)}>
-                        <div
-                          style={css(
-                            'display: flex; align-items: center; justify-content: space-between; gap: 8px',
-                          )}
-                        >
-                          <span style={css('display: flex; align-items: center; gap: 6px')}>
-                            <span
-                              style={css(
-                                'width: 14px; height: 14px; border-radius: 4px; background: #2B6FD6; display: inline-flex; align-items: center; justify-content: center',
-                              )}
-                            >
-                              <Svg d="M20 6L9 17l-5-5" size={9} width={3.5} stroke="#FFFFFF" />
-                            </span>
-                            <button
-                              type="button"
-                              onClick={c.open}
-                              style={css(
-                                "padding: 0; background: transparent; border: 0; cursor: pointer; font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9CC2FF",
-                              )}
-                            >
-                              {c.key}
-                            </button>
-                            <span style={css(c.typeStyle)}>{c.type}</span>
-                          </span>
-                          <span style={css(c.prioStyle)}>{c.prio}</span>
-                        </div>
-                        <div style={css('font-size: 13px; line-height: 1.4')}>{c.title}</div>
-                        <div style={css('display: flex; align-items: center; gap: 8px')}>
-                          <span style={css(c.avatarStyle)}>
-                            <Svg d={c.icon} size={11} width={2.4} />
-                          </span>
-                          <span style={css(c.agentTextStyle)}>{c.agent}</span>
-                          <span style={css(c.dotStyle)}></span>
-                        </div>
-                        {c.hasAssign && (
-                          <button
-                            type="button"
-                            onClick={c.openAssign}
-                            aria-label={`${c.assign} ${c.key}`}
-                            style={css(
-                              'align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer',
-                            )}
-                          >
-                            <Svg d={ASSIGN_ICON} size={13} />
-                            {c.assign}
-                          </button>
-                        )}
-                        {c.hasSubs && (
-                          <div
-                            style={css(
-                              'border-top: 1px solid #2A2F3A; padding-top: 8px; display: flex; flex-direction: column; gap: 4px',
-                            )}
-                          >
-                            <div
-                              style={css(
-                                'display: flex; justify-content: space-between; font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2',
-                              )}
-                            >
-                              <span>SUB-TASK</span>
-                              <span style={css("font-family: 'JetBrains Mono', monospace")}>{c.subInfo}</span>
-                            </div>
-                            {c.subs.map((sb) => (
-                              <button
-                                key={sb.key}
-                                type="button"
-                                onClick={sb.open}
-                                style={css(
-                                  'display: flex; gap: 8px; align-items: flex-start; padding: 5px 6px; margin: 0 -6px; border-radius: 8px; background: transparent; border: 0; text-align: left; font: inherit; color: #C9CED8; cursor: pointer',
-                                )}
-                              >
-                                <span style={css('padding-top: 5px; display: flex')}>
-                                  <span style={css(sb.dotStyle)}></span>
-                                </span>
-                                <span
-                                  style={css(
-                                    'flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px',
-                                  )}
-                                >
-                                  <span
-                                    style={css(
-                                      'font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis',
-                                    )}
-                                  >
-                                    <span
-                                      style={css(
-                                        "font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #9CC2FF",
-                                      )}
-                                    >
-                                      {sb.key}
-                                    </span>{' '}
-                                    {sb.title}
-                                  </span>
-                                  <span style={css(sb.agentStyle)}>{sb.agent}</span>
-                                </span>
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ))}
-              </div>
             </div>
           </section>
         </div>

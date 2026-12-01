@@ -20,6 +20,9 @@ import { ICONS as I } from '../../lib/icons';
 import { formatRelative } from '../../lib/relative-time';
 import { assignLabelOf } from '../overview/overview.view';
 
+/** "Danh sách" (parent → sub-task with agent pipelines) or "Bảng" (one column per Jira status). */
+export type JiraViewMode = 'list' | 'board';
+
 /** Filters of the Jira screen; they live in the URL. Empty means "Tất cả". */
 export interface JiraFilters {
   who: string;
@@ -33,8 +36,10 @@ export interface JiraFilters {
 export interface JiraUiState extends JiraFilters {
   /** Key of the ticket in the detail panel; empty when it is closed. */
   sel: string;
-  /** Parent tickets whose sub-tasks are folded away in the tree. */
+  /** Parent tickets whose sub-tasks are folded away in the list. */
   collapsed: Record<string, boolean>;
+  /** In the URL as `view=board`; the list when absent. Not a filter: "Xóa lọc" keeps it. */
+  view: JiraViewMode;
 }
 
 /** The description of the ticket in the panel, read when the panel opens. */
@@ -54,7 +59,14 @@ export interface JiraActions {
   /** Opens "Giao cho agent" for a ticket. */
   assign(key: string): void;
   openSession(sessionId: string): void;
+  setView(view: JiraViewMode): void;
+  /** Folds exactly these parents; an empty list unfolds every parent. */
+  setFolded(keys: string[]): void;
 }
+
+const LIST_HINT = 'Ticket cha → sub-task · bên phải là pipeline agent của lần chạy gần nhất';
+const BOARD_HINT =
+  'Cột theo trạng thái Jira · mỗi ticket và sub-task nằm ở cột của chính nó · cột Done giữ 14 ngày';
 
 export const EMPTY_FILTERS: JiraFilters = { who: '', type: '', prio: '', agent: '', due: '', q: '' };
 
@@ -347,7 +359,7 @@ export function buildJiraView(
     };
   });
 
-  // ---- Tree with agent pipelines --------------------------------------------------------------
+  // ---- Agent pipelines --------------------------------------------------------------
   const phasesOf = (ticket: BoardTicket) =>
     (ticket.runs[0]?.phases ?? []).map((phase, index) => {
       const palette = PHASE[phase.state];
@@ -372,10 +384,78 @@ export function buildJiraView(
         style: `display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:8px;font:inherit;font-size:12px;font-weight:500;cursor:pointer;color:#E7E9EE;background:${phase.state === 'pending' ? 'transparent' : hexA(palette.bar, 0.12)};border:1px ${phase.state === 'pending' ? 'dashed #3A404D' : `solid ${hexA(palette.bar, 0.4)}`}`,
       };
     });
-  const rowOf = (ticket: BoardTicket, child: boolean, hasKids: boolean) => {
-    const expanded = hasKids && !ui.collapsed[ticket.key];
-    const selected = ui.sel === ticket.key;
+  // ---- Parent → sub-task ------------------------------------------------------------------------
+  const byKey = new Map(data.tickets.map((ticket) => [ticket.key, ticket]));
+  const kidsOf = (key: string, list: BoardTicket[]): BoardTicket[] =>
+    list.filter((entry) => entry.parentKey === key);
+  const parentTitleOf = (ticket: BoardTicket): string | null =>
+    ticket.parentKey ? (byKey.get(ticket.parentKey)?.title ?? ticket.parentTitle ?? null) : null;
+  /** Every sub-task of the scope counts, whatever the filters: the progress of a parent never hides work. */
+  function progressOf(key: string) {
+    const kids = kidsOf(key, data.tickets);
     return {
+      hasKids: kids.length > 0,
+      done: kids.filter((kid) => kid.work.status === 'done').length,
+      n: kids.length,
+      kidSegs: kids.map((kid) => ({
+        key: kid.key,
+        tip: `${kid.key} · ${kid.work.text}`,
+        style: `flex:1;min-width:2px;height:100%;border-radius:999px;background:${STATUS[kid.work.status].bar}`,
+      })),
+    };
+  }
+  const foldOf = (key: string, foldable: boolean) => {
+    const expanded = foldable && !ui.collapsed[key];
+    return {
+      canToggle: foldable,
+      expanded,
+      toggleLabel: `${expanded ? 'Gập' : 'Mở'} sub-task của ${key}`,
+      chevron: expanded ? CHEVRON_DOWN : CHEVRON_RIGHT,
+      toggle: () => actions.toggle(key),
+    };
+  };
+
+  type Entry =
+    { ticket: BoardTicket; depth: number; foldable: boolean } | { ghostKey: string; sample: BoardTicket };
+  /**
+   * The tickets in reading order: roots in Jira's order, each followed by its sub-tasks. A matching
+   * ticket whose parent is not shown comes under a context row of that parent. Every matching ticket
+   * appears once; `honourFolds` leaves out the sub-tasks of folded parents (the list, not the board).
+   */
+  function walk(honourFolds: boolean): Entry[] {
+    const out: Entry[] = [];
+    const seen = new Set<string>();
+    const ghosts = new Set<string>();
+    const unfolded = (key: string): boolean => !honourFolds || !ui.collapsed[key];
+    const visit = (ticket: BoardTicket, depth: number): void => {
+      if (seen.has(ticket.key)) return;
+      seen.add(ticket.key);
+      const kids = kidsOf(ticket.key, visible);
+      out.push({ ticket, depth, foldable: kids.length > 0 });
+      if (unfolded(ticket.key)) for (const kid of kids) visit(kid, depth + 1);
+    };
+    for (const ticket of visible) {
+      const parent = ticket.parentKey;
+      if (parent && visibleKeys.has(parent)) continue; // drawn under its parent
+      if (!parent) {
+        visit(ticket, 0);
+        continue;
+      }
+      if (ghosts.has(parent)) continue;
+      ghosts.add(parent);
+      out.push({ ghostKey: parent, sample: ticket });
+      if (unfolded(parent)) for (const kid of kidsOf(parent, visible)) visit(kid, 1);
+    }
+    return out;
+  }
+
+  const rowOf = (ticket: BoardTicket, depth: number, foldable: boolean) => {
+    const selected = ui.sel === ticket.key;
+    const progress = progressOf(ticket.key);
+    return {
+      ghost: false as const,
+      isChild: depth > 0,
+      ...foldOf(ticket.key, foldable),
       key: ticket.key,
       title: ticket.title,
       type: ticket.type,
@@ -387,25 +467,36 @@ export function buildJiraView(
       agent: ticket.work.text,
       noRun: ticket.runs.length === 0,
       phases: phasesOf(ticket),
-      canToggle: hasKids,
-      expanded,
-      toggleLabel: `${expanded ? 'Gập' : 'Mở'} sub-task của ${ticket.key}`,
-      chevron: expanded ? CHEVRON_DOWN : CHEVRON_RIGHT,
-      toggle: () => actions.toggle(ticket.key),
+      hasKids: progress.hasKids,
+      kidsInfo: `${progress.done}/${progress.n} sub-task xong`,
+      kidSegs: progress.kidSegs,
       open: pick(ticket.key),
       typeStyle: TYPE_STYLE,
       prioStyle: prioStyle(ticket.priority),
-      rowStyle: `display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 18px 10px ${child ? '46px' : '18px'};border-bottom:1px solid #1E222B;${selected ? 'background:rgba(91,155,255,0.08);box-shadow:inset 3px 0 0 #5B9BFF' : child ? 'background:#101217' : ''}`,
+      rowStyle: `display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:10px 18px 10px ${18 + 28 * depth}px;border-bottom:1px solid #1E222B;${selected ? 'background:rgba(91,155,255,0.08);box-shadow:inset 3px 0 0 #5B9BFF' : depth > 0 ? 'background:#101217' : ''}`,
       mainStyle:
         'flex:1 1 300px;min-width:0;display:flex;flex-direction:column;gap:4px;align-items:stretch;text-align:left;padding:4px 6px;margin:-4px -6px;border-radius:8px;background:transparent;border:0;font:inherit;color:#E7E9EE;cursor:pointer',
     };
   };
-  const tree: ReturnType<typeof rowOf>[] = [];
-  for (const ticket of visible.filter((entry) => !entry.parentKey || !visibleKeys.has(entry.parentKey))) {
-    const kids = visible.filter((entry) => entry.parentKey === ticket.key);
-    tree.push(rowOf(ticket, false, kids.length > 0));
-    if (kids.length && !ui.collapsed[ticket.key]) for (const kid of kids) tree.push(rowOf(kid, true, false));
-  }
+  const ghostOf = (key: string, sample: BoardTicket) => ({
+    ghost: true as const,
+    isChild: false,
+    ...foldOf(key, true),
+    key,
+    title: parentTitleOf(sample) ?? '',
+    ghostNote: byKey.has(key) ? 'Ticket cha · không khớp bộ lọc' : 'Ticket cha · ngoài phạm vi đang xem',
+    url: sample.url.replace(/[^/]+$/, key),
+    linkLabel: `Mở ${key} trong Jira`,
+    rowStyle:
+      'display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:8px 18px;border-bottom:1px solid #1E222B;background:#0D0F13',
+  });
+  const tree = walk(true).map((entry) =>
+    'ghostKey' in entry
+      ? ghostOf(entry.ghostKey, entry.sample)
+      : rowOf(entry.ticket, entry.depth, entry.foldable),
+  );
+  const foldKeys = [...new Set(visible.flatMap((ticket) => (ticket.parentKey ? [ticket.parentKey] : [])))];
+  const allFolded = foldKeys.length > 0 && foldKeys.every((key) => ui.collapsed[key]);
 
   // ---- Due timeline: 7 days back, 14 days ahead -----------------------------------------------
   const chip = (ticket: BoardTicket, fill: boolean) => {
@@ -433,48 +524,45 @@ export function buildJiraView(
   });
   const noDue = open.filter((ticket) => !ticket.due);
 
-  // ---- Board: one column per Jira status ------------------------------------------------------
+  // ---- Board: every matching ticket in the column of its own status, in the order of the list ----
+  const boardOrder = walk(false).flatMap((entry) => ('ticket' in entry ? [entry.ticket] : []));
+  const cardOf = (ticket: BoardTicket) => {
+    const state = ticket.work.status;
+    const assign = assignLabelOf(state, ticket.title);
+    const progress = progressOf(ticket.key);
+    const parentTitle = parentTitleOf(ticket);
+    return {
+      key: ticket.key,
+      title: ticket.title,
+      prio: ticket.priority,
+      type: ticket.type,
+      agent: ticket.work.text,
+      open: pick(ticket.key),
+      icon: state === 'idle' ? I.dash : state === 'you' ? I.user : state === 'done' ? I.check : I.layers,
+      assign,
+      hasAssign: assign !== '',
+      openAssign: () => actions.assign(ticket.key),
+      isChild: ticket.parentKey !== null,
+      parentLine: ticket.parentKey
+        ? `Thuộc ${ticket.parentKey}${parentTitle ? ` · ${parentTitle}` : ''}`
+        : '',
+      hasKids: progress.hasKids,
+      kidsInfo: `${progress.done}/${progress.n} xong`,
+      kidSegs: progress.kidSegs,
+      typeStyle: TYPE_STYLE,
+      prioStyle: prioStyle(ticket.priority),
+      avatarStyle: `width:20px;height:20px;border-radius:50%;flex-shrink:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:${STATUS[state].c};background:${hexA(STATUS[state].bar, 0.14)};border:1.5px solid ${hexA(STATUS[state].bar, 0.5)}`,
+      agentTextStyle: `flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${STATUS[state].c}`,
+      dotStyle: dot(state, 6),
+      cardStyle: `background:linear-gradient(180deg,#1E222C 0%,#181B23 100%);border:1px solid #2A2F3A;border-top:3px solid ${STATUS[state].bar};border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:9px;box-shadow:0 10px 24px -18px rgba(0,0,0,0.95)${ui.sel === ticket.key ? ';outline:2px solid #5B9BFF;outline-offset:2px' : ''}`,
+    };
+  };
   const cols = statuses.map(([status]) => {
-    let subCount = 0;
-    const cards = visible
-      .filter((ticket) => ticket.status === status && ticket.type !== 'Sub-task')
-      .map((ticket) => {
-        const subs = visible.filter((entry) => entry.parentKey === ticket.key);
-        subCount += subs.length;
-        const state = ticket.work.status;
-        const assign = assignLabelOf(state, ticket.title);
-        return {
-          key: ticket.key,
-          title: ticket.title,
-          prio: ticket.priority,
-          type: ticket.type,
-          agent: ticket.work.text,
-          open: pick(ticket.key),
-          icon: state === 'idle' ? I.dash : state === 'you' ? I.user : state === 'done' ? I.check : I.layers,
-          assign,
-          hasAssign: assign !== '',
-          openAssign: () => actions.assign(ticket.key),
-          hasSubs: subs.length > 0,
-          subInfo: `${subs.filter((sub) => sub.work.status === 'done').length}/${subs.length} xong`,
-          subs: subs.map((sub) => ({
-            key: sub.key,
-            title: sub.title,
-            agent: sub.work.text,
-            open: pick(sub.key),
-            dotStyle: dot(sub.work.status, 6),
-            agentStyle: `font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${STATUS[sub.work.status].c}`,
-          })),
-          typeStyle: TYPE_STYLE,
-          prioStyle: prioStyle(ticket.priority),
-          avatarStyle: `width:20px;height:20px;border-radius:50%;flex-shrink:0;box-sizing:border-box;display:flex;align-items:center;justify-content:center;color:${STATUS[state].c};background:${hexA(STATUS[state].bar, 0.14)};border:1.5px solid ${hexA(STATUS[state].bar, 0.5)}`,
-          agentTextStyle: `flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:${STATUS[state].c}`,
-          dotStyle: dot(state, 6),
-          cardStyle: `background:linear-gradient(180deg,#1E222C 0%,#181B23 100%);border:1px solid #2A2F3A;border-top:3px solid ${STATUS[state].bar};border-radius:12px;padding:11px 12px;display:flex;flex-direction:column;gap:9px;box-shadow:0 10px 24px -18px rgba(0,0,0,0.95)${ui.sel === ticket.key ? ';outline:2px solid #5B9BFF;outline-offset:2px' : ''}`,
-        };
-      });
+    const cards = boardOrder.filter((ticket) => ticket.status === status).map(cardOf);
+    const subs = cards.filter((card) => card.isChild).length;
     return {
       name: status.toUpperCase(),
-      count: subCount ? `${cards.length} · ${subCount} sub` : String(cards.length),
+      count: subs ? `${cards.length - subs} · ${subs} sub` : String(cards.length),
       cards,
     };
   });
@@ -497,7 +585,11 @@ export function buildJiraView(
         bucket === 'overdue' ? '#FF8F8F' : '#E7E9EE',
       ],
       ['Sprint', ticket.sprint ?? '—', '#E7E9EE'],
-      ['Ticket cha', ticket.parentKey ?? '—', '#E7E9EE'],
+      [
+        'Ticket cha',
+        ticket.parentKey ? [ticket.parentKey, parentTitleOf(ticket)].filter(Boolean).join(' · ') : '—',
+        '#E7E9EE',
+      ],
       ['Agent', ticket.work.text, STATUS[ticket.work.status].c],
     ];
     const own = description && description.key === ticket.key ? description : null;
@@ -603,6 +695,19 @@ export function buildJiraView(
     doneTo: `Hôm nay ${dm(today)}`,
     tree,
     treeEmpty: tree.length === 0,
+    isList: ui.view !== 'board',
+    isBoard: ui.view === 'board',
+    listOn: ui.view !== 'board',
+    boardOn: ui.view === 'board',
+    listStyle: segment(ui.view !== 'board'),
+    boardStyle: segment(ui.view === 'board'),
+    pickList: () => actions.setView('list'),
+    pickBoard: () => actions.setView('board'),
+    viewHint: ui.view === 'board' ? BOARD_HINT : LIST_HINT,
+    canFoldAll: foldKeys.length > 0,
+    foldAllLabel: allFolded ? 'Mở tất cả' : 'Gập tất cả',
+    foldAll: () => actions.setFolded(allFolded ? [] : foldKeys),
+    boardEmpty: boardOrder.length === 0,
     emptyLine:
       scopeProject && !projectsConfigured
         ? 'Thêm JIRA_PROJECT_URLS vào .env để xem cả project.'

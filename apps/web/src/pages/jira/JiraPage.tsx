@@ -41,6 +41,7 @@ export function JiraPage() {
         ...Object.fromEntries(FILTER_NAMES.map((name) => [name, params.get(name) ?? ''])),
         sel: params.get('ticket') ?? '',
         collapsed,
+        view: params.get('view') === 'board' ? 'board' : 'list',
       }) as JiraUiState,
     [params, collapsed],
   );
@@ -94,6 +95,8 @@ export function JiraPage() {
         update({ ticket: key });
       },
       toggle: (key) => setCollapsed((current) => ({ ...current, [key]: !current[key] })),
+      setView: (next) => update({ view: next === 'board' ? 'board' : null }),
+      setFolded: (keys) => setCollapsed(Object.fromEntries(keys.map((key) => [key, true]))),
       assign: (key) => setAssigning({ source: 'jira', ref: key }),
       openSession: (sessionId) => {
         void api.post(`/api/sessions/${encodeURIComponent(sessionId)}/open`).catch(() => undefined);
@@ -108,7 +111,8 @@ export function JiraPage() {
     if (panelOpen) {
       closeRef.current?.focus();
     } else if (opener.current) {
-      opener.current.focus();
+      // The opener may be gone when the view changed (list <-> board) while the panel was open.
+      if (opener.current.isConnected) opener.current.focus();
       opener.current = null;
     }
   }, [panelOpen, ui.sel]);
