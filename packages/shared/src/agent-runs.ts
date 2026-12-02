@@ -1,6 +1,14 @@
 /** Data of the screen "Agent & phase" (design/prototype/Agents.dc.html) and of its later consumers. */
 
-export type PhaseState = 'done' | 'running' | 'failed' | 'pending' | 'skipped';
+/** Plugin name of the dashboard's own agents (Supervisor, Scribe, Planner, Assistant). */
+export const OWN_PLUGIN = 'dev-cockpit';
+
+/**
+ * `waiting`: the agent stopped and its result waits for the user: their review on the dashboard (last
+ * phase, a single-session run, a proposal of the Planner or Supervisor), or AIDD's confirmation in the
+ * session (`handoffs[i].st === 'waiting'`).
+ */
+export type PhaseState = 'done' | 'waiting' | 'running' | 'failed' | 'pending' | 'skipped';
 export type HandoffState = 'done' | 'waiting' | 'pending' | 'skip';
 /** State of a whole run, worst first: waiting for the user, failed, running, not started, done. */
 export type RunState = 'waiting' | 'failed' | 'running' | 'pending' | 'done';
@@ -39,6 +47,11 @@ export interface AgentPhase {
   error: string | null;
   /** Claude Code session of the phase; null when there is none to open. */
   sessionId: string | null;
+  /**
+   * ISO timestamp at which the phase became settled: when it stopped, or later when the user approved its
+   * result or closed the session. Null when unknown (the dashboard's own runs, demo data).
+   */
+  settledAt: string | null;
 }
 
 /** Handoff between phase `i` and phase `i + 1` of a run. */
@@ -92,11 +105,12 @@ export interface AgentRunsSummary {
   openRuns: number;
   /** The number next to "Agent & phase" in the navigation. */
   runningPhases: number;
-  waitingHandoffs: number;
+  /** Phases whose result waits for the user. */
+  waitingPhases: number;
   failedPhases: number;
 }
 
-/** A phase that is running, waiting for the user's confirmation or failed: one card of "Phase đang chạy" on Overview. */
+/** A phase that is running, waiting for the user or failed: one card of "Phase đang chạy" on Overview. */
 export interface ActivePhase {
   runId: string;
   /** Session name, e.g. `PROJ-142 · Develop`. */
@@ -110,7 +124,7 @@ export interface ActivePhase {
   /** 0-based position of the phase in its run, and the number of phases. */
   phaseIndex: number;
   phaseCount: number;
-  /** Agent that receives the handoff when `status` is `waiting`. */
+  /** Agent that receives the handoff when AIDD waits for the user's confirmation; null when the user's review is awaited. */
   next: string | null;
   error: string | null;
   durationMs: number | null;
@@ -145,8 +159,11 @@ export interface AgentRunsOverview {
 
 /** Something the notification rules react to. */
 export interface PhaseNotice {
-  /** `done`: a phase finished · `waiting`: AIDD waits for the user's confirmation · `failed`: a phase failed. */
-  kind: 'done' | 'waiting' | 'failed';
+  /**
+   * `done`: a phase finished and needs nothing from the user · `review`: a phase finished and its result waits for
+   * the user's review · `waiting`: AIDD waits for the user's confirmation · `failed`: a phase failed.
+   */
+  kind: 'done' | 'review' | 'waiting' | 'failed';
   runId: string;
   key: string;
   title: string;
@@ -160,7 +177,7 @@ export interface PhaseNotice {
   error: string | null;
 }
 
-export const PHASE_STATE_LABELS: Record<PhaseState | 'waiting', string> = {
+export const PHASE_STATE_LABELS: Record<PhaseState, string> = {
   done: 'Hoàn tất',
   running: 'Đang chạy',
   waiting: 'Chờ bạn',
@@ -169,8 +186,15 @@ export const PHASE_STATE_LABELS: Record<PhaseState | 'waiting', string> = {
   skipped: 'Bỏ qua',
 };
 
+/** Label of a run none of whose phases has started. */
+export const NOT_STARTED_LABEL = 'Chưa bắt đầu';
+
 export function runStateOf(run: Pick<AgentRun, 'phases' | 'handoffs'>): RunState {
-  if (run.handoffs.some((handoff) => handoff.st === 'waiting')) return 'waiting';
+  if (
+    run.handoffs.some((handoff) => handoff.st === 'waiting') ||
+    run.phases.some((phase) => phase.st === 'waiting')
+  )
+    return 'waiting';
   if (run.phases.some((phase) => phase.st === 'failed')) return 'failed';
   if (run.phases.some((phase) => phase.st === 'running')) return 'running';
   if (run.phases.every((phase) => phase.st === 'done' || phase.st === 'skipped')) return 'done';
@@ -183,22 +207,27 @@ export function currentPhaseLabel(run: Pick<AgentRun, 'phases' | 'handoffs'>): s
   if (state === 'done') return 'Hoàn tất';
   if (state === 'waiting') {
     const index = run.handoffs.findIndex((handoff) => handoff.st === 'waiting');
-    return `Chờ xác nhận bàn giao → ${run.phases[index + 1]?.role.name ?? 'END'}`;
+    if (index >= 0) return `Chờ xác nhận bàn giao → ${run.phases[index + 1]?.role.name ?? 'END'}`;
+    const waiting = run.phases.find((candidate) => candidate.st === 'waiting');
+    return `${waiting?.role.name ?? 'Agent'} xong · chờ bạn duyệt`;
   }
   const phase = run.phases.find((candidate) => candidate.st === 'running' || candidate.st === 'failed');
-  return phase ? `${phase.role.name} · ${PHASE_STATE_LABELS[phase.st].toLowerCase()}` : 'Chưa bắt đầu';
+  if (phase) return `${phase.role.name} · ${PHASE_STATE_LABELS[phase.st].toLowerCase()}`;
+  // Nothing is running, but a phase finished and the next one has not started: say where the run stopped.
+  const finished = run.phases.filter((candidate) => candidate.st === 'done').at(-1);
+  return finished ? `${finished.role.name} · ${PHASE_STATE_LABELS.done.toLowerCase()}` : NOT_STARTED_LABEL;
 }
 
 export function summarizeRuns(runs: readonly AgentRun[]): AgentRunsSummary {
-  const summary: AgentRunsSummary = { openRuns: 0, runningPhases: 0, waitingHandoffs: 0, failedPhases: 0 };
+  const summary: AgentRunsSummary = { openRuns: 0, runningPhases: 0, waitingPhases: 0, failedPhases: 0 };
   for (const run of runs) {
     const state = runStateOf(run);
     if (state === 'running' || state === 'waiting' || state === 'failed') summary.openRuns++;
     for (const phase of run.phases) {
       if (phase.st === 'running') summary.runningPhases++;
+      if (phase.st === 'waiting') summary.waitingPhases++;
       if (phase.st === 'failed') summary.failedPhases++;
     }
-    for (const handoff of run.handoffs) if (handoff.st === 'waiting') summary.waitingHandoffs++;
   }
   return summary;
 }

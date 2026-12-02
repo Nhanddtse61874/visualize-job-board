@@ -1,4 +1,5 @@
 import type { PdcaItem, PlanProposal, Task, TaskGroup, TaskPlan, TasksBoard } from '@dev-cockpit/shared';
+import type { ChangeEvent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   EMPTY_TEXT,
@@ -6,6 +7,7 @@ import {
   buildTasksView,
   pickSelected,
   quickRanges,
+  sortTasks,
   type TasksActions,
   type TasksUi,
 } from './tasks.view';
@@ -136,6 +138,7 @@ function actions(): TasksActions {
     addCheck: vi.fn(),
     setCheck: vi.fn(),
     createPlan: vi.fn(),
+    importPlan: vi.fn(),
     addItem: vi.fn(),
     editItem: vi.fn(),
     cycleItem: vi.fn(),
@@ -287,12 +290,13 @@ describe('groups and tasks', () => {
 
     const collapsed = view({ collapsed: { g1: true }, taskPages: { g1: 1 } }).groups[0];
     expect(collapsed).toMatchObject({ open: false, expanded: 'false', toggleLabel: 'Mở Phòng Kỹ thuật' });
-    expect(collapsed?.tasks.map((item) => item.title)).toEqual(['C']);
+    expect(collapsed?.tasks.map((item) => item.title)).toEqual(['B']);
   });
 
   it('labels a task by its plan phase or by its status', () => {
     const v = view();
-    const [report, release, , done] = v.groups[0]?.tasks ?? [];
+    const [report, release] = v.groups[0]?.tasks ?? [];
+    const done = view({ taskPages: { g1: 1 } }).groups[0]?.tasks[0];
     expect(report).toMatchObject({
       due: '21/11',
       pct: '0%',
@@ -315,10 +319,13 @@ describe('groups and tasks', () => {
     view({}, board(), act).groups[0]?.tasks[0]?.pick();
     expect(act.set).toHaveBeenCalledWith({
       selected: 't7',
+      importNote: null,
+      itemError: null,
       showMd: false,
       log: '',
       editing: null,
       adding: null,
+      taskPages: { g1: 0, g2: 0 },
       histPage: 0,
       logPage: 0,
       logFrom: '',
@@ -326,6 +333,70 @@ describe('groups and tasks', () => {
       histFrom: '',
       histTo: '',
     });
+  });
+
+  it('sortTasks puts unfinished tasks first by due date, then finished ones', () => {
+    const tasks = board().groups[0]?.tasks ?? [];
+    expect(sortTasks(tasks, 'todo').map((t) => t.id)).toEqual(['t7', 't4', 'a', 'c', 'b']);
+    expect(sortTasks(tasks, 'added').map((t) => t.id)).toEqual(['t7', 't4', 'a', 'b', 'c']);
+  });
+
+  it('a group opens on the page of the selected task, until the user pages it', () => {
+    const v = view({ selected: 'b' });
+    expect(v.groups[0]?.tasks.map((t) => t.title)).toEqual(['B']);
+    expect(v.groups[0]?.pg.pages[1]?.current).toBe('page');
+    expect(view({ selected: 'b', taskPages: { g1: 0 } }).groups[0]?.tasks).toHaveLength(4);
+  });
+
+  it("picking freezes every group's page; adding lets the group follow the new task", () => {
+    const act = actions();
+    view({ selected: 'b' }, board(), act).groups[0]?.tasks[0]?.pick();
+    expect(act.set).toHaveBeenCalledWith(
+      expect.objectContaining({ selected: 'b', taskPages: { g1: 1, g2: 0 } }),
+    );
+
+    const adding = actions();
+    view(
+      { selected: 'b', addingTo: 'g1', newTask: 'D', taskPages: { g2: 0 } },
+      board(),
+      adding,
+    ).groups[0]?.addTask();
+    expect(adding.set).toHaveBeenCalledWith({ taskPages: { g2: 0 } });
+    expect(adding.addTask).toHaveBeenCalledWith('g1', 'D');
+  });
+
+  it('the task sort goes back to each group default page', () => {
+    const act = actions();
+    const v = view({}, board(), act);
+    expect(v.tsort.value).toBe('todo');
+    expect(v.tsort.options.map((o) => o.label)).toEqual(['Cần làm trước', 'Thứ tự thêm']);
+    v.tsort.onChange('added');
+    expect(act.set).toHaveBeenLastCalledWith({ taskSort: 'added', taskPages: {} });
+  });
+
+  it('sorts logs and versions and keeps the newest version marked', () => {
+    const act = actions();
+    const oldest = view({ histSort: 'asc' }, board(), act);
+    expect(oldest.history.map((entry) => entry.v)).toEqual(['v10', 'v11', 'v12', 'v13']);
+    expect(oldest.history.every((entry) => !entry.dotStyle.includes('box-shadow'))).toBe(true);
+    const last = view({ histSort: 'asc', histPage: 1 }).history;
+    expect(last.map((entry) => entry.v)).toEqual(['v14']);
+    expect(last[0]?.dotStyle).toContain('border:2px solid #5B9BFF;box-shadow');
+    oldest.hsort.onChange('desc');
+    expect(act.set).toHaveBeenLastCalledWith({ histSort: 'desc', histPage: 0 });
+    oldest.lsort.onChange('asc');
+    expect(act.set).toHaveBeenLastCalledWith({ logSort: 'asc', logPage: 0 });
+    const logs = view({ logSort: 'asc' }).logs.map((l) => l.date);
+    expect(logs).toEqual(
+      [...logs].sort((x, y) => x.slice(3).localeCompare(y.slice(3)) || x.localeCompare(y)),
+    );
+  });
+
+  it('shows the page of a freshly changed version, last when the oldest comes first', () => {
+    const act = actions();
+    const v = view({ histSort: 'asc', editing: 'i1', editText: 'đổi' }, board(), act);
+    v.saveEdit();
+    expect(act.set).toHaveBeenCalledWith({ histPage: Number.MAX_SAFE_INTEGER });
   });
 
   it('creates groups and tasks only with a name', () => {
@@ -415,6 +486,39 @@ describe('plan', () => {
     expect(purpose.tplChip.style).toContain('color:#9CC2FF');
   });
 
+  it('shows a section with several ideas as a bullet list and cleans bullets and numbers', () => {
+    const frame = view(
+      {},
+      board(
+        lobbyPlan({
+          fields: {
+            problem: 'Một ý',
+            current: '- p50 2,8s\n- p95 5,1s\n\n',
+            causes: ['1. Tải lịch sử', '2) 6 request'],
+            target: '',
+          },
+        }),
+      ),
+    ).frame;
+    expect(frame[0]).toMatchObject({ isText: true, isBullets: false, text: 'Một ý' });
+    expect(frame[1]).toMatchObject({ isText: false, isBullets: true, bullets: ['p50 2,8s', 'p95 5,1s'] });
+    expect(frame[2]).toMatchObject({ isList: true, isBullets: false, list: ['Tải lịch sử', '6 request'] });
+    expect(frame[3]).toMatchObject({
+      isText: true,
+      text: 'Chưa có · nhập nhật ký để session đề xuất nội dung',
+    });
+    expect(frame[3]?.textStyle).toContain('font-style:italic');
+  });
+
+  it('puts every PDCA item in a box of its own', () => {
+    const items = view().pdca[0]?.items ?? [];
+    expect(items[0]?.rowStyle).toContain('background:#161920;border:1px solid #2A2F3A');
+    expect(items[0]?.rowStyle).toContain('padding:5px 6px');
+    const fresh = view().pdca[1]?.items[1];
+    expect(fresh?.rowStyle).toContain('background:rgba(91,155,255,0.08)');
+    expect(fresh?.text).toBe('Thêm cache vai trò');
+  });
+
   it('draws the four phases around the current one', () => {
     const v = view();
     expect(v.pdca.map((phase) => [phase.letter, phase.name, phase.vn, phase.state])).toEqual([
@@ -469,15 +573,45 @@ describe('plan', () => {
     expect(act.removeItem).toHaveBeenCalledWith('t3', 'i2');
     expect(act.editItem).toHaveBeenCalledWith('t3', 'i2', 'Lazy-load v2');
     expect(act.addItem).toHaveBeenCalledWith('t3', 'C', 'p50: 1,1s');
-    expect(act.set).toHaveBeenCalledWith({ editing: null, editText: '', histPage: 0 });
-    expect(act.set).toHaveBeenCalledWith({ adding: null, addText: '', histPage: 0 });
+    // The editors close when the server has the item (the page does that), not before.
+    expect(act.set).not.toHaveBeenCalledWith(expect.objectContaining({ editing: null, editText: '' }));
+    expect(act.set).not.toHaveBeenCalledWith(expect.objectContaining({ adding: null }));
     expect(act.undo).toHaveBeenCalledWith('t3');
     expect(act.proposeCycle).toHaveBeenCalledWith('t3');
 
     v.pdca[3]?.startAdd();
-    expect(act.set).toHaveBeenLastCalledWith({ adding: 'A', addText: '', editing: null });
+    expect(act.set).toHaveBeenLastCalledWith({ adding: 'A', addText: '', editing: null, itemError: null });
     v.pdca[0]?.items[0]?.edit();
-    expect(act.set).toHaveBeenLastCalledWith({ editing: 'i1', editText: 'Gộp 6 request', adding: null });
+    expect(act.set).toHaveBeenLastCalledWith({
+      editing: 'i1',
+      editText: 'Gộp 6 request',
+      adding: null,
+      itemError: null,
+    });
+  });
+
+  it('keeps the editor open and says so when an item is longer than the app holds', () => {
+    const act = actions();
+    const long = 'x'.repeat(3001);
+    const v = view({ editing: 'i2', editText: long, adding: 'C', addText: long }, board(), act);
+    v.saveEdit();
+    v.saveAdd();
+    expect(act.editItem).not.toHaveBeenCalled();
+    expect(act.addItem).not.toHaveBeenCalled();
+    expect(act.set).toHaveBeenCalledWith({ itemError: { taskId: 't3', text: 'Mục dài tối đa 3.000 ký tự' } });
+
+    // An item of exactly 3.000 characters goes to the server.
+    view({ editing: 'i2', editText: 'y'.repeat(3000) }, board(), act).saveEdit();
+    expect(act.editItem).toHaveBeenCalledWith('t3', 'i2', 'y'.repeat(3000));
+  });
+
+  it('shows the reason an item was refused for the selected task only, and closes it', () => {
+    const act = actions();
+    const note = { taskId: 't3', text: 'Lỗi' };
+    expect(view({ itemError: note }, board(), act).itemError).toMatchObject({ show: true, text: 'Lỗi' });
+    expect(view({ selected: 't7', itemError: note }).itemError.show).toBe(false);
+    view({ itemError: note }, board(), act).itemError.close();
+    expect(act.set).toHaveBeenCalledWith({ itemError: null });
   });
 
   it('does not save an empty edit or an empty new item', () => {
@@ -606,6 +740,31 @@ describe('daily log, history and the session', () => {
   });
 });
 
+describe('a new entry is shown whichever way the lists are ordered', () => {
+  it.each([
+    ['desc', 0],
+    ['asc', Number.MAX_SAFE_INTEGER],
+  ] as const)('undo and a sent log open the newest page (%s)', (order, page) => {
+    const act = actions();
+    const v = view({ histSort: order, logSort: order }, board(), act);
+    v.undo();
+    expect(act.set).toHaveBeenLastCalledWith({ histPage: page });
+    expect(act.undo).toHaveBeenCalledWith('t3');
+    view({ histSort: order, logSort: order, log: 'Xong' }, board(), act).submitLog();
+    expect(act.set).toHaveBeenLastCalledWith({ logPage: page });
+    expect(act.submitLog).toHaveBeenCalledWith('t3', 'Xong');
+  });
+
+  it('a status change frees the page of the selected group, so the group follows the task', () => {
+    const act = actions();
+    // Finishing a task moves it behind the others of its group; the other groups keep their page.
+    const v = view({ selected: 'a', taskPages: { g1: 0, g2: 0 } }, board(), act);
+    v.plainTabs[2]?.pick();
+    expect(act.set).toHaveBeenCalledWith({ taskPages: { g2: 0 } });
+    expect(act.setStatus).toHaveBeenCalledWith('a', 'done');
+  });
+});
+
 describe('proposal', () => {
   it('shows the rows of a proposal and counts what will be applied', () => {
     const v = view({}, board(lobbyPlan({ proposal: proposal() })));
@@ -700,5 +859,37 @@ describe('proposal', () => {
       board(lobbyPlan({ proposal: proposal() })),
     );
     expect(other.prop.rows).toHaveLength(4);
+  });
+});
+
+describe('"Nhập .md"', () => {
+  const chosen = (files: File[]) => {
+    const input = { files, value: 'C:\\fakepath\\plan.md' };
+    return { input, event: { target: input } as unknown as ChangeEvent<HTMLInputElement> };
+  };
+
+  it('sends the chosen file for the selected task and lets the same file be chosen again', () => {
+    const act = actions();
+    const file = new File(['# x'], 'plan.md', { type: 'text/markdown' });
+    const first = chosen([file]);
+    view({}, board(), act).importPlan(first.event);
+    expect(act.importPlan).toHaveBeenCalledWith('t3', file);
+    expect(first.input.value).toBe('');
+
+    view({ selected: 't7' }, board(), act).importPlan(chosen([file]).event);
+    expect(act.importPlan).toHaveBeenLastCalledWith('t7', file);
+
+    const none = chosen([]);
+    view({}, board(), act).importPlan(none.event);
+    expect(act.importPlan).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows the import message of the selected task only, and closes it', () => {
+    const act = actions();
+    const note = { taskId: 't3', text: 'Lỗi' };
+    expect(view({ importNote: note }, board(), act).importNote).toMatchObject({ show: true, text: 'Lỗi' });
+    expect(view({ selected: 't7', importNote: note }).importNote.show).toBe(false);
+    view({ importNote: note }, board(), act).importNote.close();
+    expect(act.set).toHaveBeenCalledWith({ importNote: null });
   });
 });

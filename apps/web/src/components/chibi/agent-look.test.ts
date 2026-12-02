@@ -31,6 +31,7 @@ describe('chibiOfPhase', () => {
     expect(of('done')).toBe('done');
     expect(of('pending')).toBe('idle');
     expect(of('skipped')).toBe('sleep');
+    expect(of('waiting')).toBe('waiting');
   });
 
   it('waits for you when the work handed to it needs your approval', () => {

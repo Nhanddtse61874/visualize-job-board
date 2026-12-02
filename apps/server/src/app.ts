@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
@@ -23,10 +24,9 @@ import { DemoLlmClient } from './llm/demo-llm.client.js';
 import type { LlmClient } from './llm/llm-client.js';
 import { registerAgentRunsRoutes } from './modules/agent-runs/agent-runs.routes.js';
 import { AgentRunsService } from './modules/agent-runs/agent-runs.service.js';
-import { CRITERIA_FILE_NAME, loadCriteria } from './modules/grade/grade.criteria.js';
 import { seedDemoGrade } from './modules/grade/grade.demo.js';
 import { GradeRepo, gradeMigrations } from './modules/grade/grade.repo.js';
-import { registerGradeRoutes, type CriteriaFileAccess } from './modules/grade/grade.routes.js';
+import { registerGradeRoutes } from './modules/grade/grade.routes.js';
 import { GradeService } from './modules/grade/grade.service.js';
 import { AtlassianMcpConnector, type UrlOpener } from './modules/jira/atlassian-mcp.js';
 import type { JiraSource } from './modules/jira/jira-source.js';
@@ -93,12 +93,16 @@ import { DEMO_STORAGE_INFO } from './modules/storage/storage.demo.js';
 import { registerStorageRoutes } from './modules/storage/storage.routes.js';
 import { StorageService } from './modules/storage/storage.service.js';
 import { agentRunsOverviewPart } from './modules/agent-runs/agent-runs-adapters.js';
+import { PhaseReviewsRepo, phaseReviewsMigrations } from './modules/agent-runs/phase-reviews.js';
 import { tasksMcpSources, tasksOverviewPart } from './modules/tasks-plan/tasks-adapters.js';
 import { seedDemoTasksPlan } from './modules/tasks-plan/tasks-plan.demo.js';
 import { registerTasksPlanRoutes } from './modules/tasks-plan/tasks-plan.routes.js';
 import { TasksPlanService } from './modules/tasks-plan/tasks-plan.service.js';
 import { TasksPlanStore, tasksPlanMigrations } from './modules/tasks-plan/tasks-plan.store.js';
 import { seedDemoTeams } from './modules/teams/teams.demo.js';
+import { DemoFolderBrowser } from './modules/folders/folders.demo.js';
+import { registerFoldersRoutes } from './modules/folders/folders.routes.js';
+import { DiskFolderBrowser } from './modules/folders/folders.service.js';
 import { registerTeamsRoutes } from './modules/teams/teams.routes.js';
 import { TeamsService, teamsMigrations } from './modules/teams/teams.service.js';
 import { EventBus } from './realtime/event-bus.js';
@@ -110,7 +114,6 @@ import { seedDemoAssign } from './modules/assign/assign.demo.js';
 import { registerAssignRoutes } from './modules/assign/assign.routes.js';
 import { AssignService, assignMigrations } from './modules/assign/assign.service.js';
 import { registerLocalOnlyGuard } from './security/local-only.js';
-import { toDisplayPath } from './storage/display.js';
 import { demoHome, ensureHome, type HomePaths } from './storage/home.js';
 import { WindowsSystemBridge, openInBrowser, type SystemBridge } from './system/system.js';
 import { APP_VERSION } from './version.js';
@@ -120,7 +123,7 @@ export interface AppOptions {
   /** Folder with the built web app. When missing, only the API is served. */
   webDir?: string;
   logger?: boolean;
-  /** Replaces native dialogs and terminals; tests pass a fake. */
+  /** Replaces terminals and opening files; tests pass a fake. */
   system?: SystemBridge;
   /** Replaces the calls to Claude; tests pass a fake. */
   llm?: LlmClient;
@@ -260,21 +263,22 @@ export async function createApp(options: AppOptions): Promise<App> {
     ...gradeMigrations,
     ...agentSessionsMigrations,
     ...assignMigrations,
+    ...phaseReviewsMigrations,
   ]);
 
   const clock = config.demo ? fixedClock(DEMO_NOW) : systemClock;
   const system =
-    options.system ??
-    (external
-      ? new WindowsSystemBridge()
-      : { pickFolder: async () => null, openTerminal: async () => undefined });
+    options.system ?? (external ? new WindowsSystemBridge() : { openTerminal: async () => undefined });
   const bus = new EventBus();
   const kv = new KvRepo(db);
   const sync = new SyncStatusRegistry(bus);
   const integrations = new IntegrationRegistry(bus);
   const settings = new SettingsService(kv, bus);
-  const storage = new StorageService(paths, db, kv, bus, system);
-  const teams = new TeamsService(db, bus, system);
+  const storage = new StorageService(paths, db, kv, bus);
+  const teams = new TeamsService(db, bus, system, clock);
+  const folders = config.demo
+    ? new DemoFolderBrowser()
+    : new DiskFolderBrowser({ defaultDir: os.homedir(), clock });
 
   const logStore = config.demo
     ? new MemoryLogStore()
@@ -294,6 +298,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   if (!config.demo) ownRuns.failInterrupted();
   const tasksStore = new TasksPlanStore(db);
   const tasks = new TasksPlanService({ store: tasksStore, bus, clock, settings, logs, agents, ownRuns });
+  if (!config.demo) tasks.restoreWaitingRuns();
 
   const calendar =
     options.calendar ?? (external ? new OutlookCalendarSource() : new DisabledCalendarSource());
@@ -404,6 +409,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     ownRuns,
     storage,
     settings,
+    phaseReviews: new PhaseReviewsRepo(db, kv),
   });
   const sessionsBackground = new SessionsBackground(sessions, settings, bus, claudeHome, () => {
     if (settings.getAll().modules.agents) agentRuns.refresh();
@@ -513,31 +519,19 @@ export async function createApp(options: AppOptions): Promise<App> {
 
   const gradeRepo = new GradeRepo(db);
   const grade = new GradeService(gradeRepo, agents, ownRuns, logs, bus, clock, {
-    criteria: () => loadCriteria(paths.home, config.demo),
+    exports: exportsService,
     logsDir: () => (config.demo ? undefined : storage.logsDir()),
     // The design shows the running state for a moment before the proposals appear.
     evaluateDelayMs: config.demo ? 1600 : 0,
   });
   if (config.demo) seedDemoGrade(grade, gradeRepo, logs, demoLlm);
   else {
+    // Before the first member, so a member starts on a level of the criteria of the old file.
+    grade.importCriteriaFile(paths.home);
     grade.ensureDefaults();
     grade.failInterrupted();
+    grade.restoreWaitingRun();
   }
-  const criteriaPath = path.join(paths.home, CRITERIA_FILE_NAME);
-  const criteriaFile: CriteriaFileAccess = {
-    info: () => {
-      const loaded = loadCriteria(paths.home, config.demo);
-      return {
-        // Demo mode shows the path of the design, not the temporary demo folder.
-        path: config.demo ? `~/dev-cockpit/${CRITERIA_FILE_NAME}` : toDisplayPath(criteriaPath),
-        levels: loaded.criteria.levels,
-        isSample: loaded.isSample,
-      };
-    },
-    open: async () => {
-      if (!config.demo) await system.openPath?.(criteriaPath);
-    },
-  };
 
   // Whatever a module announces may be shown on the Overview, so the screen is told to reload.
   const NOT_ON_OVERVIEW = new Set([
@@ -615,7 +609,7 @@ export async function createApp(options: AppOptions): Promise<App> {
     sessionsBackground.stop();
     db.close();
   });
-  registerLocalOnlyGuard(server);
+  registerLocalOnlyGuard(server, { devOrigin: config.devOrigin });
 
   server.setErrorHandler((error: unknown, _request, reply) => {
     if (error instanceof ZodError) {
@@ -633,7 +627,9 @@ export async function createApp(options: AppOptions): Promise<App> {
       server.log.error(error);
       return reply.status(500).send(errorBody('internal_error', 'Lỗi máy chủ'));
     }
-    const code = status === 404 ? 'not_found' : 'bad_request';
+    // A refusal the client acts on names itself (`apiCode`); everything else gets the code of its status.
+    const own = (error as { apiCode?: unknown }).apiCode;
+    const code = typeof own === 'string' ? own : status === 404 ? 'not_found' : 'bad_request';
     return reply.status(status).send(errorBody(code, (error as Error).message));
   });
 
@@ -655,6 +651,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   registerSettingsRoutes(server, settings);
   registerStorageRoutes(server, storage);
   registerTeamsRoutes(server, teams, { clock, demo: config.demo });
+  registerFoldersRoutes(server, folders);
   registerLogsRoutes(server, logs, exportsService);
   server.get('/api/own-runs', async () => ownRuns.list());
   server.get('/api/prs', async () => prs.list());
@@ -664,7 +661,7 @@ export async function createApp(options: AppOptions): Promise<App> {
   registerAssignRoutes(server, assign);
   registerOverviewRoutes(server, overview, assistant);
   registerMcpServer(server, { sources: tasksMcpSources(tasks), jira, logs, settings });
-  registerGradeRoutes(server, grade, criteriaFile);
+  registerGradeRoutes(server, grade);
   server.get('/api/notifications', async () => notifications.state());
   server.post('/api/notifications/read-all', async () => notifications.markAllRead());
   registerTasksPlanRoutes(server, tasks);

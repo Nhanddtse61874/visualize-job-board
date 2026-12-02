@@ -8,7 +8,7 @@ import {
 } from '@dev-cockpit/shared';
 import { z } from 'zod';
 import type { Clock } from '../../clock.js';
-import type { LlmClient, LlmResult } from '../../llm/llm-client.js';
+import { LlmTimeoutError, type LlmClient, type LlmResult } from '../../llm/llm-client.js';
 import type { SettingsService } from '../settings/settings.service.js';
 import { contextLimit, type AgentSession, type AgentSessionsRepo } from './agent-sessions.js';
 import type { OwnRunsService } from './own-runs.service.js';
@@ -44,6 +44,8 @@ export class AgentRunError extends Error {
     readonly run: OwnRun,
     /** Claude answered, but not in the expected shape. */
     readonly invalidOutput = false,
+    /** The agent was given up on (silent too long, or past the hard cap): trying again would only wait again. */
+    readonly timedOut = false,
   ) {
     super(message);
   }
@@ -72,7 +74,15 @@ export interface AgentJob<T> {
    * session is one row on "Agent & phase"; otherwise each job is its own run.
    */
   session?: { key: string; newEachDay?: boolean; sameRun?: boolean };
+  /**
+   * Whether the answer leaves a proposal for the user to accept. The run then waits ("Chờ bạn", END
+   * "Chờ bạn duyệt") until its owner settles it with `OwnRunsService.settle`.
+   */
+  awaitsUser?: (output: T) => boolean;
 }
+
+/** END text of a run whose proposal waits for the user. */
+export const AWAITING_END = 'Chờ bạn duyệt';
 
 export interface AgentOutcome<T> {
   output: T;
@@ -123,7 +133,8 @@ export class AgentRunner {
     } catch (error) {
       // A session that cannot be continued (its file was removed, the logs folder moved) must not
       // block the agent: forget it and answer once more in a new session.
-      if (!continued || !(error instanceof AgentRunError) || error.invalidOutput) throw error;
+      if (!continued || !(error instanceof AgentRunError) || error.invalidOutput || error.timedOut)
+        throw error;
       this.sessions?.forget(continued.key);
       if (previous) this.restore(previous);
       return this.attempt(job, model, effort, null, null);
@@ -133,15 +144,19 @@ export class AgentRunner {
   /** Puts a reopened run back as it was before the failed attempt. */
   private restore(run: OwnRun): void {
     this.runs.reopen(run.id);
-    this.runs.finish(run.id, {
-      durationMs: run.durationMs ?? 0,
-      tokens: run.tokens ?? 0,
-      costUsd: run.costUsd ?? 0,
-      contextPercent: run.contextPercent ?? 0,
-      sessionId: run.sessionId,
-      outputs: run.outputs,
-      end: run.end,
-    });
+    this.runs.finish(
+      run.id,
+      {
+        durationMs: run.durationMs ?? 0,
+        tokens: run.tokens ?? 0,
+        costUsd: run.costUsd ?? 0,
+        contextPercent: run.contextPercent ?? 0,
+        sessionId: run.sessionId,
+        outputs: run.outputs,
+        end: run.end,
+      },
+      run.status === 'waiting' ? 'waiting' : 'done',
+    );
   }
 
   /** The session the job may continue, if any. */
@@ -199,18 +214,23 @@ export class AgentRunner {
           : String(error);
       const elapsed = this.clock.now().getTime() - startedAt.getTime();
       const failed = this.runs.fail(run.id, message, (previous?.durationMs ?? 0) + elapsed);
-      throw new AgentRunError(message, failed, invalidOutput);
+      throw new AgentRunError(message, failed, invalidOutput, error instanceof LlmTimeoutError);
     }
 
-    const finished = this.runs.finish(run.id, {
-      durationMs: (previous?.durationMs ?? 0) + result.durationMs,
-      tokens: (previous?.tokens ?? 0) + result.tokens,
-      costUsd: (previous?.costUsd ?? 0) + result.costUsd,
-      contextPercent: result.contextPercent,
-      sessionId: result.sessionId,
-      outputs: previous?.outputs,
-      end: previous?.end,
-    });
+    const awaiting = job.awaitsUser?.(output) ?? false;
+    const finished = this.runs.finish(
+      run.id,
+      {
+        durationMs: (previous?.durationMs ?? 0) + result.durationMs,
+        tokens: (previous?.tokens ?? 0) + result.tokens,
+        costUsd: (previous?.costUsd ?? 0) + result.costUsd,
+        contextPercent: result.contextPercent,
+        sessionId: result.sessionId,
+        outputs: previous?.outputs,
+        end: awaiting ? AWAITING_END : previous?.end,
+      },
+      awaiting ? 'waiting' : 'done',
+    );
     if (job.session && this.sessions && result.sessionId) {
       this.sessions.save(
         {

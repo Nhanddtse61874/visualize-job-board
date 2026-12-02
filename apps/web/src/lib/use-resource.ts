@@ -1,7 +1,7 @@
 import type { ServerEventPayloads, ServerEventType } from '@dev-cockpit/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api';
-import { useEvent } from './realtime';
+import { useEvent, useReconnect } from './realtime';
 
 export interface Resource<T> {
   /** null until the first response arrives. */
@@ -18,27 +18,50 @@ export function useResource<E extends ServerEventType>(
 ): Resource<ServerEventPayloads[E]>;
 export function useResource<T>(url: string): Resource<T>;
 export function useResource<T>(url: string, event?: ServerEventType): Resource<T> {
-  const [data, setData] = useState<T | null>(null);
+  const [data, setState] = useState<T | null>(null);
   const [version, setVersion] = useState(0);
+  const loading = useRef<AbortController | null>(null);
+
+  const reload = useCallback(() => setVersion((value) => value + 1), []);
+
+  // Data that arrives from elsewhere (an event, a write) shows at once. A fetch still in flight started
+  // before it or after it, and nobody can tell which: it is dropped and a fresh one starts, whose answer
+  // is newer than both. With nothing in flight there is no extra request.
+  const setData = useCallback(
+    (next: T) => {
+      setState(next);
+      if (loading.current) {
+        loading.current.abort();
+        loading.current = null;
+        reload();
+      }
+    },
+    [reload],
+  );
 
   useEffect(() => {
-    let active = true;
+    // A new load, another URL or unmount aborts the request in flight; its result is never used.
+    const controller = new AbortController();
+    loading.current = controller;
     api
-      .get<T>(url)
+      .get<T>(url, controller.signal)
       .then((next) => {
-        if (active) setData(next);
+        if (!controller.signal.aborted) setState(next);
       })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
+      .catch(() => undefined) // an AbortError is expected here; other errors keep the data as it was
+      .finally(() => {
+        if (loading.current === controller) loading.current = null;
+      });
+    return () => controller.abort();
   }, [url, version]);
+
+  // Events sent while the connection was down are lost: read the resource again once it is back.
+  useReconnect(reload);
 
   // An event type that never fires keeps the hook order stable when no event is given.
   useEvent(event ?? 'settings.changed', (payload) => {
     if (event) setData(payload as T);
   });
 
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
   return { data, setData, reload };
 }

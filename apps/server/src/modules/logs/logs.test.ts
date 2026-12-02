@@ -15,7 +15,7 @@ const apps: App[] = [];
 async function start(options: { home?: string; demo?: boolean } = {}): Promise<App> {
   const app = await createApp({
     config: { port: 4000, home: options.home ?? temp.create(), demo: options.demo ?? false },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
   });
   apps.push(app);
   return app;

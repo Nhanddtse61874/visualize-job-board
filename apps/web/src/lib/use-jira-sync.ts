@@ -1,7 +1,7 @@
 import type { IntegrationStatus, SyncStatus } from '@dev-cockpit/shared';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from './api';
-import { useEvent } from './realtime';
+import { useEvent, useReconnect } from './realtime';
 
 export interface JiraSync {
   /** Time of the last successful read, or null when Jira never synced. */
@@ -29,6 +29,9 @@ export function useJiraSync(): JiraSync {
     setProblem(jira && jira.state !== 'ok' ? (jira.detail ?? PROBLEM_FALLBACK) : null);
   }, []);
 
+  const [version, setVersion] = useState(0);
+  useReconnect(() => setVersion((value) => value + 1));
+
   useEffect(() => {
     let active = true;
     api
@@ -42,7 +45,7 @@ export function useJiraSync(): JiraSync {
     return () => {
       active = false;
     };
-  }, [fromSync, fromIntegrations]);
+  }, [fromSync, fromIntegrations, version]);
 
   useEvent('sync.changed', fromSync);
   useEvent('integrations.changed', fromIntegrations);

@@ -192,7 +192,7 @@ Cài đặt</button>
 <div style="font-size: 11px; color: #8A93A2; margin-top: 3px">{{sg.note}}</div>
 </div>
 <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #A0A8B6">{{sg.size}}</span>
-<button type="button" style="height: 32px; padding: 0 12px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer">Đổi thư mục</button>
+<button type="button" onClick="{{sg.changeFolder}}" style="height: 32px; padding: 0 12px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer">Đổi thư mục</button>
 </div>
 </sc-for>
 </section>
@@ -237,7 +237,7 @@ Cài đặt</button>
 <option value="1 năm">1 năm</option>
 <option value="6 tháng">6 tháng</option>
 </select></label>
-<button type="button" style="height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 11px; cursor: pointer">Đổi thư mục</button>
+<button type="button" onClick="{{lc.changeFolder}}" style="height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 11px; cursor: pointer">Đổi thư mục</button>
 </div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 16px; font-size: 12px; color: #A0A8B6">
 <span>Tên file: <span style="font-family: 'JetBrains Mono', monospace; color: #C9CED8">{{lc.pattern}}</span></span>
@@ -370,17 +370,120 @@ Cài đặt</button>
 </sc-if>
 
 <sc-if value="{{pop.hasCriteria}}" hint-placeholder-val="{{false}}">
-<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 8px; background: #0D0F13; border: 1px solid #262A33">
-<span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #8A93A2">Bộ tiêu chí</span>
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 8px; background: #0D0F13; border: 1px solid #262A33">
 <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 12.5px; font-weight: 500; color: #E7E9EE; overflow-wrap: anywhere">{{pop.criteriaPath}}</span>
-<span style="font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; color: #F2B33D; background: rgba(242,179,61,0.14)">Đang dùng nội dung mẫu</span>
+<span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #8A93A2">Bộ tiêu chí</span>
+<sc-if value="{{cr.isSample}}" hint-placeholder-val="{{true}}"><span style="font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; color: #F2B33D; background: rgba(242,179,61,0.14)">Đang dùng nội dung mẫu</span></sc-if>
 </div>
-<div style="display: flex; flex-wrap: wrap; gap: 6px" aria-label="Các bậc trong bộ tiêu chí">
-<sc-for list="{{pop.levels}}" as="lv" hint-placeholder-count="6"><span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 8px; background: rgba(232,155,216,0.12); color: #E89BD8; border: 1px solid rgba(232,155,216,0.35)">{{lv}}</span></sc-for>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #A0A8B6">Sửa ngay tại đây để thay nội dung mẫu bằng tiêu chí thật của công ty. Đổi tên bậc, track, topic hay sửa câu chữ của yêu cầu vẫn giữ điểm, note và kết quả đã có. Supervisor dùng bộ tiêu chí mới từ lần đánh giá sau.</p>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2">BẬC · TỪ THẤP LÊN CAO</span>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px" aria-label="Các bậc trong bộ tiêu chí">
+<sc-for list="{{cr.levels}}" as="lv" hint-placeholder-count="6">
+<span style="display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 4px; border-radius: 8px; background: rgba(232,155,216,0.12); border: 1px solid rgba(232,155,216,0.35)">
+<input type="text" value="{{lv.name}}" onChange="{{lv.onName}}" aria-label="{{lv.aria}}" style="width: 64px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: #E89BD8; font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700">
+<button type="button" onClick="{{lv.lower}}" aria-label="{{lv.lowerAria}}" style="{{lv.lowerStyle}}">‹</button>
+<button type="button" onClick="{{lv.higher}}" aria-label="{{lv.higherAria}}" style="{{lv.higherStyle}}">›</button>
+<button type="button" onClick="{{lv.remove}}" aria-label="{{lv.removeAria}}" style="width: 24px; height: 24px; border-radius: 6px; border: 0; background: transparent; color: #A0A8B6; font: inherit; font-size: 13px; cursor: pointer">×</button>
+</span>
+</sc-for>
+<button type="button" onClick="{{cr.addLevel}}" style="height: 34px; padding: 0 10px; border-radius: 8px; background: transparent; border: 1px dashed #4A5160; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Thêm bậc</button>
 </div>
-<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #A0A8B6">Sửa file này để thay nội dung mẫu bằng tiêu chí thật của công ty. Supervisor đọc lại file mỗi lần đánh giá.</p>
-<div><button type="button" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #262A33; background: #12141A; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Mở file tiêu chí</button></div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2">TRACK</span>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<sc-for list="{{cr.tracks}}" as="tk" hint-placeholder-count="2">
+<span style="display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px 4px; border-radius: 8px; background: #12141A; border: 1px solid #2A2F3A">
+<input type="text" value="{{tk.name}}" onChange="{{tk.onName}}" aria-label="{{tk.aria}}" style="width: 80px; height: 28px; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; color: #E7E9EE; font: inherit; font-size: 12px; font-weight: 600">
+<button type="button" onClick="{{tk.remove}}" aria-label="{{tk.removeAria}}" style="width: 24px; height: 24px; border-radius: 6px; border: 0; background: transparent; color: #A0A8B6; font: inherit; font-size: 13px; cursor: pointer">×</button>
+</span>
+</sc-for>
+<button type="button" onClick="{{cr.addTrack}}" style="height: 34px; padding: 0 10px; border-radius: 8px; background: transparent; border: 1px dashed #4A5160; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Thêm track</button>
+</div>
+</div>
+
+<div role="tablist" aria-label="Mục của bộ tiêu chí" style="display: flex; gap: 6px">
+<sc-for list="{{cr.tabs}}" as="ct" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{ct.selected}}" onClick="{{ct.pick}}" style="{{ct.style}}">{{ct.label}}</button></sc-for>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #A0A8B6">Tên mục
+<input type="text" value="{{cr.tabName}}" onChange="{{cr.onTabName}}" style="height: 36px; padding: 0 10px; border-radius: 8px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; box-sizing: border-box">
+</label>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<span style="font-size: 12px; color: #A0A8B6; margin-right: 4px">Bậc có tiêu chí ở mục này</span>
+<sc-for list="{{cr.tabLevels}}" as="tl" hint-placeholder-count="6"><button type="button" onClick="{{tl.toggle}}" aria-pressed="{{tl.pressed}}" style="{{tl.style}}">{{tl.label}}</button></sc-for>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #A0A8B6">Nguyên tắc chung
+<textarea value="{{cr.principle}}" onChange="{{cr.onPrinciple}}" rows="3" style="width: 100%; min-height: 72px; padding: 10px; border-radius: 8px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; line-height: 1.5; resize: vertical; box-sizing: border-box"></textarea>
+</label>
+
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+<span style="font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2">{{cr.topicTitle}}</span>
+<button type="button" onClick="{{cr.addTopic}}" style="height: 30px; padding: 0 10px; border-radius: 8px; background: transparent; border: 1px dashed #4A5160; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Thêm topic</button>
+</div>
+<div style="border: 1px solid #262A33; border-radius: 10px; overflow: hidden">
+<sc-for list="{{cr.topics}}" as="tp" hint-placeholder-count="3">
+<div style="{{tp.rowStyle}}">
+<div style="display: flex; align-items: center; gap: 10px; padding: 8px 12px">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: #8A93A2">#{{tp.idx}}</span>
+<span style="flex: 1; min-width: 0; font-size: 13px; font-weight: 600">{{tp.name}}</span>
+<span style="font-size: 11px; color: #8A93A2">{{tp.count}}</span>
+<button type="button" onClick="{{tp.toggle}}" aria-expanded="{{tp.expanded}}" aria-label="{{tp.toggleAria}}" style="height: 28px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer">{{tp.toggleLabel}}</button>
+</div>
+<sc-if value="{{tp.expanded}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 12px">
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #A0A8B6">Tên topic
+<input type="text" value="{{tp.name}}" onChange="{{tp.onName}}" style="height: 34px; padding: 0 10px; border-radius: 8px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; box-sizing: border-box"></label>
+<label style="display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #A0A8B6">Mô tả
+<input type="text" value="{{tp.desc}}" onChange="{{tp.onDesc}}" style="height: 34px; padding: 0 10px; border-radius: 8px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; box-sizing: border-box"></label>
+<sc-for list="{{tp.reqs}}" as="rqe" hint-placeholder-count="3">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: #A0A8B6">{{rqe.label}}</span>
+<sc-for list="{{rqe.items}}" as="ri" hint-placeholder-count="2">
+<div style="display: flex; align-items: flex-start; gap: 4px">
+<textarea value="{{ri.text}}" onChange="{{ri.onText}}" aria-label="{{ri.aria}}" rows="2" style="flex: 1; min-width: 0; min-height: 52px; padding: 8px 10px; border-radius: 8px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; line-height: 1.5; resize: vertical; box-sizing: border-box"></textarea>
+<button type="button" onClick="{{ri.up}}" aria-label="{{ri.upAria}}" style="{{ri.upStyle}}">↑</button>
+<button type="button" onClick="{{ri.down}}" aria-label="{{ri.downAria}}" style="{{ri.downStyle}}">↓</button>
+<button type="button" onClick="{{ri.remove}}" aria-label="{{ri.removeAria}}" style="width: 28px; height: 28px; border-radius: 6px; border: 0; background: transparent; color: #A0A8B6; font: inherit; font-size: 14px; cursor: pointer">×</button>
+</div>
+</sc-for>
+<button type="button" onClick="{{rqe.add}}" aria-label="{{rqe.addAria}}" style="align-self: flex-start; height: 28px; padding: 0 10px; border-radius: 8px; background: transparent; border: 1px dashed #4A5160; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Thêm yêu cầu</button>
+</div>
+</sc-for>
+<button type="button" onClick="{{tp.remove}}" style="align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 8px; background: transparent; border: 1px solid rgba(255,143,143,0.45); color: #FF8F8F; font: inherit; font-size: 12px; cursor: pointer">Xoá topic</button>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+
+<sc-if value="{{cr.hasProblem}}" hint-placeholder-val="{{false}}"><div role="alert" style="font-size: 12px; color: #F2B33D; line-height: 1.5">⚠ {{cr.problem}}</div></sc-if>
+<sc-if value="{{cr.hasReload}}" hint-placeholder-val="{{false}}"><div><button type="button" onClick="{{cr.reload}}" style="height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer">Tải lại bộ tiêu chí</button></div></sc-if>
+<sc-if value="{{cr.hasLoss}}" hint-placeholder-val="{{false}}"><div style="font-size: 12px; color: #F2B33D; line-height: 1.5">⚠ {{cr.loss}}</div></sc-if>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px">
+<span style="flex: 1; font-size: 12px; color: #A0A8B6">{{cr.status}}</span>
+<button type="button" onClick="{{cr.reset}}" style="height: 34px; padding: 0 12px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer">Huỷ thay đổi</button>
+<button type="button" onClick="{{cr.save}}" aria-disabled="{{cr.saveDisabled}}" style="{{cr.saveStyle}}">Lưu bộ tiêu chí</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{pop.hasReport}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 8px; background: #0D0F13; border: 1px solid #262A33">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #8A93A2">Template báo cáo</span>
+<span style="{{rp.chipStyle}}">{{rp.chip}}</span>
+</div>
+<p style="margin: 0; font-size: 12px; line-height: 1.5; color: #A0A8B6">Nút “Xuất báo cáo” ở Grade roles điền template này bằng dữ liệu kỳ hiện tại rồi lưu file .md vào thư mục xuất file <span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF; overflow-wrap: anywhere">{{rp.folder}}</span> · đổi thư mục ở Lưu trữ local.</p>
+<textarea value="{{rp.text}}" onChange="{{rp.onText}}" aria-label="Template báo cáo" rows="8" placeholder="# Báo cáo grade roles · {ky}" style="width: 100%; min-height: 160px; padding: 12px; border-radius: 8px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font-family: 'JetBrains Mono', monospace; font-size: 12px; line-height: 1.6; resize: vertical; box-sizing: border-box"></textarea>
+<div style="font-size: 11px; font-weight: 700; letter-spacing: 0.06em; color: #8A93A2">BIẾN DÙNG ĐƯỢC</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 16px; font-size: 12px; color: #A0A8B6">
+<sc-for list="{{rp.vars}}" as="vr" hint-placeholder-count="9"><span><span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{vr.name}}</span> · {{vr.desc}}</span></sc-for>
+</div>
+<sc-if value="{{rp.hasUnknown}}" hint-placeholder-val="{{false}}"><div style="font-size: 12px; color: #F2B33D; line-height: 1.5">⚠ {{rp.unknown}}</div></sc-if>
+<sc-if value="{{rp.isEmpty}}" hint-placeholder-val="{{true}}"><div><button type="button" onClick="{{rp.useSample}}" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #262A33; background: #12141A; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Dùng template gợi ý</button></div></sc-if>
 </div>
 </sc-if>
 
@@ -391,7 +494,7 @@ Cài đặt</button>
 <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #8A93A2">Plugin AIDD theo team</div>
 <div style="font-size: 12px; color: #A0A8B6; margin-top: 4px; line-height: 1.5">Dashboard đọc plugin để tạo danh sách agent. Bạn mở session để chỉnh cho chuẩn, dashboard đọc lại. Việc chạy phase, bàn giao, chạy lại phase (dùng lại session cũ) do plugin quyết định.</div>
 </div>
-<button type="button" style="height: 34px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px dashed #4A5160; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Thêm team</button>
+<button type="button" onClick="{{addTeam}}" style="height: 34px; padding: 0 12px; border-radius: 9px; background: transparent; border: 1px dashed #4A5160; color: #C9CED8; font: inherit; font-size: 12px; cursor: pointer">+ Thêm team</button>
 </div>
 <sc-for list="{{teams}}" as="tm" hint-placeholder-count="2">
 <div style="padding: 14px; border-radius: 12px; background: #0D0F13; border: 1px solid #262A33; display: flex; flex-direction: column; gap: 10px">
@@ -457,7 +560,7 @@ Cài đặt</button>
 <option value="1 năm">1 năm</option>
 <option value="6 tháng">6 tháng</option>
 </select></label>
-<button type="button" style="height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 11px; cursor: pointer">Đổi thư mục</button>
+<button type="button" onClick="{{lc.changeFolder}}" style="height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 11px; cursor: pointer">Đổi thư mục</button>
 </div>
 <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 16px; font-size: 12px; color: #A0A8B6">
 <span>Tên file: <span style="font-family: 'JetBrains Mono', monospace; color: #C9CED8">{{lc.pattern}}</span></span>
@@ -480,19 +583,148 @@ Cài đặt</button>
 </div>
 </sc-if>
 
+<sc-if value="{{hasPick}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; z-index: 70; background: rgba(6,7,10,0.72); display: flex; justify-content: center; align-items: flex-start; padding: 84px 16px 40px; box-sizing: border-box">
+<div role="dialog" aria-modal="true" aria-labelledby="pick-title" style="width: 100%; max-width: 640px; background: #12141A; border: 1px solid #262A33; border-radius: 16px; box-shadow: 0 24px 80px rgba(0,0,0,0.55); display: flex; flex-direction: column; overflow: hidden">
+
+<div style="display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px; border-bottom: 1px solid #232731">
+<span style="{{pick.avatarStyle}}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{pick.icon}}"></path></svg></span>
+<div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #8A93A2">Chọn thư mục</span>
+<h2 id="pick-title" style="margin: 0; font-size: 20px; font-weight: 700">{{pick.name}}</h2>
+<p style="margin: 0; font-size: 13px; line-height: 1.5; color: #A0A8B6">{{pick.note}}</p>
+</div>
+<button type="button" aria-label="Đóng" onClick="{{closePick}}" style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; flex-shrink: 0; border-radius: 8px; border: 1px solid #262A33; background: #0D0F13; color: #A0A8B6; cursor: pointer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"></path></svg></button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 12px; padding: 18px 22px 22px">
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<button type="button" aria-label="Lên thư mục cha" onClick="{{pick.up}}" style="{{pick.upStyle}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5 M5 12l7-7 7 7"></path></svg></button>
+<input type="text" value="{{pick.draft}}" onChange="{{pick.onDraft}}" onKeyDown="{{pick.onDraftKey}}" aria-label="Đường dẫn thư mục" spellcheck="false" style="flex: 1 1 260px; min-width: 0; height: 40px; padding: 0 12px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font-family: 'JetBrains Mono', monospace; font-size: 12px; box-sizing: border-box">
+<button type="button" onClick="{{pick.openDraft}}" style="height: 40px; padding: 0 14px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer">Mở</button>
+</div>
+
+<div role="group" aria-label="Ổ đĩa" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{pick.roots}}" as="rt" hint-placeholder-count="3">
+<button type="button" aria-pressed="{{rt.pressed}}" onClick="{{rt.open}}" style="{{rt.style}}">{{rt.label}}</button>
+</sc-for>
+</div>
+
+<div role="group" aria-label="Thư mục con" style="max-height: 320px; overflow-y: auto; border: 1px solid #262A33; border-radius: 12px; background: #0D0F13">
+<sc-if value="{{pick.loading}}" hint-placeholder-val="{{false}}"><div role="status" style="padding: 14px; font-size: 12px; color: #8A93A2">Đang đọc thư mục…</div></sc-if>
+<sc-if value="{{pick.empty}}" hint-placeholder-val="{{false}}"><div style="padding: 14px; font-size: 12px; color: #8A93A2">Không có thư mục con</div></sc-if>
+<sc-for list="{{pick.folders}}" as="fd" hint-placeholder-count="6">
+<button type="button" onClick="{{fd.open}}" style="display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 14px; background: none; border: 0; border-bottom: 1px solid #232731; color: #E7E9EE; font: inherit; font-size: 13px; text-align: left; cursor: pointer">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; color: #F2B33D"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>
+<span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{fd.name}}</span>
+<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; color: #6B7385"><path d="M9 18l6-6-6-6"></path></svg>
+</button>
+</sc-for>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<input type="text" value="{{pick.newName}}" onChange="{{pick.onNewName}}" onKeyDown="{{pick.onNewNameKey}}" aria-label="Tên thư mục mới" placeholder="Tên thư mục mới" style="flex: 1 1 200px; min-width: 0; height: 40px; padding: 0 12px; border-radius: 8px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 13px; box-sizing: border-box">
+<button type="button" onClick="{{pick.create}}" style="{{pick.createStyle}}">+ Tạo thư mục</button>
+</div>
+
+<sc-if value="{{pick.hasError}}" hint-placeholder-val="{{false}}"><p role="alert" style="margin: 0; font-size: 12px; line-height: 1.5; color: #FF8F8F">{{pick.error}}</p></sc-if>
+
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 22px; border-top: 1px solid #232731; background: #0D0F13">
+<span style="flex: 1 1 220px; min-width: 0; font-size: 12px; color: #A0A8B6; overflow-wrap: anywhere">Chọn: <span style="font-family: 'JetBrains Mono', monospace; color: #9CC2FF">{{pick.path}}</span></span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" onClick="{{closePick}}" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 16px; border-radius: 8px; border: 1px solid #262A33; background: #12141A; color: #E7E9EE; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer">Huỷ</button>
+<button type="button" onClick="{{pick.choose}}" style="{{pick.chooseStyle}}">{{pick.chooseLabel}}</button>
+</div>
+</div>
+
+</div>
+</div>
+</sc-if>
+
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"open":{"editor":"enum","options":["","agents","tasks","grade","jira","git","meetings"],"default":""},"off":{"editor":"text","default":""},"$preview":{"width":1440,"height":2400}}'>
+<script type="text/x-dc" data-dc-script data-props='{"stale":{"editor":"boolean","default":false},"open":{"editor":"enum","options":["","agents","tasks","grade","jira","git","meetings"],"default":""},"off":{"editor":"text","default":""},"pick":{"editor":"enum","options":["","logs","team"],"default":""},"pickError":{"editor":"text","default":""},"pickSaving":{"editor":"enum","options":["","saving"],"default":""},"$preview":{"width":1440,"height":2400}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     var off = String(props.off || '').split(',');
     var mods = {};
     ['agents', 'tasks', 'grade', 'jira', 'git', 'meetings'].forEach(function (id) { mods[id] = off.indexOf(id) < 0; });
+    var LEVELS = ['PE1+', 'PE2', 'PE2+', 'PE3', 'PE3+', 'PE4'];
+    var SCOPE = { 'PE1+': 'Làm tốt phần việc được giao liên quan tới', 'PE2': 'Chủ động trong phạm vi công việc của mình về', 'PE2+': 'Tạo ảnh hưởng tích cực tới team về', 'PE3': 'Dẫn dắt team về', 'PE3+': 'Tạo ảnh hưởng tới nhiều team về', 'PE4': 'Định hướng ở cấp phòng ban về' };
+    function topic(id, name, desc, levels, explicit) {
+      var req = {};
+      levels.forEach(function (lv) { req[lv] = explicit && explicit[lv] ? explicit[lv] : [SCOPE[lv] + ' ' + name.toLowerCase()]; });
+      return { id: id, name: name, desc: desc, req: req };
+    }
+    var OL = ['PE2', 'PE3', 'PE4'], PL = ['PE1+', 'PE2+', 'PE3+'];
+    var RUBRIC = {
+      org: { name: 'Organization', levels: OL,
+        principle: 'Đánh giá mức độ ảnh hưởng tới tổ chức theo phạm vi (bản thân → team → nhiều team → phòng ban) và tính chủ động.\nMỗi topic có một điểm chung 1–5, xét theo yêu cầu của các level trong cửa sổ đánh giá.\nEvidence phải nằm trong kỳ và chỉ rõ nguồn (file log).',
+        topics: [
+          topic('o1', 'Gắn kết & phối hợp', 'Phối hợp với các bên và tạo sự gắn kết giữa mọi người.', OL, { 'PE2': ['Chủ động phối hợp với thành viên trong team để hoàn thành công việc chung', 'Chia sẻ thông tin kịp thời cho các bên liên quan'], 'PE3': ['Kết nối nhiều team để cùng giải quyết vấn đề chung'] }),
+          topic('o2', 'Phát triển người khác', 'Hỗ trợ, mentor và giúp thành viên khác trưởng thành.', OL, { 'PE2': ['Hỗ trợ thành viên mới khi được yêu cầu'], 'PE3': ['Mentor ít nhất 1 thành viên và có kết quả rõ ràng'] }),
+          topic('o3', 'Cải tiến quy trình', 'Phát hiện và cải tiến cách làm việc, có số liệu chứng minh.', OL, { 'PE2': ['Đề xuất cải tiến trong phạm vi công việc của mình'] }),
+          topic('o4', 'Chia sẻ tri thức', 'Ghi lại và lan tỏa kiến thức trong tổ chức.', ['PE3', 'PE4'], { 'PE3': ['Chia sẻ tri thức cho nhiều team qua sharing hoặc tài liệu chung'] }),
+          topic('o5', 'Giao tiếp & báo cáo', 'Truyền đạt rõ ràng, báo cáo đúng lúc cho các bên.', OL),
+          topic('o6', 'Dẫn dắt cuộc họp', 'Chuẩn bị, điều phối và chốt kết luận cuộc họp.', OL),
+          topic('o7', 'Tuyển dụng & onboarding', 'Tham gia tuyển dụng và giúp người mới hòa nhập.', OL),
+          topic('o8', 'Văn hóa đội nhóm', 'Đóng góp vào bầu không khí và văn hóa của team.', OL),
+          topic('o9', 'Quản lý rủi ro', 'Nhận diện rủi ro sớm và có phương án xử lý.', OL),
+          topic('o10', 'Lan tỏa mục tiêu tổ chức', 'Giúp mọi người hiểu và hướng tới mục tiêu chung.', ['PE3', 'PE4']),
+          topic('o11', 'Hỗ trợ liên phòng ban', 'Phối hợp và hỗ trợ các phòng ban khác.', OL)
+        ] },
+      prod: { name: 'Production', levels: PL,
+        principle: 'Đánh giá chất lượng và độ lớn của kết quả công việc: độ phức tạp, mức độ tự chủ và tác động lên sản phẩm.\nMỗi topic có một điểm chung 1–5.',
+        topics: [
+          topic('p1', 'Chất lượng sản phẩm', 'Đảm bảo và nâng cao chất lượng phần mình phụ trách.', PL, { 'PE1+': ['Tự test kỹ phần mình làm trước khi review'], 'PE2+': ['Thiết kế test cho tính năng phức tạp, giảm lỗi sau release', 'Đặt tiêu chuẩn chất lượng cho module mình phụ trách'] }),
+          topic('p2', 'Thiết kế kỹ thuật', 'Thiết kế giải pháp phù hợp và tài liệu hóa quyết định.', ['PE2+', 'PE3+'], { 'PE2+': ['Thiết kế giải pháp cấp module, được review chấp thuận', 'Tài liệu hóa quyết định thiết kế'] }),
+          topic('p3', 'Lookback & giải quyết vấn đề', 'Nhìn lại, tìm nguyên nhân gốc và theo dõi action cải thiện.', PL, { 'PE1+': ['Tham gia lookback và ghi nhận vấn đề của mình'], 'PE2+': ['Dẫn dắt lookback, tìm nguyên nhân gốc có số liệu', 'Theo dõi action sau lookback tới khi hoàn thành'] }),
+          topic('p4', 'Học tập & nâng cao năng lực', 'Chủ động học và áp dụng kiến thức mới vào công việc.', PL, { 'PE1+': ['Tự học kiến thức cần cho task được giao'], 'PE2+': ['Có kế hoạch học tập rõ ràng và áp dụng vào công việc', 'Lan tỏa việc học tới người khác'] }),
+          topic('p5', 'Tốc độ & ownership', 'Chủ động nhận việc, hoàn thành đúng hạn.', PL),
+          topic('p6', 'Code review', 'Chất lượng và tốc độ review code.', PL),
+          topic('p7', 'Kiểm thử & tự động hóa', 'Viết test và tự động hóa kiểm thử.', PL),
+          topic('p8', 'Hiệu năng hệ thống', 'Đo đạc và tối ưu hiệu năng.', ['PE2+', 'PE3+']),
+          topic('p9', 'Bảo mật', 'Nhận diện và xử lý rủi ro bảo mật.', ['PE2+', 'PE3+']),
+          topic('p10', 'Vận hành & giám sát', 'Giám sát, cảnh báo và xử lý sự cố.', PL),
+          topic('p11', 'Ước lượng & lập kế hoạch', 'Ước lượng công việc và lập kế hoạch thực tế.', PL),
+          topic('p12', 'Hiểu nghiệp vụ', 'Hiểu yêu cầu nghiệp vụ và người dùng.', PL)
+        ] }
+    };
+    var RID = 100;
+    this.nextRid = function (p) { RID += 1; return p + RID; };
+    var self0 = this;
+    var CRIT = (function () {
+      var lv = LEVELS.map(function (n) { return { rid: self0.nextRid('l'), from: n, name: n }; });
+      var byName = {};
+      lv.forEach(function (l) { byName[l.name] = l.rid; });
+      function tab(k) {
+        var t = RUBRIC[k];
+        return { name: t.name, levels: t.levels.map(function (n) { return byName[n]; }), principle: t.principle,
+          topics: t.topics.map(function (tp) {
+            var req = {};
+            Object.keys(tp.req).forEach(function (n) { req[byName[n]] = tp.req[n].map(function (x, i) { return { rid: self0.nextRid('r'), text: x, origKey: tp.id + '|' + n + '|' + i }; }); });
+            return { rid: self0.nextRid('t'), id: tp.id, name: tp.name, desc: tp.desc, req: req };
+          }) };
+      }
+      return { levels: lv, tracks: ['Dev', 'BSE'].map(function (n) { return { rid: self0.nextRid('k'), from: n, name: n }; }), tabs: { org: tab('org'), prod: tab('prod') } };
+    })();
+    var SAMPLE_REPORT = ['# Báo cáo grade roles · {ky}', '', '- Thành viên: {thanh_vien} · {track} · {level}', '- Kỳ: {khoang_thoi_gian}', '- Lần đánh giá: {lan_danh_gia}', '- Ngày xuất: {ngay_xuat}', '', '## Bảng điểm', '', '{bang_diem}', '', '## Chi tiết theo yêu cầu', '', '{chi_tiet}', ''].join('\n');
+    this.sampleReport = SAMPLE_REPORT;
+    this.sampleCrit = JSON.stringify(CRIT);
     this.state = {
+      crit: CRIT, critSaved: JSON.stringify(CRIT), critTab: 'org', critOpen: null, template: '',
       navOpen: false,
       open: props.open || null,
       theme: 'default',
+      pick: props.pick ? { target: props.pick, path: props.pick === 'team' ? '~/.claude/plugins/' : '~/dev-cockpit/logs/', draft: props.pick === 'team' ? '~/.claude/plugins/' : '~/dev-cockpit/logs/' } : null,
+      pickName: '',
+      pickError: props.pickError || '',
+      pickSaving: props.pickSaving === 'saving',
+      made: {},
       modules: mods,
       on: { jira: true, git: true, nPR: true, cal: true, transcript: true, hooks: true, sessions: true, aidd: true, logs: true, mcp: true, supervisor: true, scribe: true, planner: true, assistant: true,
         nDone: true, nConfirm: true, nFail: true, nMeet: true, nTranscript: true, nDue: false, chPush: true, chApp: true, chSound: false },
@@ -569,11 +801,11 @@ class Component extends DCLogic {
     var flow = { edges: edges, nodes: nodes, srcOn: src.filter(function (d) { return srcLive(d[0]); }).length + '/' + src.length, outOn: out.filter(function (d) { return d[4]; }).length + '/' + out.length };
 
     var storage = [
-      { name: 'Cơ sở dữ liệu', path: '~/dev-cockpit/data.db', note: 'SQLite · task, plan, điểm grade, lần chạy agent, lịch sử phiên bản', size: '18 MB', icon: I.db, c: '#5FD49C' },
-      { name: 'Thư mục logs', path: '~/dev-cockpit/logs/', note: 'Mỗi mục có thư mục, quy tắc tên và thời gian giữ riêng · xem log trong popup Cài đặt của từng module', size: '54 file', icon: I.folder, c: '#F2B33D' },
-      { name: 'Thư mục xuất file', path: '~/dev-cockpit/exports/', note: 'File .md xuất từ plan và báo cáo', size: '6 file', icon: I.download, c: '#7FB2FF' },
-      { name: 'Workspace AIDD', path: 'E:/work/gameboard-api · E:/work/gameboard-web', note: 'Đọc .planning/<công việc>/ để hiển thị file bàn giao giữa các phase', size: '2 repo', icon: I.puzzle, c: '#B3A6FF' }
-    ].map(function (s) { return Object.assign({}, s, { iconStyle: 'width:32px;height:32px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:' + s.c + ';background:' + hexA(s.c, 0.14) + ';border:1px solid ' + hexA(s.c, 0.38) }); });
+      { id: 'database', name: 'Cơ sở dữ liệu', path: '~/dev-cockpit/data.db', note: 'SQLite · task, plan, điểm grade, lần chạy agent, lịch sử phiên bản', size: '18 MB', icon: I.db, c: '#5FD49C' },
+      { id: 'logs', name: 'Thư mục logs', path: '~/dev-cockpit/logs/', note: 'Mỗi mục có thư mục, quy tắc tên và thời gian giữ riêng · xem log trong popup Cài đặt của từng module', size: '54 file', icon: I.folder, c: '#F2B33D' },
+      { id: 'exports', name: 'Thư mục xuất file', path: '~/dev-cockpit/exports/', note: 'File .md xuất từ plan và báo cáo', size: '6 file', icon: I.download, c: '#7FB2FF' },
+      { id: 'workspace', name: 'Workspace AIDD', path: 'E:/work/gameboard-api · E:/work/gameboard-web', note: 'Đọc .planning/<công việc>/ để hiển thị file bàn giao giữa các phase', size: '2 repo', icon: I.puzzle, c: '#B3A6FF' }
+    ].map(function (s) { return Object.assign({}, s, { changeFolder: openPick(s.id), iconStyle: 'width:32px;height:32px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:' + s.c + ';background:' + hexA(s.c, 0.14) + ';border:1px solid ' + hexA(s.c, 0.38) }); });
 
     var LOGS = {
       meeting: ['Họp', '#B3A6FF', 'logs/meeting/', 'meeting_<tên cuộc họp>_yyyymmdd.md', 'Scribe', 'Transcript Teams (họp bạn tạo) · tải tay (họp người khác tạo) · hoặc note thay log'],
@@ -590,7 +822,7 @@ class Component extends DCLogic {
       var l = LOGS[id];
       var cfg = st.logs[id];
       function setAt(i, v) { var all = Object.assign({}, self.state.logs); var c = all[id].slice(); c[i] = v; all[id] = c; self.setState({ logs: all }); }
-      return { name: l[0], folder: '~/dev-cockpit/' + l[2], pattern: l[3], by: l[4], src: l[5], keep: cfg[2],
+      return { changeFolder: openPick('log:' + id), name: l[0], folder: '~/dev-cockpit/' + l[2], pattern: l[3], by: l[4], src: l[5], keep: cfg[2],
         autoLabel: 'Tự động: ' + (cfg[0] ? 'bật' : 'tắt'), autoPressed: cfg[0] ? 'true' : 'false', toggleAuto: function () { setAt(0, !cfg[0]); },
         sumLabel: 'Kèm _summary: ' + (cfg[1] ? 'có' : 'không'), sumPressed: cfg[1] ? 'true' : 'false', toggleSum: function () { setAt(1, !cfg[1]); },
         onKeep: function (e) { setAt(2, e.target.value); },
@@ -598,6 +830,78 @@ class Component extends DCLogic {
         sumStyle: PILL + (cfg[1] ? 'background:rgba(76,195,138,0.14);color:#5FD49C;border:1px solid rgba(76,195,138,0.45)' : 'background:#12141A;color:#8A93A2;border:1px solid #2A2F3A'),
         chipStyle: 'font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;color:' + l[1] + ';background:' + hexA(l[1], 0.14),
         boxStyle: 'padding:12px 14px;border-radius:10px;background:#12141A;border:1px solid #232731;border-left:3px solid ' + l[1] + ';display:flex;flex-direction:column;gap:8px' };
+    }
+
+    /* "Chọn thư mục": the in-page folder picker of "Đổi thư mục" and "+ Thêm team". Sample folders of the design. */
+    var FOLDERS = {
+      '~/': ['.claude', 'dev-cockpit', 'Documents', 'Downloads'],
+      '~/.claude/': ['plugins', 'projects'],
+      '~/.claude/plugins/': ['aidd-game', 'aidd-platform'],
+      '~/dev-cockpit/': ['exports', 'logs'],
+      '~/dev-cockpit/logs/': ['1on1', 'agent', 'grade', 'inbox', 'meeting', 'note', 'plan', 'sharing', 'tool'],
+      'C:/': ['Program Files', 'Users', 'Windows'],
+      'E:/': ['work'],
+      'E:/work/': ['gameboard-api', 'gameboard-web', 'platform-infra']
+    };
+    var ROOTS = ['~/', 'C:/', 'E:/'];
+    var MOVE_NOTE = 'File trong thư mục cũ được chuyển sang đây, không ghi đè file đã có.';
+    var PICK = {
+      database: ['Cơ sở dữ liệu', 'File data.db được chép sang thư mục này và dùng tiếp ngay.', '~/dev-cockpit/'],
+      logs: ['Thư mục logs', MOVE_NOTE, '~/dev-cockpit/logs/'],
+      exports: ['Thư mục xuất file', MOVE_NOTE, '~/dev-cockpit/exports/'],
+      workspace: ['Workspace AIDD', 'Dashboard đọc các repo trong thư mục này, hoặc chính thư mục nếu nó là một repo.', 'E:/work/'],
+      team: ['Plugin AIDD của team', 'Chọn thư mục gốc của plugin, nơi có thư mục agents/.', '~/.claude/plugins/']
+    };
+    var ROOT_BTN = 'min-height:32px;padding:0 12px;border-radius:8px;font:inherit;font-family:JetBrains Mono,monospace;font-size:12px;font-weight:600;cursor:pointer;';
+    var DIM = ';opacity:0.5;cursor:default';
+    function pickMeta(target) { if (PICK[target]) return PICK[target]; var l = LOGS[target.slice(4)]; return ['Log ' + l[0], MOVE_NOTE, '~/dev-cockpit/' + l[2]]; }
+    function childrenOf(p) { return (FOLDERS[p] || []).concat(st.made[p] || []); }
+    function parentOf(p) { return ROOTS.indexOf(p) >= 0 ? null : p.replace(/[^\/]+\/$/, ''); }
+    function knownFolder(p) { if (FOLDERS[p] || ROOTS.indexOf(p) >= 0) return true; var up = parentOf(p); return !!up && childrenOf(up).indexOf(p.slice(up.length, -1)) >= 0; }
+    function goTo(p) { self.setState({ pick: Object.assign({}, self.state.pick, { path: p, draft: p }), pickError: '' }); }
+    function openPick(target) { return function () { var start = pickMeta(target)[2]; self.setState({ pick: { target: target, path: start, draft: start }, pickName: '', pickError: '' }); }; }
+    var pk = {};
+    var ps = st.pick;
+    if (ps) {
+      var pmeta = pickMeta(ps.target);
+      var kids = childrenOf(ps.path);
+      var pUp = parentOf(ps.path);
+      var canCreate = st.pickName.trim() !== '';
+      var openDraft = function () {
+        var d = self.state.pick.draft.trim().replace(/\\/g, '/');
+        if (d && d.slice(-1) !== '/') d += '/';
+        if (knownFolder(d)) goTo(d); else self.setState({ pickError: 'Không tìm thấy thư mục' });
+      };
+      var createFolder = function () {
+        var n = self.state.pickName.trim();
+        if (!n) return;
+        var made = Object.assign({}, self.state.made);
+        made[ps.path] = (made[ps.path] || []).concat([n]);
+        var np = ps.path + n + '/';
+        self.setState({ made: made, pickName: '', pick: Object.assign({}, self.state.pick, { path: np, draft: np }), pickError: '' });
+      };
+      pk = {
+        name: pmeta[0], note: pmeta[1], icon: I.folder, avatarStyle: avatar('#F2B33D'),
+        path: ps.path, draft: ps.draft,
+        onDraft: function (e) { self.setState({ pick: Object.assign({}, self.state.pick, { draft: e.target.value }) }); },
+        onDraftKey: function (e) { if (e.key === 'Enter') openDraft(); },
+        openDraft: openDraft,
+        up: function () { if (pUp) goTo(pUp); },
+        upStyle: 'display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex-shrink:0;box-sizing:border-box;border-radius:8px;background:#262B36;border:1px solid #343A47;color:#E7E9EE;cursor:pointer' + (pUp ? '' : DIM),
+        roots: ROOTS.map(function (r) { var on = ps.path.indexOf(r) === 0; return { label: r, pressed: on ? 'true' : 'false', open: function () { goTo(r); },
+          style: ROOT_BTN + (on ? 'background:rgba(91,155,255,0.16);color:#7FB2FF;border:1px solid rgba(91,155,255,0.45)' : 'background:#12141A;color:#C9CED8;border:1px solid #2A2F3A') }; }),
+        folders: kids.map(function (n) { return { name: n, open: function () { goTo(ps.path + n + '/'); } }; }),
+        loading: false, empty: kids.length === 0,
+        newName: st.pickName,
+        onNewName: function (e) { self.setState({ pickName: e.target.value }); },
+        onNewNameKey: function (e) { if (e.key === 'Enter') createFolder(); },
+        create: createFolder,
+        createStyle: 'height:40px;padding:0 12px;border-radius:9px;background:transparent;border:1px dashed #4A5160;color:#C9CED8;font:inherit;font-size:12px;cursor:pointer' + (canCreate ? '' : DIM),
+        hasError: !!st.pickError, error: st.pickError,
+        choose: function () { self.setState({ pick: null, pickError: '' }); },
+        chooseLabel: st.pickSaving ? 'Đang lưu…' : 'Chọn thư mục này',
+        chooseStyle: 'display:inline-flex;align-items:center;min-height:40px;padding:0 20px;border-radius:8px;border:none;background:#5B9BFF;color:#0E1014;font:inherit;font-size:13px;font-weight:800;cursor:pointer' + (st.pickSaving ? DIM : '')
+      };
     }
 
     var AC = { 'Team Lead': '#7FB2FF', 'Design': '#B3A6FF', 'Develop': '#5FD49C', 'QA': '#F2B33D' };
@@ -657,7 +961,7 @@ class Component extends DCLogic {
       { id: 'tasks', name: 'Việc cá nhân', icon: I.list, c: '#F5A97F', own: 'planner', desc: 'Việc riêng và plan theo kỳ. Planner đọc nhật ký hằng ngày rồi đề xuất cập nhật để bạn duyệt.',
         summary: function () { return 'Planner · ' + st.models.planner + ' · log plan và ghi chú'; }, logs: ['plan', 'note'] },
       { id: 'grade', name: 'Grade roles', icon: I.award, c: '#E89BD8', own: 'supervisor', desc: 'Tự đánh giá theo tiêu chí từng bậc, gom evidence từ log. Supervisor đề xuất mức đạt để bạn duyệt.',
-        summary: function () { return 'Supervisor · ' + st.models.supervisor + ' · 6 bậc PE1+ → PE4'; }, logs: ['grade'], criteria: true },
+        summary: function () { return 'Supervisor · ' + st.models.supervisor + ' · ' + st.crit.levels.length + ' bậc ' + st.crit.levels[0].name + ' → ' + st.crit.levels[st.crit.levels.length - 1].name; }, logs: ['grade'], criteria: true, report: true },
       { id: 'jira', name: 'Jira', icon: I.jira, c: '#9CC2FF', desc: 'Task được giao cho bạn, trạng thái, hạn chót. Hiện thành bảng trên Tổng quan.',
         summary: function () { return 'MCP Atlassian · polling 2 phút'; }, sources: ['jira'], notify: ['nDue'] },
       { id: 'git', name: 'PR & CI', icon: I.branch, c: '#5FD49C', desc: 'PR chờ bạn review, PR do agent mở, trạng thái build và test. Hiện trên Tổng quan.',
@@ -693,9 +997,120 @@ class Component extends DCLogic {
         trackStyle: smallTrack(pOn), knobStyle: smallKnob(pOn), toggle: toggleModule(pm.id),
         moduleNote: pOn ? 'Tắt: ẩn khỏi menu và Tổng quan, dừng job nền. Dữ liệu giữ nguyên.' : 'Đang ẩn khỏi menu. Bật lại là thấy đủ dữ liệu cũ.',
         hasOwn: !!pm.own, own: pm.own ? [own(pm.own)] : [],
-        hasCriteria: !!pm.criteria, criteriaPath: '~/dev-cockpit/grade-criteria.json', levels: ['PE1+', 'PE2', 'PE2+', 'PE3', 'PE3+', 'PE4'],
+        hasCriteria: !!pm.criteria, hasReport: !!pm.report,
         hasTeams: !!pm.teams, groups: groups,
         hasLogs: !!pm.logs, logs: (pm.logs || []).map(logCfg) };
+    }
+
+    var cr = {}, rp = {};
+    if (pm && pm.criteria) {
+      var d = st.crit;
+      var tabKey = st.critTab;
+      var tb = d.tabs[tabKey];
+      var edit = function (fn) { var c = JSON.parse(JSON.stringify(self.state.crit)); fn(c); self.setState({ crit: c }); };
+      var lvName = function (r) { return d.levels.filter(function (l) { return l.rid === r; })[0].name; };
+      var dirty = JSON.stringify(d) !== st.critSaved;
+      var lvNames = d.levels.map(function (l) { return l.name.trim(); });
+      var tkNames = d.tracks.map(function (l) { return l.name.trim(); });
+      var problem = '';
+      if (!lvNames.length) problem = 'Cần ít nhất một bậc';
+      else if (lvNames.some(function (n) { return !n; })) problem = 'Tên bậc không được để trống';
+      else if (lvNames.some(function (n, i) { return lvNames.indexOf(n) !== i; })) problem = 'Hai bậc trùng tên';
+      else if (!tkNames.length) problem = 'Cần ít nhất một track';
+      else if (tkNames.some(function (n) { return !n; })) problem = 'Tên track không được để trống';
+      else if (tkNames.some(function (n, i) { return tkNames.indexOf(n) !== i; })) problem = 'Hai track trùng tên';
+      var rids = function (c) { var out = {}; ['org', 'prod'].forEach(function (k) { c.tabs[k].topics.forEach(function (tp) { Object.keys(tp.req).forEach(function (l) { tp.req[l].forEach(function (r) { out[r.rid] = r.text + ' (' + tp.name + ')'; }); }); }); }); return out; };
+      var tids = function (c) { var out = {}; ['org', 'prod'].forEach(function (k) { c.tabs[k].topics.forEach(function (tp) { out[tp.rid] = tp.name; }); }); return out; };
+      var savedC = JSON.parse(st.critSaved), nowR = rids(d), nowT = tids(d);
+      // The prototype treats every requirement and topic as holding data; the app lists only those that do, in any period.
+      var savedR = rids(savedC), savedT = tids(savedC);
+      var lostR = Object.keys(savedR).filter(function (r) { return !nowR[r]; }).map(function (r) { return '“' + savedR[r] + '”'; });
+      var lostT = Object.keys(savedT).filter(function (r) { return !nowT[r]; }).map(function (r) { return '“' + savedT[r] + '”'; });
+      var loss = [lostT.length ? lostT.length + ' topic có điểm, note, đề xuất hoặc bước đã gắn: ' + lostT.slice(0, 5).join(', ') : '', lostR.length ? lostR.length + ' yêu cầu có kết quả, trao đổi hoặc note: ' + lostR.slice(0, 5).join(', ') : ''].filter(Boolean);
+      var btn = function (ok) { return 'width:22px;height:24px;border-radius:6px;border:0;background:transparent;font:inherit;font-size:13px;' + (ok ? 'color:#A0A8B6;cursor:pointer' : 'color:#4A5160;cursor:default'); };
+      var reqBtn = function (ok) { return 'width:28px;height:28px;border-radius:6px;border:0;background:transparent;font:inherit;font-size:13px;' + (ok ? 'color:#A0A8B6;cursor:pointer' : 'color:#4A5160;cursor:default'); };
+      var segOn = 'flex:1;min-height:36px;padding:0 10px;border-radius:8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;background:rgba(91,155,255,0.16);color:#7FB2FF;border:1px solid rgba(91,155,255,0.45)';
+      var segOff = 'flex:1;min-height:36px;padding:0 10px;border-radius:8px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;background:#12141A;color:#8A93A2;border:1px solid #2A2F3A';
+      var chipBase = 'height:30px;padding:0 10px;border-radius:999px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;';
+      var canSave = dirty && !problem;
+      cr = {
+        isSample: st.critSaved === self.sampleCrit,
+        levels: d.levels.map(function (l, i) {
+          var canLow = i > 0, canHigh = i < d.levels.length - 1;
+          var mv = function (dir) { edit(function (c) { var t = c.levels[i]; c.levels[i] = c.levels[i + dir]; c.levels[i + dir] = t; }); };
+          return { name: l.name, aria: 'Tên bậc ' + (i + 1), lowerAria: 'Chuyển ' + l.name + ' xuống thấp hơn', higherAria: 'Chuyển ' + l.name + ' lên cao hơn', removeAria: 'Bỏ bậc ' + l.name,
+            lowerStyle: btn(canLow), higherStyle: btn(canHigh),
+            onName: function (e) { var v = e.target.value; edit(function (c) { c.levels[i].name = v; }); },
+            lower: function () { if (canLow) mv(-1); }, higher: function () { if (canHigh) mv(1); },
+            remove: function () { edit(function (c) { var r = c.levels[i].rid; c.levels.splice(i, 1); ['org', 'prod'].forEach(function (k) { c.tabs[k].levels = c.tabs[k].levels.filter(function (x) { return x !== r; }); c.tabs[k].topics.forEach(function (tp) { delete tp.req[r]; }); }); }); } };
+        }),
+        addLevel: function () { edit(function (c) { c.levels.push({ rid: self.nextRid('l'), from: null, name: 'Bậc mới' }); }); },
+        tracks: d.tracks.map(function (t, i) {
+          return { name: t.name, aria: 'Tên track ' + (i + 1), removeAria: 'Bỏ track ' + t.name,
+            onName: function (e) { var v = e.target.value; edit(function (c) { c.tracks[i].name = v; }); },
+            remove: function () { edit(function (c) { c.tracks.splice(i, 1); }); } };
+        }),
+        addTrack: function () { edit(function (c) { c.tracks.push({ rid: self.nextRid('k'), from: null, name: 'Track mới' }); }); },
+        tabs: ['org', 'prod'].map(function (k) {
+          return { label: d.tabs[k].name.trim() || (k === 'org' ? 'Organization' : 'Production'), selected: k === tabKey ? 'true' : 'false', style: k === tabKey ? segOn : segOff,
+            pick: function () { self.setState({ critTab: k, critOpen: null }); } };
+        }),
+        tabName: tb.name, onTabName: function (e) { var v = e.target.value; edit(function (c) { c.tabs[tabKey].name = v; }); },
+        tabLevels: d.levels.map(function (l) {
+          var on = tb.levels.indexOf(l.rid) >= 0;
+          return { label: l.name, pressed: on ? 'true' : 'false',
+            style: chipBase + (on ? 'background:rgba(91,155,255,0.16);color:#9CC2FF;border:1px solid rgba(91,155,255,0.5)' : 'background:transparent;color:#6B7385;border:1px dashed #3A404D'),
+            toggle: function () { edit(function (c) { var t = c.tabs[tabKey]; t.levels = on ? t.levels.filter(function (x) { return x !== l.rid; }) : c.levels.map(function (x) { return x.rid; }).filter(function (x) { return x === l.rid || t.levels.indexOf(x) >= 0; }); }); } };
+        }),
+        principle: tb.principle, onPrinciple: function (e) { var v = e.target.value; edit(function (c) { c.tabs[tabKey].principle = v; }); },
+        topicTitle: 'TOPIC · ' + tb.topics.length,
+        addTopic: function () { edit(function (c) { var rq = {}; c.tabs[tabKey].levels.forEach(function (l) { rq[l] = []; }); var tp = { rid: self.nextRid('t'), id: null, name: 'Topic mới', desc: '', req: rq }; c.tabs[tabKey].topics.push(tp); self.setState({ critOpen: tp.rid }); }); },
+        topics: tb.topics.map(function (tp, i) {
+          var open = st.critOpen === tp.rid;
+          var nReq = 0;
+          Object.keys(tp.req).forEach(function (l) { if (tb.levels.indexOf(l) >= 0) nReq += tp.req[l].length; });
+          var upd = function (fn) { edit(function (c) { fn(c.tabs[tabKey].topics[i]); }); };
+          return { idx: i + 1, name: tp.name, desc: tp.desc, count: nReq + ' yêu cầu', expanded: open ? 'true' : 'false', toggleLabel: open ? 'Thu gọn' : 'Sửa',
+            toggleAria: (open ? 'Thu gọn topic ' : 'Sửa topic ') + tp.name, rowStyle: i ? 'border-top:1px solid #232731' : '',
+            toggle: function () { self.setState({ critOpen: open ? null : tp.rid }); },
+            onName: function (e) { var v = e.target.value; upd(function (t) { t.name = v; }); }, onDesc: function (e) { var v = e.target.value; upd(function (t) { t.desc = v; }); },
+            remove: function () { edit(function (c) { c.tabs[tabKey].topics.splice(i, 1); }); },
+            reqs: tb.levels.map(function (lr) {
+              var items = tp.req[lr] || [];
+              return { label: lvName(lr) + ' · mỗi ô một yêu cầu',
+                add: function () { upd(function (t) { (t.req[lr] = t.req[lr] || []).push({ rid: self.nextRid('r'), text: '', origKey: null }); }); }, addAria: '+ Thêm yêu cầu · ' + lvName(lr) + ' · ' + tp.name,
+                items: items.map(function (r, j) {
+                  var mvR = function (dir) { upd(function (t) { var a = t.req[lr]; var x = a[j]; a[j] = a[j + dir]; a[j + dir] = x; }); };
+                  return { text: r.text, aria: 'Yêu cầu ' + (j + 1) + ' · ' + lvName(lr) + ' · ' + tp.name, upAria: 'Đưa yêu cầu ' + (j + 1) + ' lên', downAria: 'Đưa yêu cầu ' + (j + 1) + ' xuống', removeAria: 'Bỏ yêu cầu ' + (j + 1),
+                    upStyle: reqBtn(j > 0), downStyle: reqBtn(j < items.length - 1),
+                    onText: function (e) { var v = e.target.value; upd(function (t) { t.req[lr][j].text = v; }); },
+                    up: function () { if (j > 0) mvR(-1); }, down: function () { if (j < items.length - 1) mvR(1); },
+                    remove: function () { upd(function (t) { t.req[lr].splice(j, 1); }); } };
+                }) };
+            }) };
+        }),
+        hasProblem: !!problem || !!props.stale, problem: props.stale ? 'Bộ tiêu chí vừa được sửa ở nơi khác — tải lại rồi sửa tiếp' : problem, hasLoss: loss.length > 0, loss: 'Lưu sẽ bỏ ' + loss.join(' · ') + '.',
+        status: dirty ? 'Có thay đổi chưa lưu' : 'Chưa có thay đổi',
+        saveDisabled: canSave ? 'false' : 'true',
+        saveStyle: canSave ? 'height:34px;padding:0 14px;border-radius:8px;border:0;background:#5B9BFF;color:#0B0D11;font:inherit;font-size:12px;font-weight:700;cursor:pointer' : 'height:34px;padding:0 14px;border-radius:8px;border:1px solid #343A47;background:#262B36;color:#6B7385;font:inherit;font-size:12px;font-weight:700;cursor:default',
+        save: function () { if (canSave) self.setState({ critSaved: JSON.stringify(self.state.crit) }); },
+        reset: function () { self.setState({ crit: JSON.parse(self.state.critSaved) }); },
+        hasReload: !!props.stale, reload: function () { self.setState({ crit: JSON.parse(self.state.critSaved) }); }
+      };
+    }
+    if (pm && pm.report) {
+      var VARS = [['ky', 'mã kỳ, ví dụ FY2026_2nd'], ['khoang_thoi_gian', 'tháng bắt đầu – kết thúc của kỳ'], ['ngay_xuat', 'ngày xuất, dd/mm/yyyy'], ['thanh_vien', 'tên của bạn'], ['track', 'track của bạn'], ['level', 'level hiện tại'], ['lan_danh_gia', 'lần đánh giá gần nhất'], ['bang_diem', 'bảng điểm hiện tại, mục tiêu, yêu cầu đạt của mọi topic'], ['chi_tiet', 'từng yêu cầu: trạng thái, việc đã làm, evidence, note']];
+      var known = VARS.map(function (v) { return '{' + v[0] + '}'; });
+      var unknown = [];
+      (st.template.match(/\{[a-z_]+\}/g) || []).forEach(function (v) { if (known.indexOf(v) < 0 && unknown.indexOf(v) < 0) unknown.push(v); });
+      var hasT = !!st.template.trim();
+      var cc = hasT ? '#5FD49C' : '#F2B33D';
+      rp = { chip: hasT ? 'Đã có template' : 'Chưa có template',
+        chipStyle: 'font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;white-space:nowrap;color:' + cc + ';background:' + hexA(cc, 0.14),
+        folder: '~/dev-cockpit/exports/', text: st.template, onText: function (e) { self.setState({ template: e.target.value }); },
+        vars: VARS.map(function (v) { return { name: '{' + v[0] + '}', desc: v[1] }; }),
+        hasUnknown: unknown.length > 0, unknown: 'Biến không có trong danh sách, giữ nguyên chữ khi xuất: ' + unknown.join(', '),
+        isEmpty: !hasT, useSample: function () { self.setState({ template: self.sampleReport }); } };
     }
 
     var THEMES = [
@@ -727,7 +1142,9 @@ class Component extends DCLogic {
       ],
       sharedLogs: [logCfg('tool')],
       flow: flow, teams: teams,
-      hasPop: !!pm, pop: pop, closePop: function () { self.setState({ open: null }); },
+      addTeam: openPick('team'),
+      hasPick: !!ps, pick: pk, closePick: function () { self.setState({ pick: null, pickError: '' }); },
+      hasPop: !!pm, pop: pop, cr: cr, rp: rp, closePop: function () { self.setState({ open: null }); },
       navOpen: !!st.navOpen, navExpanded: st.navOpen ? 'true' : 'false', toggleNav: function () { self.setState({ navOpen: !self.state.navOpen }); }, closeNav: function () { self.setState({ navOpen: false }); }
     };
   }

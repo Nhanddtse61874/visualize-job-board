@@ -9,9 +9,9 @@ Màn hình "Tổng quan" (`design/prototype/Main.dc.html`): gom dữ liệu từ
 | 5 chỉ số chính | Jira, lịch họp, lần chạy agent, việc cá nhân |
 | Phase đang chạy | `agent-runs` |
 | Dòng thời gian hôm nay | cuộc họp, sự kiện agent, khối tập trung, hạn chót Jira; vạch "BÂY GIỜ" chạy theo giờ |
-| Task Jira của tôi | Jira: một cột cho mỗi trạng thái, ticket lớn gom sub-task; trạng thái agent trên từng ticket lấy từ `agent-runs` |
+| Task Jira của tôi | Jira: một cột cho mỗi trạng thái, ticket lớn gom sub-task (sub-task có ticket cha không nằm trên bảng là một thẻ riêng); trạng thái agent trên từng ticket lấy từ `agent-runs` |
 | PR & CI | `pr-ci` |
-| Cần bạn xử lý | phase chờ xác nhận hoặc lỗi, cuộc họp bắt đầu trong 30 phút, ticket ưu tiên cao đến hạn hôm nay chưa có agent |
+| Cần bạn xử lý | phase chờ xác nhận bàn giao, phase cuối chờ bạn duyệt kết quả (nút "Xem kết quả"), phase lỗi, cuộc họp bắt đầu trong 30 phút, ticket ưu tiên cao đến hạn hôm nay chưa có agent |
 | Việc cá nhân | `tasks-plan`, cùng ghi chú nhanh còn trong inbox |
 | Trợ lý AI | agent Assistant |
 | Chuông | `notifications` |
@@ -60,7 +60,10 @@ Mỗi ngày một lần, từ 8:00, agent Assistant xem lịch họp, ticket và
 - Dòng thời gian: lúc Team Lead rã một ticket thành sub-task trong hôm nay.
 - "Cần bạn xử lý": phase chờ xác nhận bàn giao và phase lỗi.
 - Icon X ở đầu mỗi mục của "Cần bạn xử lý" là nút "Gỡ khỏi danh sách"; mọi loại mục đều dùng icon X, giữ màu của loại (thêm vào canvas ngày 30/11/2026): `POST /api/overview/attention/dismiss { id }`. Danh sách id đã gỡ lưu trong SQLite (`overview.attention.dismissed`, 500 id mới nhất), giữ qua lần khởi động lại. Id gồm cả thời điểm xảy ra (`error:<run>:<phase>:<lúc dừng>`, `approve:…`, `meet:<id>:<giờ bắt đầu>`, `jira:<key>:<hạn>`), nên cùng phase dừng lại lần nữa sẽ hiện mục mới. Gỡ id không còn trong danh sách → 404.
-- "Hoàn thành hôm nay · bởi agent": số ticket có phase cuối xong trong hôm nay.
+- "Hoàn thành hôm nay · bởi agent": số ticket có phase cuối xong và đã được chấp nhận trong hôm nay, tính theo ngày được chấp nhận (lúc bạn duyệt hoặc đóng session nếu muộn hơn lúc agent dừng), không phải ngày agent dừng.
+- "n bàn giao chờ bạn xác nhận" chỉ đếm bàn giao của AIDD (`OverviewPhase.handoff`); phase chờ bạn duyệt kết quả vẫn là một thẻ "Phase đang chạy" và một mục "Cần bạn xử lý" nhưng không tính vào số này.
+- Mục "Xem kết quả" dẫn tới nơi bạn xử lý được: `/agents` cho phase của AIDD và session, `/tasks` cho đề xuất của Planner, `/grade` cho đề xuất điểm của Supervisor.
+- Ticket có phase đã xong nhưng phase sau chưa chạy hiện đúng nhãn của Agent & phase ("Design · hoàn tất"), không phải "Chưa chạy agent".
 
 ## Lịch họp (đã nối với `meetings`)
 

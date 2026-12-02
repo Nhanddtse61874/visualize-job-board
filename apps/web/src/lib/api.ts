@@ -10,11 +10,12 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, {
     method,
     headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal,
   });
   if (!response.ok) {
     const parsed = (await response.json().catch(() => null)) as ApiErrorBody | null;
@@ -27,10 +28,11 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   return (await response.json()) as T;
 }
 
+/** An optional `signal` aborts the request; the promise then rejects with an AbortError. */
 export const api = {
-  get: <T>(url: string) => request<T>('GET', url),
-  post: <T>(url: string, body?: unknown) => request<T>('POST', url, body),
-  patch: <T>(url: string, body: unknown) => request<T>('PATCH', url, body),
-  put: <T>(url: string, body: unknown) => request<T>('PUT', url, body),
-  delete: <T>(url: string) => request<T>('DELETE', url),
+  get: <T>(url: string, signal?: AbortSignal) => request<T>('GET', url, undefined, signal),
+  post: <T>(url: string, body?: unknown, signal?: AbortSignal) => request<T>('POST', url, body, signal),
+  patch: <T>(url: string, body: unknown, signal?: AbortSignal) => request<T>('PATCH', url, body, signal),
+  put: <T>(url: string, body: unknown, signal?: AbortSignal) => request<T>('PUT', url, body, signal),
+  delete: <T>(url: string, signal?: AbortSignal) => request<T>('DELETE', url, undefined, signal),
 };

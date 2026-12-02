@@ -41,6 +41,7 @@ export function JiraPage() {
         ...Object.fromEntries(FILTER_NAMES.map((name) => [name, params.get(name) ?? ''])),
         sel: params.get('ticket') ?? '',
         collapsed,
+        view: params.get('view') === 'board' ? 'board' : 'list',
       }) as JiraUiState,
     [params, collapsed],
   );
@@ -68,20 +69,21 @@ export function JiraPage() {
       setDescription(null);
       return;
     }
-    let active = true;
+    // Changing ticket (or closing the panel) aborts the description still being read.
+    const controller = new AbortController();
     setDescription({ key, loading: true, text: null, error: null });
     api
-      .get<JiraDescription>(`/api/jira/issues/${encodeURIComponent(key)}/description`)
+      .get<JiraDescription>(`/api/jira/issues/${encodeURIComponent(key)}/description`, controller.signal)
       .then((result) => {
-        if (active) setDescription({ key, loading: false, text: result.description, error: null });
+        if (!controller.signal.aborted)
+          setDescription({ key, loading: false, text: result.description, error: null });
       })
       .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
         const message = error instanceof Error ? error.message : 'Không đọc được mô tả từ Jira';
-        if (active) setDescription({ key, loading: false, text: null, error: message });
+        setDescription({ key, loading: false, text: null, error: message });
       });
-    return () => {
-      active = false;
-    };
+    return () => controller.abort();
   }, [ui.sel]);
 
   const actions = useMemo<JiraActions>(
@@ -94,6 +96,8 @@ export function JiraPage() {
         update({ ticket: key });
       },
       toggle: (key) => setCollapsed((current) => ({ ...current, [key]: !current[key] })),
+      setView: (next) => update({ view: next === 'board' ? 'board' : null }),
+      setFolded: (keys) => setCollapsed(Object.fromEntries(keys.map((key) => [key, true]))),
       assign: (key) => setAssigning({ source: 'jira', ref: key }),
       openSession: (sessionId) => {
         void api.post(`/api/sessions/${encodeURIComponent(sessionId)}/open`).catch(() => undefined);
@@ -108,7 +112,8 @@ export function JiraPage() {
     if (panelOpen) {
       closeRef.current?.focus();
     } else if (opener.current) {
-      opener.current.focus();
+      // The opener may be gone when the view changed (list <-> board) while the panel was open.
+      if (opener.current.isConnected) opener.current.focus();
       opener.current = null;
     }
   }, [panelOpen, ui.sel]);

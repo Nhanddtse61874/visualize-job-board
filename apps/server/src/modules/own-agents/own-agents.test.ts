@@ -1,20 +1,21 @@
 import path from 'node:path';
 import type { OwnRun, ServerEvent } from '@dev-cockpit/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { query } from '@anthropic-ai/claude-agent-sdk';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createApp, type App } from '../../app.js';
+import { ClaudeAgentSdkClient } from '../../llm/claude-agent-sdk.client.js';
 import { DemoLlmClient } from '../../llm/demo-llm.client.js';
-import { LlmError } from '../../llm/llm-client.js';
+import { LlmError, type LlmClient } from '../../llm/llm-client.js';
 import { makeTempHome } from '../../test/temp-home.js';
 import { AgentDisabledError, AgentRunError, ClaudeOffError, type AgentJob } from './agent-runner.js';
 
 const temp = makeTempHome();
 const apps: App[] = [];
 
-async function start(
-  options: { llm?: DemoLlmClient; demo?: boolean; home?: string; offline?: boolean } = {},
-) {
+async function start(options: { llm?: LlmClient; demo?: boolean; home?: string; offline?: boolean } = {}) {
   const llm = options.llm ?? new DemoLlmClient();
+  const demoLlm = llm as DemoLlmClient;
   const app = await createApp({
     config: {
       port: 4000,
@@ -22,11 +23,11 @@ async function start(
       demo: options.demo ?? false,
       offline: options.offline,
     },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     llm: options.demo ? undefined : llm,
   });
   apps.push(app);
-  return { app, llm };
+  return { app, llm: demoLlm };
 }
 
 afterEach(async () => {
@@ -140,6 +141,27 @@ describe('AgentRunner', () => {
     expect(app.ownRuns.list()[0]).toMatchObject({ status: 'failed', error: 'Chưa đăng nhập Claude Code' });
   });
 
+  it('marks the run failed when an agent never answers, instead of leaving it running', async () => {
+    const hanging = (() => ({
+      [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => undefined) }),
+    })) as unknown as typeof query;
+    const { app } = await start({ llm: new ClaudeAgentSdkClient({ query: hanging, inactivityMs: 60_000 }) });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    const outcome = app.agents.run(job).catch((caught: unknown) => caught);
+    await vi.advanceTimersByTimeAsync(60_000);
+    const error = await outcome;
+    vi.useRealTimers();
+
+    expect(error).toBeInstanceOf(AgentRunError);
+    expect((error as AgentRunError).message).toBe('Agent không phản hồi trong 1 phút');
+    expect(app.ownRuns.list()[0]).toMatchObject({
+      status: 'failed',
+      error: 'Agent không phản hồi trong 1 phút',
+    });
+    expect(app.ownRuns.list().filter((run) => run.status === 'running')).toEqual([]);
+  });
+
   it('marks the run failed when the answer does not match the schema', async () => {
     const { app, llm } = await start();
     llm.register('scribe.meeting-log', () => ({ output: { summary: 42 } }));
@@ -187,17 +209,23 @@ describe('own runs', () => {
     });
   });
 
-  it('demo mode lists the five runs of the design and never calls Claude', async () => {
+  it('demo mode lists the dashboard-agent runs of the design and never calls Claude', async () => {
     const { app } = await start({ demo: true });
     const list = app.ownRuns.list();
     expect(list.map((run) => [run.key, run.agent])).toEqual([
       ['ASSIST', 'assistant'],
       ['PLAN', 'planner'],
       ['PLAN', 'planner'],
+      ['PLAN', 'planner'],
       ['GRADE', 'supervisor'],
       ['LOG', 'scribe'],
     ]);
-    expect(list[3]).toMatchObject({ costUsd: 9.4, tokens: 880_000, contextPercent: 44 });
+    expect(list.find((run) => run.id === 'pl3')?.end).toBe('Đề xuất đã được thay');
+    expect(list.find((run) => run.key === 'GRADE')).toMatchObject({
+      costUsd: 9.4,
+      tokens: 880_000,
+      contextPercent: 44,
+    });
     await expect(app.agents.run(job)).rejects.toThrow('Không có dữ liệu mẫu cho scribe.meeting-log');
   });
 });

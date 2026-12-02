@@ -1,5 +1,6 @@
 import {
   MEETING_KIND_CATEGORY,
+  planLines,
   type LogCategoryId,
   type MeetingKind,
   type MeetingLogLine,
@@ -203,7 +204,12 @@ export const demoScribeAnswer: DemoAnswer = (request) => {
     meeting.material === 'note'
       ? {
           category: meeting.kind,
-          lines: [{ time: null, speaker: 'Bạn', text: material }],
+          // What the prompt asks for: one line per idea of the note, in order (a one-line note: one line).
+          lines: (planLines(material).length > 1 ? planLines(material) : [material]).map((text) => ({
+            time: null,
+            speaker: 'Bạn',
+            text,
+          })),
           fixCount: demoFixes(meeting.id),
           summary: [],
           tags: [],

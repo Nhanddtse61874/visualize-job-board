@@ -25,7 +25,7 @@ Màn hình Module & cài đặt đang dồn mọi thông số vào một trang d
 |---|---|---|---|---|
 | `agents` | Agent & phase | Tab Agent & phase (cả số phase đang chạy cạnh tên); trên Tổng quan: "Phase đang chạy", "Dòng thời gian hôm nay" | Theo dõi transcript session (`SessionsBackground`), làm mới lần chạy | Plugin AIDD theo team (thêm team, quét lại, mở session); nguồn: Claude Code hooks, đọc transcript session, Plugin AIDD; log "Lần chạy agent"; thông báo: phase xong, AIDD chờ xác nhận, phase lỗi |
 | `tasks` | Việc cá nhân | Tab Việc cá nhân; trên Tổng quan: "Việc cá nhân" | — | Agent Planner; log Plan, Ghi chú |
-| `grade` | Grade roles | Tab Grade roles | — | Agent Supervisor; bộ tiêu chí (đường dẫn file, các bậc, trạng thái "nội dung mẫu", nút "Mở file tiêu chí"); log "Đánh giá grade" |
+| `grade` | Grade roles | Tab Grade roles | — | Agent Supervisor; bộ tiêu chí (trình sửa bậc, track, mục, topic, yêu cầu; trạng thái "nội dung mẫu"), template báo cáo; log "Đánh giá grade" |
 | `jira` | Jira | Mục Jira trên menu và màn `/jira` (`SPEC-jira-board.md`); trên Tổng quan: "Task Jira" kèm "Mở Jira →"; dòng Jira ở chân trang | Polling Jira, nhắc ticket đến hạn | Nguồn Jira; thông báo "Ticket đến hạn" |
 | `git` | PR & CI | Trên Tổng quan: "PR & CI"; dòng PR ở chân trang | Polling PR | Nguồn PR & CI; thông báo "PR chờ review / CI lỗi" |
 | `meetings` | Lịch họp | Tab Lịch họp | Đồng bộ lịch Outlook, nhắc họp, nhắc tải transcript | Agent Scribe; nguồn: Lịch Teams / Outlook, Transcript Teams; log Họp, Sharing, 1on1; thông báo: họp sắp bắt đầu, cần tải transcript tay |

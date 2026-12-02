@@ -106,6 +106,7 @@ describe('Chibi theme', () => {
       status,
       progress: 50,
       step: 'Phase 2/3',
+      handoff: status === 'waiting',
       time: '18m',
       cost: '$3.84',
       ctx: '38%',
@@ -282,6 +283,23 @@ describe('Jira board', () => {
     expect(column?.cards[0]).toMatchObject({ hasSubs: true, subInfo: '1/2 xong', prio: 'Cao' });
     expect(column?.cards[1]).toMatchObject({ hasSubs: false, subInfo: '' });
     expect(view(data).sprint).toBe('Sprint 23');
+  });
+
+  it('counts a sub-task card without a parent on the board as a sub-task, not as a ticket', () => {
+    const [first] = data.jira.columns;
+    const orphan = {
+      key: 'PROJ-8',
+      title: 'Sub của việc ngoài bảng',
+      type: 'Sub-task',
+      priority: 'TB' as const,
+      status: 'you' as const,
+      text: 'Bạn làm',
+      subtasks: [],
+    };
+    const withOrphan = overview({
+      jira: { sprint: null, columns: first ? [{ ...first, tickets: [...first.tickets, orphan] }] : [] },
+    });
+    expect(view(withOrphan).jiraCols[0]?.count).toBe('2 · 3 sub');
   });
 
   it('colours a card by the state of its work', () => {

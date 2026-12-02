@@ -42,8 +42,20 @@ export const EMPTY_GRADE: GradeState = {
   previousPeriod: { id: 'FY2026_1st', from: '2026-04-01', to: '2026-09-30', label: '04/2026 – 09/2026' },
   criteria: { levels: ['PE2'], tracks: ['Dev'], tabs: { org: EMPTY_TAB, prod: EMPTY_TAB } },
   criteriaIsSample: true,
+  criteriaRev: 0,
+  criteriaUsage: { reqKeys: [], topicIds: [] },
   members: [],
-  evaluation: { running: false, runNo: 0, ranAt: null, results: {}, proposals: {}, threads: {}, notes: {} },
+  evaluation: {
+    running: false,
+    runNo: 0,
+    ranAt: null,
+    results: {},
+    proposals: {},
+    threads: {},
+    notes: {},
+    reqNotes: {},
+  },
+  report: { template: null },
   classifying: false,
   links: {},
 };
@@ -67,7 +79,7 @@ export const EMPTY_JIRA_BOARD: JiraBoard = {
 /** Well-formed empty answers of the API, by URL. Anything not listed answers with an empty list. */
 const DEFAULTS: Record<string, unknown> = {
   '/api/settings': DEFAULT_SETTINGS,
-  '/api/storage': { rows: [], logFolders: {}, inbox: '' },
+  '/api/storage': { rows: [], workspaceFolders: [], logFolders: {}, inbox: '' },
   '/api/health': { status: 'ok', version: 'test', demo: false, address: '127.0.0.1:4000', now: null },
   '/api/overview': EMPTY_OVERVIEW,
   '/api/grade': EMPTY_GRADE,

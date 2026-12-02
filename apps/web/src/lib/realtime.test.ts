@@ -15,6 +15,70 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('RealtimeClient', () => {
+  it('tells subscribers when the connection comes back, but not on the first connect (KAN-33)', () => {
+    const { sockets, create } = fakeSockets();
+    const client = new RealtimeClient(create);
+    const back = vi.fn();
+    client.onReconnect(back);
+    client.start();
+    sockets[0]?.onopen?.();
+    expect(back).not.toHaveBeenCalled();
+
+    sockets[0]?.onclose?.();
+    vi.advanceTimersByTime(500);
+    // Still trying: nothing yet.
+    expect(back).not.toHaveBeenCalled();
+    sockets[1]?.onopen?.();
+    // The connection has to settle first.
+    expect(back).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1000);
+    expect(back).toHaveBeenCalledTimes(1);
+
+    sockets[1]?.onclose?.();
+    vi.advanceTimersByTime(1000);
+    sockets[2]?.onopen?.();
+    vi.advanceTimersByTime(1000);
+    expect(back).toHaveBeenCalledTimes(2);
+  });
+
+  it('announces one reconnect for a burst of drops, once the connection stays up', () => {
+    const { sockets, create } = fakeSockets();
+    const client = new RealtimeClient(create);
+    const back = vi.fn();
+    client.onReconnect(back);
+    client.start();
+    sockets[0]?.onopen?.();
+    sockets[0]?.onclose?.();
+    // Five quick drops: it opens and closes again and again.
+    for (let i = 1; i <= 5; i++) {
+      vi.advanceTimersByTime(5000);
+      sockets[i]?.onopen?.();
+      vi.advanceTimersByTime(300);
+      sockets[i]?.onclose?.();
+    }
+    expect(back).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(5000);
+    sockets[6]?.onopen?.();
+    vi.advanceTimersByTime(1000);
+    expect(back).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(60_000);
+    expect(back).toHaveBeenCalledTimes(1);
+  });
+
+  it('stops telling an unsubscribed handler about reconnects', () => {
+    const { sockets, create } = fakeSockets();
+    const client = new RealtimeClient(create);
+    const back = vi.fn();
+    const off = client.onReconnect(back);
+    client.start();
+    sockets[0]?.onopen?.();
+    off();
+    sockets[0]?.onclose?.();
+    vi.advanceTimersByTime(500);
+    sockets[1]?.onopen?.();
+    expect(back).not.toHaveBeenCalled();
+  });
+
   it('delivers parsed events to subscribers and ignores malformed messages', () => {
     const { sockets, create } = fakeSockets();
     const client = new RealtimeClient(create);
@@ -53,7 +117,7 @@ describe('RealtimeClient', () => {
     expect(sockets).toHaveLength(9);
   });
 
-  it('resets the delay once a connection opens', () => {
+  it('keeps the long delay for a connection that drops at once, so a flapping link is not hammered', () => {
     const { sockets, create } = fakeSockets();
     const client = new RealtimeClient(create);
     client.start();
@@ -62,6 +126,25 @@ describe('RealtimeClient', () => {
     sockets[1]?.onclose?.();
     vi.advanceTimersByTime(1000);
     sockets[2]?.onopen?.();
+    vi.advanceTimersByTime(2000);
+    sockets[2]?.onclose?.();
+    // Opened for 2 s only: the next wait is the grown one (2 s), not 500 ms.
+    vi.advanceTimersByTime(1999);
+    expect(sockets).toHaveLength(3);
+    vi.advanceTimersByTime(1);
+    expect(sockets).toHaveLength(4);
+  });
+
+  it('resets the delay once a connection has stayed open for 5 seconds', () => {
+    const { sockets, create } = fakeSockets();
+    const client = new RealtimeClient(create);
+    client.start();
+    sockets[0]?.onclose?.();
+    vi.advanceTimersByTime(500);
+    sockets[1]?.onclose?.();
+    vi.advanceTimersByTime(1000);
+    sockets[2]?.onopen?.();
+    vi.advanceTimersByTime(5000);
     sockets[2]?.onclose?.();
     vi.advanceTimersByTime(500);
     expect(sockets).toHaveLength(4);

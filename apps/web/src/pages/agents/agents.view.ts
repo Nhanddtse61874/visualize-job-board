@@ -4,6 +4,7 @@ import {
   formatTokenCount,
   formatUsd,
   runStateOf,
+  OWN_PLUGIN,
   summarizeRuns,
   toIsoDate,
   type AgentHandoff,
@@ -20,6 +21,7 @@ import type { QuickRange } from '../../components/DateRangeFilter';
 import { chibiOfPhase, type PhaseLook } from '../../components/chibi/agent-look';
 import { hexA } from '../../lib/design';
 import { paginate, type PageInfo } from '../../lib/paginate';
+import { DATE_ORDER_OPTIONS, type DateOrder } from '../../lib/sort';
 
 /** Everything the "Agent & phase" screen shows, ported from renderVals() of design/prototype/Agents.dc.html. */
 
@@ -36,6 +38,7 @@ export interface AgentsState {
   /** ISO dates; empty string means no bound. */
   from: string;
   to: string;
+  sort: DateOrder;
   page: number;
   /** Parent tickets whose sub-tasks are folded away, by ticket key. */
   collapsed: Record<string, boolean>;
@@ -49,6 +52,7 @@ export const INITIAL_AGENTS_STATE: AgentsState = {
   q: '',
   from: '',
   to: '',
+  sort: 'desc',
   page: 0,
   collapsed: {},
 };
@@ -68,9 +72,11 @@ export interface AgentsActions {
   send(runId: string, phase: number, text: string): void;
   /** "Mở session" of a phase. */
   openSession(runId: string, phase: number): void;
+  /** "Duyệt kết quả" of the last phase of a run. */
+  approve(runId: string, phase: number): void;
 }
 
-const S: Record<PhaseState | 'waiting', { label: string; c: string }> = {
+const S: Record<PhaseState, { label: string; c: string }> = {
   done: { label: 'Hoàn tất', c: '#5FD49C' },
   running: { label: 'Đang chạy', c: '#7FB2FF' },
   waiting: { label: 'Chờ bạn', c: '#F2B33D' },
@@ -137,9 +143,11 @@ export function quickRanges(now: Date): QuickRange[] {
   ];
 }
 
-/** The phase a run opens on: the one that is running or failed, else the last. */
+/** The phase a run opens on: the one that is running, failed or waiting for the user, else the last. */
 export function openingPhaseOf(run: AgentRun): number {
-  const index = run.phases.findIndex((phase) => phase.st === 'running' || phase.st === 'failed');
+  const index = run.phases.findIndex(
+    (phase) => phase.st === 'running' || phase.st === 'failed' || phase.st === 'waiting',
+  );
   return index < 0 ? run.phases.length - 1 : index;
 }
 
@@ -252,7 +260,12 @@ function buildDetail(
     if (!data.chibi) return null;
     const index = R.phases.indexOf(p);
     const waitingForYou = index > 0 && R.handoffs[index - 1]?.st === 'waiting';
-    return chibiOfPhase({ roleId: p.role.id, st: p.st, startedAt: p.startedAt, waitingForYou }, data.now);
+    // A phase that hands over to the next one is done as the design draws it; the next one waits for the user.
+    const handsOver = R.handoffs[index]?.st === 'waiting';
+    return chibiOfPhase(
+      { roleId: p.role.id, st: handsOver ? 'done' : p.st, startedAt: p.startedAt, waitingForYou },
+      data.now,
+    );
   };
 
   const nodes = R.phases.map((p, i) => {
@@ -422,6 +435,15 @@ function buildDetail(
     if (p.st === 'failed') {
       add(p.startedAt, '', role.name, '#FF8F8F', `báo lỗi: ${p.error || p.out[0] || 'xem session'}.`);
     }
+    if (p.st === 'waiting' && R.handoffs[i]?.st !== 'waiting') {
+      add(
+        null,
+        'bây giờ',
+        role.name,
+        '#F2B33D',
+        `đã xong, chờ bạn duyệt kết quả${p.out.length ? `: ${p.out.join(', ')}` : ''}.`,
+      );
+    }
     const h = R.handoffs[i];
     let fi = i;
     while (fi > 0 && phaseAt(fi).st === 'skipped') fi--;
@@ -520,6 +542,11 @@ function buildDetail(
     outputs: p0.out.length ? p0.out : ['—'],
     canApprove: !!(outH && outH.st === 'waiting'),
     approve: approveAt(pi),
+    // The proposals of the dashboard's own agents are reviewed on their own screens.
+    canReview: p0.st === 'waiting' && outH?.st !== 'waiting' && R.plugin !== OWN_PLUGIN,
+    review: () => actions.approve(R.id, pi),
+    proposalIn:
+      p0.st === 'waiting' && R.plugin === OWN_PLUGIN ? (R.key === 'PLAN' ? 'Việc cá nhân' : 'Grade') : '',
     openSession: () => actions.openSession(R.id, pi),
     info: [
       { k: 'Team · plugin', v: `${R.team} · ${R.plugin}` },
@@ -577,6 +604,39 @@ function buildDetail(
   return { run, fl, events, sel, send };
 }
 
+/**
+ * Run groups by (date, start of the group): newest first is date descending then start descending, oldest first the
+ * exact opposite. A group's date is its latest run's date; its start is the earliest phase start on that date
+ * (a group nothing has started on yet counts as the latest of its day). Ties keep the order the server sent.
+ */
+export function orderRunGroups<G extends { runs: readonly AgentRun[]; lead?: AgentRun }>(
+  groups: readonly G[],
+  order: DateOrder,
+): G[] {
+  const keyOf = (group: G): { date: string; start: string } => {
+    const all = group.lead ? [group.lead, ...group.runs] : [...group.runs];
+    const date = all.reduce((latest, run) => (run.date > latest ? run.date : latest), '');
+    const starts = all
+      .filter((run) => run.date === date)
+      .flatMap((run) => run.phases.map((phase) => phase.startedAt))
+      .filter((at): at is string => at !== null)
+      .map((at) => new Date(at).getTime());
+    return {
+      date,
+      start: String(starts.length ? Math.min(...starts) : Number.MAX_SAFE_INTEGER).padStart(20, '0'),
+    };
+  };
+  const keyed = groups.map((group, index) => ({ group, index, ...keyOf(group) }));
+  const sign = order === 'asc' ? 1 : -1;
+  keyed.sort(
+    (a, b) =>
+      sign *
+        (a.date < b.date ? -1 : a.date > b.date ? 1 : a.start < b.start ? -1 : a.start > b.start ? 1 : 0) ||
+      a.index - b.index,
+  );
+  return keyed.map(({ group }) => group);
+}
+
 export function buildAgentsView(data: AgentsData, state: AgentsState, actions: AgentsActions) {
   const runs = data.overview.runs;
   const leadOf = (key: string): AgentRun | undefined => runs.find((run) => run.lead && run.key === key);
@@ -590,7 +650,7 @@ export function buildAgentsView(data: AgentsData, state: AgentsState, actions: A
     if (q && !`${r.key} ${r.title} ${pa}`.toLowerCase().includes(q)) return false;
     return (!f || r.date >= f) && (!t || r.date <= t);
   });
-  const groups: { parent: string | null; runs: AgentRun[] }[] = [];
+  const groups: { parent: string | null; lead?: AgentRun; runs: AgentRun[] }[] = [];
   const gIdx = new Map<string, number>();
   filtered.forEach((r) => {
     // A sub-task whose parent run is unknown is listed on its own.
@@ -602,9 +662,13 @@ export function buildAgentsView(data: AgentsData, state: AgentsState, actions: A
       gIdx.set(k, index);
       groups.push({ parent: pk, runs: [] });
     }
-    if (!r.lead) groups[index]?.runs.push(r);
+    if (r.lead) {
+      const lead = groups[index];
+      if (lead) lead.lead = r;
+    } else groups[index]?.runs.push(r);
   });
-  const rpg: PageInfo = paginate(groups.length, state.page, PAGE_SIZE);
+  const shown = orderRunGroups(groups, state.sort);
+  const rpg: PageInfo = paginate(shown.length, state.page, PAGE_SIZE);
   const setRange = (from: string, to: string): void => actions.setState({ from, to, page: 0 });
   const rc = { from: f, to: t, quick: quickRanges(data.now), onChange: setRange };
 
@@ -653,7 +717,7 @@ export function buildAgentsView(data: AgentsData, state: AgentsState, actions: A
   }
 
   const runRows: (RunRow | ParentRow)[] = [];
-  groups.slice(rpg.start, rpg.end).forEach((g) => {
+  shown.slice(rpg.start, rpg.end).forEach((g) => {
     const pa = g.parent ? leadOf(g.parent) : undefined;
     if (!g.parent || !pa) {
       const only = g.runs[0];
@@ -727,7 +791,7 @@ export function buildAgentsView(data: AgentsData, state: AgentsState, actions: A
   const kpis = [
     { label: 'Lần chạy đang mở', value: String(counts.openRuns), c: '#7FB2FF' },
     { label: 'Phase đang chạy', value: String(counts.runningPhases), c: '#7FB2FF' },
-    { label: 'Chờ bạn xác nhận', value: String(counts.waitingHandoffs), c: '#F2B33D' },
+    { label: 'Chờ bạn xác nhận', value: String(counts.waitingPhases), c: '#F2B33D' },
     { label: 'Phase lỗi', value: String(counts.failedPhases), c: '#FF8F8F' },
     { label: 'Token hôm nay', value: formatTokenCount(data.overview.today.tokens), c: '#A0A8B6' },
     { label: 'Chi phí hôm nay', value: formatUsd(data.overview.today.costUsd), c: '#A0A8B6' },
@@ -762,6 +826,11 @@ export function buildAgentsView(data: AgentsData, state: AgentsState, actions: A
     runRows,
     noRuns: filtered.length === 0,
     rpg,
+    rsort: {
+      value: state.sort,
+      options: DATE_ORDER_OPTIONS,
+      onChange: (sort: DateOrder) => actions.setState({ sort, page: 0 }),
+    },
     setPage: (page: number) => actions.setState({ page }),
     rc,
     q: state.q,

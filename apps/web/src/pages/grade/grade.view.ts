@@ -17,6 +17,7 @@ import {
 } from '@dev-cockpit/shared';
 import type { QuickRange } from '../../components/DateRangeFilter';
 import { hexA } from '../../lib/design';
+import { DATE_ORDER_OPTIONS, inDateOrder, pageShowingNewest, type DateOrder } from '../../lib/sort';
 import { buildLinksView } from './grade-links.view';
 
 /** Everything the Grade screen shows, ported from renderVals() of design/prototype/Grade.dc.html. */
@@ -39,11 +40,18 @@ export interface GradeUiState {
   openEv: string | null;
   openThread: string | null;
   threadText: string;
+  /** Key of the requirement whose note is open for editing. */
+  openNote: string | null;
   /** Notes being typed, by topic id; they win over the stored note. */
   noteDrafts: Record<string, string>;
+  /** Notes on requirements being typed, by requirement key, until they are saved. */
+  reqNoteDrafts: Record<string, string>;
+  /** What "Xuất báo cáo" answered. */
+  reportNote: { ok: boolean; text: string } | null;
   /** Indexes of the proposed 1on1 lines the user unticked. */
   extractOff: number[];
   ooPage: number;
+  ooSort: DateOrder;
   ooFrom: string;
   ooTo: string;
   /** null shows the current period. */
@@ -69,9 +77,13 @@ export const INITIAL_GRADE_UI: GradeUiState = {
   openEv: null,
   openThread: null,
   threadText: '',
+  openNote: null,
   noteDrafts: {},
+  reqNoteDrafts: {},
+  reportNote: null,
   extractOff: [],
   ooPage: 0,
+  ooSort: 'desc',
   ooFrom: '',
   ooTo: '',
   linkPeriod: null,
@@ -90,6 +102,11 @@ export interface GradeActions {
   setWindow(memberId: string, levels: string[]): void;
   setScore(memberId: string, topicId: string, change: Partial<GradeScore>): void;
   setNote(topicId: string, text: string): void;
+  setReqNote(key: string, text: string): void;
+  setMember(memberId: string, change: { track?: string; level?: string }): void;
+  exportReport(): void;
+  /** Opens the report template in the Grade roles settings. */
+  openReportSettings(): void;
   runEval(): void;
   acceptProposal(topicId: string): void;
   dismissProposal(topicId: string): void;
@@ -103,6 +120,16 @@ export interface GradeActions {
   addAction(period: string, type: GradeSourceType, src: string): void;
   removeAction(id: string): void;
   setStepTopic(stepId: string, topicId: string | null): void;
+}
+
+/** The values of a select; a current value the criteria no longer have is kept, disabled, and said so. */
+export function selectOptions(
+  all: string[],
+  current: string,
+): { value: string; label: string; disabled: boolean }[] {
+  const known = all.map((value) => ({ value, label: value, disabled: false }));
+  if (current === '' || all.includes(current)) return known;
+  return [{ value: current, label: current + ' (không còn trong bộ tiêu chí)', disabled: true }, ...known];
 }
 
 export const CAT: Record<GradeTabId, string> = { org: '#7FB2FF', prod: '#B3A6FF' };
@@ -254,6 +281,7 @@ export function buildGradeView(
       pick: () =>
         set({
           member: m.id,
+          openNote: null,
           openThread: null,
           openEv: null,
           extractOff: [],
@@ -302,7 +330,7 @@ export function buildGradeView(
       count: criteria.tabs[k].topics.length + ' topic',
       selected: on,
       dotStyle: 'width:10px;height:10px;border-radius:3px;background:' + CAT[k],
-      pick: () => set({ tab: k, openThread: null, openEv: null }),
+      pick: () => set({ tab: k, openNote: null, openThread: null, openEv: null }),
       style:
         'display:flex;align-items:center;gap:10px;height:46px;padding:0 18px;border-radius:12px 12px 0 0;font:inherit;color:#E7E9EE;cursor:pointer;margin-bottom:-1px;' +
         (on
@@ -340,7 +368,9 @@ export function buildGradeView(
   }
 
   const scs: Record<string, GradeScore> = member?.scores ?? {};
-  const selTopicId = st.topic[st.tab] ?? rub.topics[0]?.id ?? '';
+  // A selected topic that left the criteria no longer counts: the first one stands in, for display and notes.
+  const picked = st.topic[st.tab];
+  const selTopicId = rub.topics.some((t) => t.id === picked) ? (picked ?? '') : (rub.topics[0]?.id ?? '');
   const N = rub.topics.length;
   let mTot = 0;
   let nTot = 0;
@@ -396,7 +426,7 @@ export function buildGradeView(
         actions.setScore(memberId, t.id, { target: value ? parseInt(value, 10) : null }),
       pick: () => {
         if (!isMe) return;
-        set({ topic: { ...st.topic, [st.tab]: t.id }, openThread: null, openEv: null });
+        set({ topic: { ...st.topic, [st.tab]: t.id }, openNote: null, openThread: null, openEv: null });
       },
       cellStyle:
         'display:flex;align-items:center;justify-content:center;padding:9px 6px;' +
@@ -633,7 +663,33 @@ export function buildGradeView(
             const opened = openIdx >= 0 ? r.evs[openIdx] : undefined;
             const th = evaluation.threads[r.key] ?? [];
             const tOpen = st.openThread === r.key;
+            const stored = evaluation.reqNotes[r.key];
+            const typed = st.reqNoteDrafts[r.key];
+            const noteText = typed ?? stored?.text ?? '';
+            const noteBy = typed !== undefined ? 'me' : stored?.by;
+            const noteOpen = st.openNote === r.key;
+            const hasNoteText = noteText.trim() !== '';
             return {
+              hasNote: !noteOpen && hasNoteText,
+              noteEditing: noteOpen,
+              canAddNote: !noteOpen && !hasNoteText,
+              noteLabel: noteBy === 'agent' ? 'NOTE · AGENT MAP TỪ NOTE CHUNG' : 'NOTE CỦA BẠN',
+              noteLines: noteText
+                .split('\n')
+                .map((line) => line.trim())
+                .filter(Boolean),
+              noteDraft: noteText,
+              noteAria: 'Note cho yêu cầu: ' + r.text,
+              editNoteAria: 'Sửa note · ' + r.text,
+              addNoteAria: '+ Note cho yêu cầu này · ' + r.text,
+              noteBoxStyle:
+                'margin-top:8px;padding:8px 10px;border-radius:8px;background:' +
+                hexA('#4FD1C5', 0.06) +
+                ';border:1px solid ' +
+                hexA('#4FD1C5', 0.25),
+              editNote: () => set({ openNote: r.key }),
+              closeNote: () => set({ openNote: null }),
+              onNote: (value: string) => actions.setReqNote(r.key, value),
               text: r.text,
               statusLabel: SM[0],
               hasEv: r.evs.length > 0,
@@ -767,14 +823,17 @@ export function buildGradeView(
     empty: !!(ooFrom || ooTo) && ooItems.length === 0,
     info: 'Tìm thấy ' + ooItems.length + '/' + oo.length,
   };
-  const opg = pager(ooItems.length, st.ooPage, 2, (i) => set({ ooPage: i }));
+  // The list arrives newest first; the marker stays on the newest entry whichever way it is ordered.
+  const ooNewest = ooItems[0];
+  const ooShown = inDateOrder(ooItems, st.ooSort);
+  const opg = pager(ooShown.length, st.ooPage, 2, (i) => set({ ooPage: i }));
   const RS = {
     done: ['Xong', '#5FD49C'],
     active: ['Đang làm', '#7FB2FF'],
     todo: ['Chưa làm', '#FF8F8F'],
   } as const;
-  const lightOO = ooItems.slice(opg.start, opg.end).map((x, j) => {
-    const i = opg.start + j;
+  const lightOO = ooShown.slice(opg.start, opg.end).map((x) => {
+    const top = x === ooNewest;
     return {
       date: displayDate(x.date),
       file: x.file,
@@ -794,8 +853,8 @@ export function buildGradeView(
       }),
       dotStyle:
         'position:relative;z-index:1;width:12px;height:12px;margin-top:14px;border-radius:50%;flex-shrink:0;box-sizing:border-box;background:#14161D;border:2px solid ' +
-        (i === 0 ? memberColor : '#4A5160') +
-        (i === 0 ? ';box-shadow:0 0 0 3px ' + hexA(memberColor, 0.25) : ''),
+        (top ? memberColor : '#4A5160') +
+        (top ? ';box-shadow:0 0 0 3px ' + hexA(memberColor, 0.25) : ''),
     };
   });
 
@@ -830,7 +889,7 @@ export function buildGradeView(
     apply: () => {
       const picked = (EX?.items ?? []).map((_, i) => i).filter((i) => !st.extractOff.includes(i));
       actions.saveExtract(memberId, picked);
-      set({ extractOff: [], ooPage: 0 });
+      set({ extractOff: [], ooPage: pageShowingNewest(st.ooSort) });
     },
     dismiss: () => {
       actions.dismissExtract(memberId);
@@ -895,6 +954,22 @@ export function buildGradeView(
     threadText: st.threadText,
     onThreadText: (value: string) => set({ threadText: value }),
     onNote: (value: string) => actions.setNote(selTopicId, value),
+    exportLabel: data.report.template !== null ? 'Xuất báo cáo' : 'Xuất báo cáo · chưa có template',
+    exportReport: () =>
+      data.report.template !== null ? actions.exportReport() : actions.openReportSettings(),
+    hasExportNote: st.reportNote !== null,
+    exportNote: st.reportNote ? (st.reportNote.ok ? st.reportNote.text : '⚠ ' + st.reportNote.text) : '',
+    exportNoteStyle:
+      'font-size:12px;font-family:JetBrains Mono,monospace;overflow-wrap:anywhere;color:' +
+      (st.reportNote && !st.reportNote.ok ? '#F2B33D' : '#5FD49C'),
+    memberTrack: member?.track ?? '',
+    memberLevel: member?.level ?? '',
+    memberTrackAria: 'Track của ' + (member?.name ?? ''),
+    memberLevelAria: 'Level hiện tại của ' + (member?.name ?? ''),
+    trackOptions: selectOptions(criteria.tracks, member?.track ?? ''),
+    levelOptions: selectOptions(LEVELS, member?.level ?? ''),
+    onMemberTrack: (value: string) => actions.setMember(memberId, { track: value }),
+    onMemberLevel: (value: string) => actions.setMember(memberId, { level: value }),
     runChip,
     runLabel: running ? 'Đang đánh giá…' : 'Chạy đánh giá',
     runBtnStyle:
@@ -936,6 +1011,11 @@ export function buildGradeView(
     oneOnOnes: lightOO,
     opg,
     orc,
+    osort: {
+      value: st.ooSort,
+      options: DATE_ORDER_OPTIONS,
+      onChange: (ooSort: DateOrder) => set({ ooSort, ooPage: 0 }),
+    },
     noOneOnOne: !isMe && oo.length === 0,
     hasExtract: !!EX,
     ex,

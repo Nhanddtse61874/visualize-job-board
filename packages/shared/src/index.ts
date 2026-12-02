@@ -1,6 +1,7 @@
 export * from './api.js';
 export * from './assign.js';
 export * from './events.js';
+export * from './folders.js';
 export * from './integrations.js';
 export * from './jira.js';
 export * from './jira-board.js';
@@ -18,3 +19,5 @@ export * from './tasks.js';
 export * from './agent-runs.js';
 export * from './sessions.js';
 export * from './grade.js';
+export * from './grade-criteria-edit.js';
+export * from './grade-report.js';

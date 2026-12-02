@@ -1,4 +1,11 @@
-import { GROUP_KINDS, PDCA_PHASES, PLAN_TEMPLATES, TASK_STATUSES } from '@dev-cockpit/shared';
+import {
+  GROUP_KINDS,
+  PDCA_PHASES,
+  PLAN_IMPORT_MAX_CHARS,
+  PLAN_ITEM_MAX_CHARS,
+  PLAN_TEMPLATES,
+  TASK_STATUSES,
+} from '@dev-cockpit/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { TasksPlanService } from './tasks-plan.service.js';
@@ -26,8 +33,18 @@ const taskPatchSchema = z.strictObject({
 const checkSchema = z.strictObject({ text: line(300) });
 const checkPatchSchema = z.strictObject({ done: z.boolean() });
 const planSchema = z.strictObject({ template: z.enum(PLAN_TEMPLATES) });
-const itemSchema = z.strictObject({ phase, text: line(500) });
-const itemPatchSchema = z.strictObject({ text: line(500) });
+const importSchema = z.strictObject({
+  name: z.string().trim().min(1).max(200),
+  // Its size is checked by the service, which can say so in words.
+  content: z.string(),
+});
+const itemText = z
+  .string()
+  .trim()
+  .min(1, 'Nội dung mục đang trống')
+  .max(PLAN_ITEM_MAX_CHARS, 'Mục dài tối đa 3.000 ký tự');
+const itemSchema = z.strictObject({ phase, text: itemText });
+const itemPatchSchema = z.strictObject({ text: itemText });
 const logSchema = z.strictObject({ text: line(10_000) });
 const proposalSchema = z.strictObject({
   id,
@@ -79,6 +96,17 @@ export function registerTasksPlanRoutes(app: FastifyInstance, tasks: TasksPlanSe
     const { taskId } = taskParams.parse(request.params);
     return tasks.createPlan(taskId, planSchema.parse(request.body).template);
   });
+
+  app.post(
+    '/api/tasks/:taskId/plan/import',
+    // JSON escapes can make the body several times the size of the text.
+    { bodyLimit: 6 * PLAN_IMPORT_MAX_CHARS + 1024 },
+    async (request) => {
+      const { taskId } = taskParams.parse(request.params);
+      const { name, content } = importSchema.parse(request.body);
+      return tasks.importPlan(taskId, name, content);
+    },
+  );
 
   app.post('/api/tasks/:taskId/plan/items', async (request) => {
     const { taskId } = taskParams.parse(request.params);

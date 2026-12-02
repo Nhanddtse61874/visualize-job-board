@@ -14,18 +14,18 @@ test.afterAll(async () => {
 test('the X of an item in "Cần bạn xử lý" removes it, and it stays removed', async ({ page }) => {
   await page.goto(demo.url);
   const section = page.getByRole('region', { name: /^Cần bạn xử lý/ });
-  await expect(page.getByRole('heading', { level: 2, name: 'Cần bạn xử lý 4' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Cần bạn xử lý 5' })).toBeVisible();
 
   const failed = section.getByRole('listitem').filter({ hasText: 'PROJ-149 · QA: 3/24 test E2E fail' });
   await failed.getByRole('button', { name: 'Gỡ khỏi danh sách' }).click();
   await expect(failed).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 2, name: 'Cần bạn xử lý 3' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Cần bạn xử lý 4' })).toBeVisible();
 
   await page.reload();
-  await expect(page.getByRole('heading', { level: 2, name: 'Cần bạn xử lý 3' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 2, name: 'Cần bạn xử lý 4' })).toBeVisible();
   await expect(section.getByText('PROJ-149 · QA: 3/24 test E2E fail (timeout socket)')).toHaveCount(0);
 
-  for (let left = 3; left > 0; left--) {
+  for (let left = 4; left > 0; left--) {
     await section.getByRole('button', { name: 'Gỡ khỏi danh sách' }).first().click();
     await expect(page.getByRole('heading', { level: 2, name: `Cần bạn xử lý ${left - 1}` })).toBeVisible();
   }

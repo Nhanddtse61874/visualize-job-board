@@ -39,6 +39,9 @@ export interface LlmResult {
 
 export class LlmError extends Error {}
 
+/** The agent was given up on: it went silent for too long, or ran past the hard cap. It is not retried. */
+export class LlmTimeoutError extends LlmError {}
+
 /** The one place the server talks to Claude. Tests and demo mode pass their own implementation. */
 export interface LlmClient {
   complete(request: LlmRequest): Promise<LlmResult>;

@@ -18,7 +18,7 @@ const apps: App[] = [];
 async function start(options: { jiraSource?: JiraSource; demo?: boolean; home?: string } = {}): Promise<App> {
   const app = await createApp({
     config: { port: 4000, home: options.home ?? temp.create(), demo: options.demo ?? false },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     jiraSource: options.jiraSource,
     openUrl: async () => undefined,
   });
@@ -35,6 +35,51 @@ const rawIssue = (key: string, fields: object) => ({ id: '1', key, fields });
 const SITE = 'https://acme.atlassian.net/';
 
 describe('parseIssues', () => {
+  it('keeps the parent of a sub-task with its title, and no other parent', () => {
+    // Shape observed from mcp.atlassian.com/v2/mcp with view 'full' on 01/12/2026.
+    const raw = {
+      issues: [
+        rawIssue('KAN-30', {
+          issuetype: { name: 'Subtask', hierarchyLevel: -1 },
+          parent: {
+            id: '1',
+            key: 'KAN-24',
+            fields: {
+              summary: 'Màn Jira theo cha con',
+              status: { name: 'In Progress', statusCategory: { key: 'indeterminate' } },
+              issuetype: { name: 'Task' },
+            },
+          },
+        }),
+        rawIssue('KAN-31', {
+          issuetype: { name: 'Technical task', hierarchyLevel: -1 },
+          parent: { key: 'KAN-24' },
+        }),
+        rawIssue('SAM1-6', {
+          issuetype: { name: 'Task', hierarchyLevel: 0 },
+          parent: { key: 'SAM1-1', fields: { summary: 'Epic', issuetype: { name: 'Epic' } } },
+        }),
+        rawIssue('KAN-32', {
+          issuetype: { name: 'Subtask' },
+          parent: { key: 'KAN-1) OR project = SECRET' },
+        }),
+      ],
+    };
+    expect(
+      parseIssues(raw, SITE, true).map((issue) => [
+        issue.key,
+        issue.type,
+        issue.parentKey,
+        issue.parentTitle,
+      ]),
+    ).toEqual([
+      ['KAN-30', 'Sub-task', 'KAN-24', 'Màn Jira theo cha con'],
+      ['KAN-31', 'Sub-task', 'KAN-24', null],
+      ['SAM1-6', 'Task', null, null],
+      ['KAN-32', 'Sub-task', null, null],
+    ]);
+  });
+
   it('reads the fields the dashboard shows', () => {
     const raw = {
       issues: [
@@ -65,6 +110,7 @@ describe('parseIssues', () => {
         statusCategory: 'doing',
         due: '2026-11-20',
         parentKey: 'PROJ-140',
+        parentTitle: null,
         resolvedAt: null,
         sprint: 'Sprint 23',
         url: 'https://acme.atlassian.net/browse/PROJ-142',
@@ -270,7 +316,9 @@ describe('AtlassianMcpJiraSource', () => {
     // Tickets finished in the last 14 days are read too, for the Jira screen.
     expect(String(searches[0]?.jql)).toContain('resolved >= -14d');
     expect(searches[0]?.fields).toEqual(expect.arrayContaining(['assignee', 'created']));
-    expect(searches[1]?.jql).toBe('parent in (PROJ-140) ORDER BY key ASC');
+    expect(searches[1]?.jql).toBe(
+      'parent in (PROJ-140) AND issuetype in subTaskIssueTypes() ORDER BY key ASC',
+    );
     expect(session.close).toHaveBeenCalled();
   });
 
@@ -294,6 +342,28 @@ describe('AtlassianMcpJiraSource', () => {
     expect(issues[0]?.url).toBe('https://acme.atlassian.net/browse/PROJ-140');
     const search = calls.find(([name]) => name === 'searchJiraIssuesUsingJql')?.[1];
     expect(search).toMatchObject({ cloudId: 'cloud-acme' });
+  });
+
+  it('asks for the full view, so Jira does not trim the parent of a sub-task', async () => {
+    const calls: [string, Record<string, unknown>][] = [];
+    const full = fakeSession(
+      { cloudId: {}, jql: {}, fields: {}, maxResults: {}, view: { enum: ['compact', 'evidence', 'full'] } },
+      calls,
+    );
+    await new AtlassianMcpJiraSource(async () => full).listMyIssues({ interactive: false });
+    const searches = calls.filter(([name]) => name === 'searchJiraIssuesUsingJql');
+    expect(searches.length).toBeGreaterThan(0);
+    expect(searches.every(([, args]) => args.view === 'full')).toBe(true);
+
+    const trimmed: [string, Record<string, unknown>][] = [];
+    const compactOnly = fakeSession(
+      { cloudId: {}, jql: {}, fields: {}, maxResults: {}, view: { enum: ['compact'] } },
+      trimmed,
+    );
+    await new AtlassianMcpJiraSource(async () => compactOnly).listMyIssues({ interactive: false });
+    const sent = trimmed.filter(([name]) => name === 'searchJiraIssuesUsingJql').map(([, args]) => args);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.some((args) => 'view' in args)).toBe(false);
   });
 
   it('sends only the arguments the server advertises', async () => {
@@ -490,7 +560,7 @@ describe('JiraService', () => {
     const listProjectIssues = vi.fn(async () => [{ ...issue, key: 'KAN-9', mine: false }]);
     const app = await createApp({
       config: { port: 4000, home: temp.create(), demo: false, jira: { projects: ['KAN'] } },
-      system: { pickFolder: async () => null, openTerminal: async () => undefined },
+      system: { openTerminal: async () => undefined },
       jiraSource: { listMyIssues: async () => [], listProjectIssues },
       openUrl: async () => undefined,
     });
@@ -518,6 +588,67 @@ describe('JiraService', () => {
     expect((await get('proj-1')).statusCode).toBe(400);
   });
 
+  it('joins project reads that run at the same time, and reads again after a failure', async () => {
+    let release: (issues: JiraIssue[]) => void = () => undefined;
+    let fail = true;
+    const listProjectIssues = vi.fn(
+      () =>
+        new Promise<JiraIssue[]>((resolve, reject) => {
+          if (fail) release = () => reject(new Error('Jira không trả lời'));
+          else release = resolve;
+        }),
+    );
+    const app = await createApp({
+      config: { port: 4000, home: temp.create(), demo: false, jira: { projects: ['KAN'] } },
+      system: { openTerminal: async () => undefined },
+      jiraSource: { listMyIssues: async () => [], listProjectIssues },
+      openUrl: async () => undefined,
+    });
+    apps.push(app);
+
+    const calls = [app.jira.projectIssues(), app.jira.projectIssues(), app.jira.projectIssues()];
+    expect(listProjectIssues).toHaveBeenCalledTimes(1);
+    release([]);
+    expect(await Promise.all(calls)).toEqual([[], [], []]);
+
+    // The failed read left nothing behind: the next call asks Jira again and caches a success.
+    fail = false;
+    const retry = [app.jira.projectIssues(), app.jira.projectIssues()];
+    expect(listProjectIssues).toHaveBeenCalledTimes(2);
+    release([{ ...issue, key: 'KAN-9', mine: false }]);
+    expect((await Promise.all(retry)).map((list) => list?.map((entry) => entry.key))).toEqual([
+      ['KAN-9'],
+      ['KAN-9'],
+    ]);
+    await app.jira.projectIssues();
+    expect(listProjectIssues).toHaveBeenCalledTimes(2);
+  });
+
+  it('joins description reads of the same ticket, and reads again after a failure', async () => {
+    let release: (text: string) => void = () => undefined;
+    let fail = true;
+    const getIssueDescription = vi.fn(
+      () =>
+        new Promise<string>((resolve, reject) => {
+          if (fail) release = () => reject(new Error('x'));
+          else release = resolve;
+        }),
+    );
+    const app = await start({ jiraSource: { listMyIssues: async () => [], getIssueDescription } });
+
+    const first = [app.jira.description('PROJ-149'), app.jira.description('PROJ-149')];
+    expect(getIssueDescription).toHaveBeenCalledTimes(1);
+    release('x');
+    const settled = await Promise.allSettled(first);
+    expect(settled.map((entry) => entry.status)).toEqual(['rejected', 'rejected']);
+
+    fail = false;
+    const again = [app.jira.description('PROJ-149'), app.jira.description('PROJ-149')];
+    expect(getIssueDescription).toHaveBeenCalledTimes(2);
+    release('Mô tả');
+    expect(await Promise.all(again)).toEqual(['Mô tả', 'Mô tả']);
+  });
+
   it('rejects a sign-in callback that it did not start', async () => {
     const app = await start();
     const bad = await app.server.inject({
@@ -540,5 +671,13 @@ describe('JiraService', () => {
     const synced = app.sync.list().find((source) => source.id === 'jira');
     expect(app.clock.now().getTime() - new Date(synced?.lastSyncAt ?? 0).getTime()).toBe(120_000);
     expect(await app.jira.refresh()).toEqual(issues);
+  });
+
+  it('stamps a sync with the time of the clock', async () => {
+    const jiraSource: JiraSource = { listMyIssues: async () => [] };
+    const app = await start({ demo: true, jiraSource });
+    await app.jira.refresh();
+    const synced = app.sync.list().find((source) => source.id === 'jira');
+    expect(synced?.lastSyncAt).toBe(app.clock.now().toISOString());
   });
 });

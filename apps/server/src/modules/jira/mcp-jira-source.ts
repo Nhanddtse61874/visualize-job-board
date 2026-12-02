@@ -82,7 +82,7 @@ export class AtlassianMcpJiraSource implements JiraSource {
       // Keys were validated by parseIssues, so they are safe to place into JQL.
       const children = await this.search(
         connected,
-        `parent in (${parents.slice(0, MAX_PARENTS).join(', ')}) ORDER BY key ASC`,
+        `parent in (${parents.slice(0, MAX_PARENTS).join(', ')}) AND issuetype in subTaskIssueTypes() ORDER BY key ASC`,
         false,
         MAX_RESULTS,
       );
@@ -152,6 +152,7 @@ export class AtlassianMcpJiraSource implements JiraSource {
     const args: Record<string, unknown> = { jql };
     if (accepts.has('cloudId') && site.cloudId) args.cloudId = site.cloudId;
     if (accepts.has('fields')) args.fields = FIELDS;
+    if (offersFullView(search.inputSchema.properties)) args.view = 'full';
     if (accepts.has('maxResults')) args.maxResults = limit;
     else if (accepts.has('limit')) args.limit = limit;
     return parseIssues(parseJson(await session.callTool(SEARCH_TOOL, args)), site.url, mine);
@@ -168,6 +169,18 @@ export class AtlassianMcpJiraSource implements JiraSource {
     if (!site) throw new JiraSourceError('error', 'Tài khoản Atlassian không thấy site Jira nào');
     return site;
   }
+}
+
+/**
+ * Whether the search tool offers the 'full' view. Atlassian MCP v2 trims results to 'compact' by
+ * default, which drops `parent` (and the resolution date) even when they are asked for in `fields`
+ * (observed 01/12/2026); 'full' returns exactly the fields asked for.
+ */
+function offersFullView(properties: Record<string, unknown> | undefined): boolean {
+  const view = properties?.view;
+  if (typeof view !== 'object' || view === null) return false;
+  const values = (view as { enum?: unknown }).enum;
+  return !Array.isArray(values) || values.includes('full');
 }
 
 /**

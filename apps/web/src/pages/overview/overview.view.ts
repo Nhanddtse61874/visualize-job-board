@@ -211,10 +211,13 @@ export function assignLabelOf(status: WorkStatus, title: string): string {
 
 function buildJira(data: Overview, actions: OverviewActions) {
   return data.jira.columns.map((column) => {
-    const subCount = column.tickets.reduce((sum, ticket) => sum + ticket.subtasks.length, 0);
+    // A sub-task whose parent is not on the board is a card of its own, but still counts as a sub-task.
+    const orphans = column.tickets.filter((ticket) => ticket.type === 'Sub-task').length;
+    const subCount = orphans + column.tickets.reduce((sum, ticket) => sum + ticket.subtasks.length, 0);
+    const ticketCount = column.tickets.length - orphans;
     return {
       name: column.name,
-      count: subCount ? `${column.tickets.length} · ${subCount} sub` : String(column.tickets.length),
+      count: subCount ? `${ticketCount} · ${subCount} sub` : String(ticketCount),
       cards: column.tickets.map((ticket) => {
         const s = ticket.status;
         const done = ticket.subtasks.filter((sub) => sub.status === 'done').length;

@@ -1,6 +1,6 @@
 # Spec: Dev Cockpit · `sessions` + `agent-runs` — V1
 
-Màn hình "Agent & phase": các lần chạy của plugin AIDD theo team và của bốn agent của dashboard. Dashboard chỉ hiển thị, cộng hai thao tác: "Mở session" và nhắn cho agent của phase đang chọn.
+Màn hình "Agent & phase": các lần chạy của plugin AIDD theo team và của bốn agent của dashboard. Dashboard chỉ hiển thị, cộng ba thao tác: "Mở session", nhắn cho agent của phase đang chọn và "Duyệt kết quả" của phase cuối.
 
 ## Phạm vi chức năng
 
@@ -14,7 +14,7 @@ Màn hình "Agent & phase": các lần chạy của plugin AIDD theo team và c�
 
 ### `agent-runs`
 
-- **Danh sách lần chạy:** ticket cha gom các sub-task, mỗi sub-task là một lần chạy; lần chạy của Supervisor / Scribe / Planner / Assistant lấy từ sổ `own-runs`. Tìm kiếm, lọc ngày, khoảng nhanh và phân trang làm ở trình duyệt như trong design.
+- **Danh sách lần chạy:** ticket cha gom các sub-task, mỗi sub-task là một lần chạy; lần chạy của Supervisor / Scribe / Planner / Assistant lấy từ sổ `own-runs`. Tìm kiếm, lọc ngày, khoảng nhanh, sắp xếp ("Mới nhất trước" mặc định / "Cũ nhất trước") và phân trang làm ở trình duyệt như trong design.
 - **Lần chạy đang chọn:** đồ thị phase (node, cạnh bàn giao, vòng trả về, START / END), thẻ bàn giao và nút "Mở session để xác nhận", dòng thời gian bàn giao, bảng session (chỉ số, tab Chat / Bàn giao / Thông tin).
 - **Cho module sau dùng** (chưa làm phần hiển thị): số phase đang chạy (đã nối vào thanh điều hướng), thẻ "Phase đang chạy" (`active`) và trạng thái agent theo ticket (`tickets`) trong `GET /api/agent-runs`, sự kiện `agent-runs.notice` (phase xong / chờ bạn xác nhận / phase lỗi).
 
@@ -30,6 +30,15 @@ Màn hình "Agent & phase": các lần chạy của plugin AIDD theo team và c�
 - **Session phải có transcript mới mở hay nhắn được:** Claude Code tiếp tục session từ file transcript. Không có file thì "Mở session" và "Nhắn cho agent" báo "Claude Code không lưu cuộc hội thoại của session này nên không tiếp tục được", không mở terminal, không gọi SDK.
 - **Server bỏ dấu vết của session Claude Code đã bật nó:** server bật từ trong một session Claude Code sẽ thừa hưởng `CLAUDECODE`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_CHILD_SESSION`… Khi đó mọi `claude` tương tác mà server mở ra chạy như session con và không ghi transcript. Đã tái hiện ngày 30/11/2026 với Claude Code 2.1.332. Lúc khởi động, server gỡ các biến này (`apps/server/src/system/host-session-env.ts`); biến do bạn tự đặt (`CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_USE_BEDROCK`…) được giữ.
 - **"Mở session để xác nhận"** chọn phase đang chờ như design, và mở luôn session đó.
+- **Quyết định "Chờ bạn duyệt" (KAN-26, 01/12/2026):** hook `Stop` chỉ nghĩa là agent trả lời xong lượt này, không phải bạn đã nhận kết quả. Chỉ áp dụng cho phase có session dừng bình thường; `running`, `failed`, `pending`, `skipped` giữ nguyên.
+  - Phase giữa (còn phase sau): "Hoàn tất" như cũ, trừ khi AIDD đang hỏi bạn trong session (A7): khi đó "Chờ bạn" và thẻ bàn giao "Chờ bạn xác nhận". Phase này không có nút "Duyệt kết quả": xác nhận ở trong session (nút "Mở session để xác nhận"), và `POST …/approve` trả 400 "AIDD đang chờ bạn xác nhận trong session, mở session để xác nhận". Phase đó vẫn chờ khi một phase khác dừng sau nó (ví dụ bạn nhắn cho Team Lead), cho tới khi phase sau của nó chạy một lượt.
+  - Phase cuối của lần chạy, session "Giao cho agent" (một phase) và Team Lead của ticket cha chưa có sub-task nào chạy: **"Chờ bạn"** cho tới khi được chấp nhận. Chấp nhận khi có một trong các điều sau: (1) bạn bấm "Duyệt kết quả" sau lần dừng gần nhất (`approvedAt >= stoppedAt`); (2) phase khác của lần chạy đã chạy một lượt sau lần dừng đó (đang chạy, bắt đầu hoặc dừng sau), hay một sub-task của ticket cha (kể cả session "Giao cho agent" của sub-task) đã làm gì đó sau lần dừng của Team Lead; chỉ mở lại session để xem (`claude --resume`) thì không tính; (3) bạn đóng session: `SessionEnd` với lý do `prompt_input_exit`, `logout` hoặc `clear` (lý do lưu ở `sessions.end_reason`, migration `0091_session_end_reason`); `SessionEnd` lý do `other` hay không có lý do, như khi "Nhắn cho agent" chạy session không giao diện rồi thoát, không tính; (4) PR của ticket đã merge hoặc ticket Done trên Jira; (5) phase dừng trước mốc `agent-runs.reviews-since` (KV, ghi một lần lúc server khởi động lần đầu sau khi cập nhật), nên lịch sử không đổi.
+  - "Duyệt kết quả" áp dụng cho phase cần duyệt: phase dừng sau cùng (không nhất thiết là phase cuối theo thứ tự: sau khi QA trả việc về Develop thì là Develop). Lần chạy "Chờ bạn" tới khi bạn duyệt. Chỉ phase chờ AIDD xác nhận bàn giao bị từ chối (400).
+  - "Nhắn cho agent" tự mở một lượt: session "Đang chạy" khi gửi và có lần dừng mới khi agent trả lời, nên kết quả mới lại chờ bạn duyệt, kể cả khi hook của lượt đó không tới dashboard.
+  - "Duyệt kết quả" chỉ là một dấu trên dashboard: bảng `phase_reviews(subject, approved_at)` (migration `0090_phase_reviews`), `POST /api/agent-runs/:runId/phases/:phase/approve`. Không ghi file, không nhắn vào session, không đổi Jira hay GitHub. Cần sửa thì nhắn cho agent bằng ô có sẵn: session chạy lại, dừng lần sau thì lại "Chờ bạn".
+  - Bốn agent của dashboard: "Hoàn tất" khi trả lời xong, trừ lần chạy có đề xuất đang chờ bạn (KAN-29): lần chạy PLAN khi đề xuất của Planner còn "Chờ bạn duyệt" (END "Chờ bạn duyệt"; áp dụng thì END "Bạn đã duyệt · plan vN", bỏ thì "Bạn đã bỏ đề xuất"), lần chạy GRADE khi còn đề xuất điểm chưa xử lý. Chúng "Chờ bạn" (`own_runs.status = 'waiting'`), được duyệt ở Việc cá nhân hoặc Grade, không có nút "Duyệt kết quả" ở đây (panel ghi "Đề xuất của agent đang chờ bạn duyệt ở …"), và thành "Hoàn tất" khi đề xuất được áp dụng, bỏ, thay bằng lần chạy mới hoặc xử lý hết.
+  - Lần chạy đã có phase "Hoàn tất" nhưng phase sau chưa chạy (ví dụ session Design đã đóng) mang nhãn "<Agent> · hoàn tất" thay cho "Chưa bắt đầu" (KAN-29).
+  - Mọi nơi đọc trạng thái phase theo: KPI "Chờ bạn xác nhận" đếm phase `waiting`, "Phase đang chạy" và "Cần bạn xử lý" của Tổng quan (mục "Xem kết quả"), thẻ Jira, màn Jira, thông báo "Agent xong, chờ bạn duyệt", nhân vật Chibi vẫy tay.
 - **Chế độ demo:** 12 lần chạy AIDD của design cộng 5 lần chạy của dashboard, chat mẫu, "Token hôm nay 2.41M", "Chi phí hôm nay $15.52". Không đọc `~/.claude`, không nhận hook, không gọi Claude, không mở terminal.
 - **Chưa có lần chạy nào:** chỉ hiện dòng "Không có lần chạy nào khớp bộ lọc."; các mục của lần chạy đang chọn không hiện.
 
@@ -42,14 +51,16 @@ Màn hình "Agent & phase": các lần chạy của plugin AIDD theo team và c�
 
 ## Success Criteria
 
-1. Chế độ demo: màn hình giống design — 17 lần chạy, 3 phase đang chạy, 1 chờ xác nhận, 1 lỗi; chọn lần chạy, mở/gập ticket cha, chọn node, đổi tab, tìm, lọc ngày, phân trang, gửi tin nhắn đều chạy.
+1. Chế độ demo: màn hình giống design — 18 lần chạy, 3 phase đang chạy, 3 chờ bạn (1 chờ xác nhận bàn giao, 1 chờ duyệt kết quả, 1 đề xuất PLAN), 1 lỗi; chọn lần chạy, mở/gập ticket cha, chọn node, đổi tab, tìm, lọc ngày, phân trang, gửi tin nhắn, duyệt kết quả đều chạy.
 2. Gửi sự kiện hook tới `/hooks/claude` thì session xuất hiện ngay, không cần tải lại.
 3. Hook có dữ liệu sai dạng bị từ chối; đường dẫn ngoài thư mục của Claude không bao giờ được đọc.
 4. Cài rồi gỡ hook trả file settings về như cũ.
 5. Tắt "Claude Code hooks", "Đọc transcript session" hoặc "Plugin AIDD" thì phần tương ứng ngừng.
+6. Session dừng thì hiện "Chờ bạn"; duyệt thì "Hoàn tất"; agent chạy lại rồi dừng thì lại "Chờ bạn"; phase dừng trước khi cập nhật vẫn "Hoàn tất".
 
 ## Để sau
 
+- Ghi dấu duyệt cho plugin AIDD đọc, khi có quy ước của plugin thật.
 - Thay các giả định bằng quy ước của plugin AIDD thật (tên session, file bàn giao, trạng thái chờ xác nhận / lỗi / bỏ qua, số lượt chạy lại).
 - Phase chạy dưới dạng subagent trong một session (hiện mỗi phase là một session riêng).
 - Màn hình Tổng quan và thông báo dùng `active`, `tickets`, `agent-runs.notice`.

@@ -2,10 +2,12 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { paginate } from '../lib/paginate';
+import { pageInfo, paginate } from '../lib/paginate';
+import { DATE_ORDER_OPTIONS } from '../lib/sort';
 import { DateRangeFilter, type QuickRange } from './DateRangeFilter';
 import { JumpNav } from './JumpNav';
 import { PagerButtons } from './Pager';
+import { SortSelect } from './SortSelect';
 import { StatusPill } from './Status';
 import { Tabs } from './Tabs';
 import { Toggle } from './Toggle';
@@ -27,6 +29,57 @@ describe('paginate', () => {
     expect(paginate(12, -1, 5).page).toBe(0);
     expect(paginate(5, 0, 5).show).toBe(false);
     expect(paginate(0, 0, 5)).toMatchObject({ pages: 1, info: 'Hiển thị 0–0 / 0', show: false });
+  });
+});
+
+describe('pageInfo', () => {
+  it('describes a page cut by someone else', () => {
+    expect(pageInfo({ page: 3, pages: 4, start: 21, end: 29 }, 29)).toMatchObject({
+      show: true,
+      info: 'Hiển thị 22–29 / 29',
+    });
+    expect(pageInfo({ page: 0, pages: 1, start: 0, end: 0 }, 0)).toMatchObject({
+      show: false,
+      info: 'Hiển thị 0–0 / 0',
+    });
+  });
+});
+
+describe('SortSelect', () => {
+  it('shows the choices under "Sắp xếp" and reports the picked value', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const { rerender } = render(<SortSelect value="desc" options={DATE_ORDER_OPTIONS} onChange={onChange} />);
+    const select = screen.getByLabelText(/Sắp xếp/);
+    expect(select).toHaveValue('desc');
+    expect(
+      within(select)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Mới nhất trước', 'Cũ nhất trước']);
+    expect(select).toHaveStyle({ height: '32px' });
+    await user.selectOptions(select, 'asc');
+    expect(onChange).toHaveBeenCalledWith('asc');
+    rerender(<SortSelect value="desc" options={DATE_ORDER_OPTIONS} onChange={onChange} size="regular" />);
+    expect(screen.getByLabelText(/Sắp xếp/)).toHaveStyle({ height: '36px' });
+  });
+});
+
+describe('SortSelect names', () => {
+  it('can carry a distinct accessible name that still contains the visible text', () => {
+    render(
+      <>
+        <SortSelect ariaLabel="Sắp xếp task" value="desc" options={DATE_ORDER_OPTIONS} onChange={vi.fn()} />
+        <SortSelect
+          ariaLabel="Sắp xếp nhật ký"
+          value="desc"
+          options={DATE_ORDER_OPTIONS}
+          onChange={vi.fn()}
+        />
+      </>,
+    );
+    expect(screen.getByRole('combobox', { name: 'Sắp xếp task' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Sắp xếp nhật ký' })).toBeInTheDocument();
   });
 });
 

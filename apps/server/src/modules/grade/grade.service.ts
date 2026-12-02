@@ -1,14 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import {
+  CriteriaEditError,
+  criteriaLoss,
+  GRADE_CRITERIA_CHANGED,
+  GRADE_CRITERIA_CHANGED_MESSAGE,
+  GRADE_CRITERIA_LOSS_CHANGED,
   GRADE_TAB_IDS,
+  criteriaEditProblems,
   gradeReqKey,
+  planCriteriaChange,
   parsePeriod,
   periodOf,
   previousPeriod,
   slugify,
   toIsoDate,
   type GradeCriteria,
+  type GradeCriteriaEdit,
   type GradeEvidence,
   type GradeExtractItem,
   type GradeMember,
@@ -28,7 +36,7 @@ import type { EventBus } from '../../realtime/event-bus.js';
 import type { LogsService } from '../logs/logs.service.js';
 import { AgentDisabledError, type AgentRunner } from '../own-agents/agent-runner.js';
 import type { OwnRunsService } from '../own-agents/own-runs.service.js';
-import type { LoadedCriteria } from './grade.criteria.js';
+import { parseStoredCriteria, readCriteriaFile, type LoadedCriteria } from './grade.criteria.js';
 import {
   CLASSIFY_INBOX_SYSTEM,
   DISCUSS_SYSTEM,
@@ -50,6 +58,7 @@ import {
   type EvaluateOutput,
 } from './grade.jobs.js';
 import type { GradeRepo, MemberRow, StepInput } from './grade.repo.js';
+import { STATUS_LABELS, renderGradeReport } from './grade.report.js';
 import { GradeSourceReader, describeFile, isTextFile, parsePlan } from './grade.sources.js';
 
 /** Id of the user's own member ("Tôi"), the only one with the full evaluation. */
@@ -60,12 +69,15 @@ const INBOX_TEXT_EXTENSIONS = new Set(['.md', '.txt', '.vtt', '.csv', '.json']);
 const THREAD_NOTE_STEM = 'trao-doi-voi-agent';
 const NO_DESCRIPTION_REPLY =
   'Bạn chưa mô tả hoạt động nào, mình chưa map được. Hãy trả lời trước rồi yêu cầu lại.';
-const STATUS_LABELS = { met: 'Đạt', weak: 'Chưa đủ evidence', unmet: 'Chưa đạt' } as const;
+const CRITERIA_KEY = 'criteria';
+const REPORT_TEMPLATE_KEY = 'report_template';
 
 export class GradeError extends Error {
   constructor(
     message: string,
-    readonly statusCode: 400 | 404,
+    readonly statusCode: 400 | 404 | 409,
+    /** Code in the error body, for the refusals a client acts on; otherwise the usual one of the status. */
+    readonly apiCode?: string,
   ) {
     super(message);
   }
@@ -79,8 +91,8 @@ export interface DemoSource extends GradeSource {
 }
 
 export interface GradeOptions {
-  /** Loads the criteria (from `grade-criteria.json`, or the sample). */
-  criteria: () => LoadedCriteria;
+  /** Saves a report into the exports folder and returns the path to show. */
+  exports: { save(name: string, content: string): string };
   /** Folder the agents may read; undefined gives them no file tools (demo mode). */
   logsDir: () => string | undefined;
   /** How long "Chạy đánh giá" stays in its running state before the agent answers (demo mode). */
@@ -93,6 +105,11 @@ interface TopicInfo {
 }
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const noteLines = (text: string): string[] =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
 const ddmm = (isoDate: string): string => `${isoDate.slice(8, 10)}/${isoDate.slice(5, 7)}`;
 
 /** `dd/mm` from the date in a log file name; empty when the name has none. */
@@ -133,10 +150,25 @@ export class GradeService {
     this.sources = new GradeSourceReader(logs);
   }
 
+  /** The criteria the user saved, or the sample until there are some. */
+  private loaded(): LoadedCriteria {
+    return parseStoredCriteria(this.repo.config(CRITERIA_KEY));
+  }
+
+  /**
+   * Older versions kept the criteria in `<home>/grade-criteria.json`. Takes them into the database once,
+   * when it holds none; the file stays where it is and is never read again.
+   */
+  importCriteriaFile(home: string): void {
+    if (this.repo.config(CRITERIA_KEY) !== null) return;
+    const criteria = readCriteriaFile(home);
+    if (criteria) this.repo.importCriteria(criteria, this.clock.now().toISOString());
+  }
+
   /** The first start creates the user's own member. */
   ensureDefaults(): void {
     if (this.repo.members().length > 0) return;
-    const { criteria } = this.options.criteria();
+    const { criteria } = this.loaded();
     this.repo.insertMember({
       id: ME_ID,
       name: 'Tôi',
@@ -145,6 +177,16 @@ export class GradeService {
       full: true,
       color: ME_COLOR,
     });
+  }
+
+  /**
+   * Score proposals that were already open when runs began to wait for the user: the run that holds them
+   * (the newest finished evaluation) waits too, so accepting or dropping the last one settles it.
+   */
+  restoreWaitingRun(): void {
+    if (Object.keys(this.repo.proposals(ME_ID)).length === 0) return;
+    const runId = this.repo.latestOwnRunId(ME_ID);
+    if (runId) this.ownRuns.holdForUser(runId);
   }
 
   /** Work that was in progress when the server stopped can never finish. */
@@ -171,7 +213,7 @@ export class GradeService {
 
   state(): GradeState {
     const { period, previous } = this.periods();
-    const { criteria, isSample } = this.options.criteria();
+    const { criteria, isSample } = this.loaded();
     const scores = this.repo.scores();
     const oneOnOnes = this.repo.oneOnOnes();
     const extracts = this.repo.extracts();
@@ -197,6 +239,8 @@ export class GradeService {
       previousPeriod: previous,
       criteria,
       criteriaIsSample: isSample,
+      criteriaRev: this.repo.criteriaRev(),
+      criteriaUsage: this.repo.criteriaUsage(criteria),
       members,
       evaluation: {
         running: runs.some((run) => run.status === 'running'),
@@ -206,7 +250,9 @@ export class GradeService {
         proposals: this.repo.proposals(ME_ID),
         threads: this.repo.threads(ME_ID, period.id),
         notes: this.repo.notes(ME_ID),
+        reqNotes: this.repo.reqNotes(ME_ID),
       },
+      report: { template: this.repo.config(REPORT_TEMPLATE_KEY) },
       classifying: this.classifying,
       links: { [period.id]: this.repo.actions(period.id), [previous.id]: this.repo.actions(previous.id) },
     };
@@ -219,7 +265,45 @@ export class GradeService {
     return state;
   }
 
-  private topics(criteria: GradeCriteria = this.options.criteria().criteria): Map<string, TopicInfo> {
+  /**
+   * The scores the agent proposes: its answer is checked against the criteria, and the current scores are
+   * read again because the user may have changed them while the agent worked.
+   */
+  private proposalsOf(
+    output: EvaluateOutput,
+    criteria: GradeCriteria,
+    window: string[],
+  ): Record<string, GradeProposal> {
+    const allowed = requirementKeys(criteria, window);
+    const topics = this.topics(criteria);
+    const current = this.repo.scores()[ME_ID] ?? {};
+    const proposals: Record<string, GradeProposal> = {};
+    for (const entry of output.topics) {
+      if (!allowed.has(entry.topicId) || !topics.has(entry.topicId)) continue;
+      if (entry.score !== null && entry.score !== (current[entry.topicId]?.cur ?? null)) {
+        proposals[entry.topicId] = {
+          score: entry.score,
+          conf: `${entry.confidence}%`,
+          reason: entry.reason,
+        };
+      }
+    }
+    return proposals;
+  }
+
+  /** Once no proposal is left, no run waits for the user any more. */
+  private settleAnsweredRuns(): void {
+    if (Object.keys(this.repo.proposals(ME_ID)).length === 0) this.settleGradeRuns();
+  }
+
+  /** The runs whose score proposals still wait for the user; `except` is the run that holds the current ones. */
+  private settleGradeRuns(except?: string): void {
+    const waiting = this.ownRuns.waiting('grade').filter((run) => run.id !== except);
+    for (const run of waiting) this.ownRuns.settle(run.id);
+    if (except && Object.keys(this.repo.proposals(ME_ID)).length === 0) this.ownRuns.settle(except);
+  }
+
+  private topics(criteria: GradeCriteria = this.loaded().criteria): Map<string, TopicInfo> {
     const out = new Map<string, TopicInfo>();
     for (const tab of GRADE_TAB_IDS)
       for (const topic of criteria.tabs[tab].topics) out.set(topic.id, { tab, topic });
@@ -248,7 +332,7 @@ export class GradeService {
   // ---- members, scores, notes --------------------------------------------------------------
 
   addMember(input: { name: string; track: string; level: string }): GradeState {
-    const { criteria } = this.options.criteria();
+    const { criteria } = this.loaded();
     if (!criteria.tracks.includes(input.track)) throw new GradeError('Track không hợp lệ', 400);
     if (!criteria.levels.includes(input.level)) throw new GradeError('Level không hợp lệ', 400);
     const members = this.repo.members();
@@ -268,7 +352,7 @@ export class GradeService {
   /** Changes the track or level of a member. The design has no control for it; the API does. */
   updateMember(id: string, change: { track?: string; level?: string }): GradeState {
     this.memberOrThrow(id);
-    const { criteria } = this.options.criteria();
+    const { criteria } = this.loaded();
     if (change.track !== undefined && !criteria.tracks.includes(change.track))
       throw new GradeError('Track không hợp lệ', 400);
     if (change.level !== undefined && !criteria.levels.includes(change.level))
@@ -279,7 +363,7 @@ export class GradeService {
 
   setWindow(id: string, levels: string[]): GradeState {
     this.memberOrThrow(id);
-    const { criteria } = this.options.criteria();
+    const { criteria } = this.loaded();
     if (levels.some((level) => !criteria.levels.includes(level)))
       throw new GradeError('Level không hợp lệ', 400);
     this.repo.setWindow(
@@ -300,6 +384,102 @@ export class GradeService {
     this.topicOrThrow(topicId);
     this.repo.setNote(ME_ID, topicId, text);
     return this.changed();
+  }
+
+  /** The user's note on one requirement; an empty text removes it. */
+  setReqNote(key: string, text: string): GradeState {
+    this.requirement(key);
+    if (text.trim() === '') this.repo.deleteReqNote(ME_ID, key);
+    else this.repo.setReqNote(ME_ID, key, text, 'me', this.clock.now().toISOString());
+    return this.changed();
+  }
+
+  // ---- criteria and report -----------------------------------------------------------------
+
+  /**
+   * Saves the criteria of the editor. Scores, notes, results and discussions follow the requirements,
+   * topics, levels and tracks that stay (see `planCriteriaChange`) and go with those that are removed.
+   * Refused while an agent works with the old keys.
+   */
+  saveCriteria(input: GradeCriteriaEdit): GradeState {
+    if (input.revision !== this.repo.criteriaRev())
+      throw new GradeError(GRADE_CRITERIA_CHANGED_MESSAGE, 409, GRADE_CRITERIA_CHANGED);
+    if (this.repo.hasRunningRun())
+      throw new GradeError('Đang chạy đánh giá. Lưu bộ tiêu chí sau khi lần đánh giá xong.', 400);
+    if (this.repo.hasPendingThread())
+      throw new GradeError(
+        'Agent đang trả lời một trao đổi. Lưu bộ tiêu chí sau khi agent trả lời xong.',
+        400,
+      );
+    const saved = this.loaded().criteria;
+    const problems = criteriaEditProblems(input, this.repo.members(), saved);
+    if (problems[0] !== undefined) throw new GradeError(problems[0], 400);
+    let change;
+    try {
+      change = planCriteriaChange(saved, input);
+    } catch (error) {
+      if (error instanceof CriteriaEditError) throw new GradeError(error.message, 400);
+      throw error;
+    }
+    // Whatever holds data and would go must be what the user was shown: the data may have changed since.
+    const loss = criteriaLoss(change, this.repo.criteriaUsage(saved));
+    const accepted = {
+      requirements: new Set(input.accepted.requirements),
+      topics: new Set(input.accepted.topics),
+    };
+    const unseen =
+      loss.requirements.filter((key) => !accepted.requirements.has(key)).length +
+      loss.topics.filter((id) => !accepted.topics.has(id)).length;
+    if (unseen > 0)
+      throw new GradeError(
+        `Dữ liệu sẽ bị bỏ khác với cảnh báo bạn đã xem (${loss.requirements.length} yêu cầu và ${loss.topics.length} topic có dữ liệu). Xem lại cảnh báo rồi lưu tiếp`,
+        409,
+        GRADE_CRITERIA_LOSS_CHANGED,
+      );
+    this.repo.applyCriteriaChange(saved, change, this.clock.now().toISOString());
+    // A proposal for a topic that is gone leaves nothing for its run to wait for.
+    this.settleAnsweredRuns();
+    return this.changed();
+  }
+
+  /** The template of "Xuất báo cáo"; an empty text removes it. */
+  setReportTemplate(text: string): GradeState {
+    this.repo.setConfig(
+      REPORT_TEMPLATE_KEY,
+      text.trim() === '' ? null : text,
+      this.clock.now().toISOString(),
+    );
+    return this.changed();
+  }
+
+  /** "Xuất báo cáo": fills the template with the user's data of the current period and saves it as an `.md` file. */
+  exportReport(): { path: string } {
+    const template = this.repo.config(REPORT_TEMPLATE_KEY);
+    if (template === null)
+      throw new GradeError('Chưa có template báo cáo. Thêm template ở Module & cài đặt › Grade roles.', 400);
+    const { period } = this.periods();
+    const me = this.memberOrThrow(ME_ID);
+    const { criteria } = this.loaded();
+    const lastDone = this.repo
+      .runs(ME_ID, period.id)
+      .filter((run) => run.status === 'done')
+      .at(-1);
+    const now = this.clock.now();
+    const content = renderGradeReport(template, {
+      period,
+      today: toIsoDate(now),
+      member: { name: me.name, track: me.track, level: me.level },
+      window: this.windowOf(me, criteria),
+      criteria,
+      scores: this.repo.scores()[ME_ID] ?? {},
+      results: this.repo.results(ME_ID, period.id),
+      topicNotes: this.repo.notes(ME_ID),
+      reqNotes: this.repo.reqNotes(ME_ID),
+      lastRun: lastDone?.finishedAt ? { number: lastDone.number, finishedAt: lastDone.finishedAt } : null,
+    });
+    const stamp = toIsoDate(now).replaceAll('-', '');
+    const name = `grade_report_${period.id}_${slugify(me.name) || 'toi'}_${stamp}.md`;
+    return { path: this.options.exports.save(name, content) };
   }
 
   // ---- evaluation --------------------------------------------------------------------------
@@ -337,9 +517,15 @@ export class GradeService {
   }
 
   private async runEvaluation(id: string, me: MemberRow, period: Period, number: number): Promise<void> {
-    const { criteria } = this.options.criteria();
+    const { criteria } = this.loaded();
     const window = this.windowOf(me, criteria);
     const scores = this.repo.scores()[ME_ID] ?? {};
+    // Only what the user wrote: the agent's own mapped notes are not fed back as the user's words.
+    const reqNoteTexts = Object.fromEntries(
+      Object.entries(this.repo.reqNotes(ME_ID))
+        .filter(([, note]) => note.by === 'me')
+        .map(([key, note]) => [key, note.text]),
+    );
     if (this.options.evaluateDelayMs) await sleep(this.options.evaluateDelayMs);
     const { output, run } = await this.agents.run({
       agent: 'supervisor',
@@ -354,37 +540,34 @@ export class GradeService {
         window,
         criteria,
         scores,
-        notes: this.repo.notes(ME_ID),
+        notes: { topics: this.repo.notes(ME_ID), requirements: reqNoteTexts },
       }),
       schema: evaluateSchema,
       readFrom: this.options.logsDir(),
+      // Score proposals wait for the user's "Chấp nhận"; the run waits with them.
+      awaitsUser: (answer) => Object.keys(this.proposalsOf(answer, criteria, window)).length > 0,
     });
 
     const known = this.sources.known();
     const allowed = requirementKeys(criteria, window);
     const topics = this.topics(criteria);
     const results: Record<string, GradeReqResult> = {};
-    const proposals: Record<string, GradeProposal> = {};
-    // The agent's answer is checked against the criteria; current scores are read again because
-    // the user may have changed them while the agent worked.
-    const current = this.repo.scores()[ME_ID] ?? {};
+    const mapped: Record<string, string[]> = {};
+    const proposals = this.proposalsOf(output, criteria, window);
     for (const entry of output.topics) {
       const keys = allowed.get(entry.topicId);
       if (!keys || !topics.has(entry.topicId)) continue;
       for (const requirement of entry.requirements) {
         if (!keys.includes(requirement.key) || results[requirement.key]) continue;
         results[requirement.key] = this.checkedResult(requirement, known);
-      }
-      if (entry.score !== null && entry.score !== (current[entry.topicId]?.cur ?? null)) {
-        proposals[entry.topicId] = {
-          score: entry.score,
-          conf: `${entry.confidence}%`,
-          reason: entry.reason,
-        };
+        if (requirement.note !== undefined) mapped[requirement.key] = requirement.note;
       }
     }
     for (const [key, result] of Object.entries(results)) this.repo.setResult(ME_ID, period.id, key, result);
+    this.mapRequirementNotes(mapped, this.clock.now().toISOString());
     this.repo.replaceProposals(ME_ID, proposals);
+    // The new proposals replace the old ones: an earlier run no longer waits for anything.
+    this.settleGradeRuns(run.id);
 
     const now = this.clock.now();
     const file = this.logs.write({
@@ -400,6 +583,24 @@ export class GradeService {
       ownRunId: run.id,
       file: file.name,
     });
+  }
+
+  /**
+   * The Supervisor's refined points of the notes, per requirement. The notes are read again because the user
+   * may have typed while the agent worked; a note the user wrote is never replaced. No `note` in the answer
+   * leaves the agent's earlier note as it is; an empty list removes it.
+   */
+  private mapRequirementNotes(mapped: Record<string, string[]>, at: string): void {
+    const current = this.repo.reqNotes(ME_ID);
+    for (const [key, points] of Object.entries(mapped)) {
+      if (current[key]?.by === 'me') continue;
+      const lines = points
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .slice(0, 6);
+      if (lines.length > 0) this.repo.setReqNote(ME_ID, key, lines.join('\n'), 'agent', at);
+      else if (current[key]) this.repo.deleteReqNote(ME_ID, key);
+    }
   }
 
   /** Keeps only evidence that names an existing log file; a claim left without evidence is not kept. */
@@ -435,6 +636,8 @@ export class GradeService {
     proposals: Record<string, GradeProposal>,
   ): string {
     const scores = this.repo.scores()[ME_ID] ?? {};
+    const topicNotes = this.repo.notes(ME_ID);
+    const reqNotes = this.repo.reqNotes(ME_ID);
     const lines = [`# Đánh giá grade roles ${period.id} · lần #${number}`, ''];
     for (const tab of GRADE_TAB_IDS) {
       lines.push(`## ${criteria.tabs[tab].name}`, '');
@@ -447,13 +650,17 @@ export class GradeService {
           lines.push(
             `- Agent đề xuất: ${proposal.score}/5 · độ tin cậy ${proposal.conf} · ${proposal.reason}`,
           );
+        const topicNote = topicNotes[topic.id];
+        if (topicNote) lines.push(`- Note chung: ${noteLines(topicNote).join(' / ')}`);
         for (const level of criteria.tabs[tab].levels) {
           (topic.req[level] ?? []).forEach((text, i) => {
-            const result = results[gradeReqKey(topic.id, level, i)];
+            const key = gradeReqKey(topic.id, level, i);
+            const result = results[key];
             if (!result) return;
             lines.push(`- [${level}] ${text}: ${STATUS_LABELS[result.status]}`);
             for (const line of result.summary) lines.push(`  - ${line}`);
             for (const item of result.evidence) lines.push(`  - Evidence: ${item.file} · “${item.quote}”`);
+            for (const line of noteLines(reqNotes[key]?.text ?? '')) lines.push(`  - Note: ${line}`);
           });
         }
         lines.push('');
@@ -467,11 +674,13 @@ export class GradeService {
     if (!proposal) throw new GradeError('Không còn đề xuất này', 404);
     this.repo.setScore(ME_ID, topicId, { cur: proposal.score });
     this.repo.removeProposal(ME_ID, topicId);
+    this.settleAnsweredRuns();
     return this.changed();
   }
 
   dismissProposal(topicId: string): GradeState {
     this.repo.removeProposal(ME_ID, topicId);
+    this.settleAnsweredRuns();
     return this.changed();
   }
 
@@ -479,6 +688,7 @@ export class GradeService {
     for (const [topicId, proposal] of Object.entries(this.repo.proposals(ME_ID)))
       this.repo.setScore(ME_ID, topicId, { cur: proposal.score });
     this.repo.replaceProposals(ME_ID, {});
+    this.settleAnsweredRuns();
     return this.changed();
   }
 

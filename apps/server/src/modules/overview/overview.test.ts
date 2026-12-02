@@ -9,12 +9,12 @@ import { makeTempHome } from '../../test/temp-home.js';
 const temp = makeTempHome();
 const apps: App[] = [];
 
-async function start(options: { demo?: boolean; home?: string; picked?: string | null } = {}) {
+async function start(options: { demo?: boolean; home?: string } = {}) {
   const llm = new DemoLlmClient();
   const launcher = { launch: vi.fn(async () => undefined) };
   const app = await createApp({
     config: { port: 4000, home: options.home ?? temp.create(), demo: options.demo ?? false },
-    system: { pickFolder: async () => options.picked ?? null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     openUrl: async () => undefined,
     prSource: { list: async () => [] },
     jiraSource: { listMyIssues: async () => [] },
@@ -61,7 +61,8 @@ describe('demo mode', () => {
       jiraDueToday: 2,
       meetingsToday: 4,
       nextMeeting: 'Sprint Review 10:30',
-      runningPhases: 3,
+      runningPhases: 4,
+      // Only PROJ-147 waits for AIDD's handoff; PROJ-151 waits for a review.
       waitingConfirm: 1,
       personalTasks: 7,
       groups: 3,
@@ -70,7 +71,7 @@ describe('demo mode', () => {
       doneByAgent: 3,
       doneByYou: 4,
     });
-    expect(overview.phases).toHaveLength(4);
+    expect(overview.phases).toHaveLength(5);
     expect(overview.unread).toBe(4);
     expect(overview.prs).toHaveLength(5);
     expect(overview.todos).toHaveLength(6);
@@ -95,6 +96,11 @@ describe('demo mode', () => {
       ['PROJ-152', 'idle', 'Chưa chạy'],
     ]);
     expect(columns[0]?.tickets[0]).toMatchObject({ status: 'idle', text: 'Chưa chạy agent' });
+    expect(columns[0]?.tickets[2]).toMatchObject({
+      key: 'PROJ-151',
+      status: 'waiting',
+      text: 'Claude Code xong · chờ bạn duyệt',
+    });
     expect(columns[0]?.tickets[1]).toMatchObject({ status: 'failed', text: 'Claude Code · lỗi' });
   });
 
@@ -129,6 +135,7 @@ describe('demo mode', () => {
         'PROJ-147 · Design xong, chờ bạn xác nhận bàn giao → Develop',
         'Mở session',
       ],
+      ['approve', '39 phút trước', 'PROJ-151 · Claude Code xong, chờ bạn duyệt kết quả', 'Xem kết quả'],
       ['error', '12 phút trước', 'PROJ-149 · QA: 3/24 test E2E fail (timeout socket)', 'Xem session'],
       ['meet', 'sau 15 phút', 'Sprint Review lúc 10:30 trên Teams', 'Tham gia Teams'],
       ['jira', 'hôm nay', 'PROJ-150 ưu tiên cao, chưa chạy agent', 'Mở trong Jira'],
@@ -171,6 +178,50 @@ describe('real data', () => {
     });
     expect(overview.kpis).toMatchObject({ jiraOpen: 0, meetingsToday: 0, nextMeeting: null });
     expect(overview.assistant.messages).toEqual([]);
+  });
+
+  it('keeps a sub-task whose parent is not on the board as a card of its own', async () => {
+    const { app } = await start();
+    app.jira.replace(
+      [
+        issue('PROJ-3', { type: 'Story', status: 'In Progress', statusCategory: 'doing' }),
+        issue('PROJ-5', { type: 'Sub-task', parentKey: 'PROJ-3' }),
+        issue('PROJ-8', {
+          type: 'Sub-task',
+          parentKey: 'PROJ-99',
+          status: 'In Progress',
+          statusCategory: 'doing',
+        }),
+      ],
+      new Date(),
+    );
+
+    const overview = await getOverview(app);
+    expect(overview.jira.columns.flatMap((column) => column.tickets.map((ticket) => ticket.key))).toEqual([
+      'PROJ-3',
+      'PROJ-8',
+    ]);
+    const parent = overview.jira.columns.flatMap((column) => column.tickets).find((t) => t.key === 'PROJ-3');
+    expect(parent?.subtasks.map((sub) => sub.key)).toEqual(['PROJ-5']);
+    // Counted as a sub-task, not as a ticket, as on the Jira screen.
+    expect(overview.kpis).toMatchObject({ jiraOpen: 1, jiraSubtasks: 2 });
+  });
+
+  it('gives a sub-task whose parent is not on the board the state of a nested sub-task', async () => {
+    const { app } = await start();
+    app.jira.replace(
+      [
+        issue('PROJ-8', { type: 'Sub-task', parentKey: 'PROJ-99' }),
+        issue('PROJ-9', { type: 'Sub-task', parentKey: 'PROJ-99', mine: false }),
+      ],
+      new Date(),
+    );
+    const overview = await getOverview(app);
+    const cards = overview.jira.columns.flatMap((column) => column.tickets);
+    expect(cards.map((card) => [card.key, card.status, card.text])).toEqual([
+      ['PROJ-8', 'you', 'Bạn làm'],
+      ['PROJ-9', 'idle', 'Chưa chạy'],
+    ]);
   });
 
   it('derives the board, deadlines and attention from Jira alone', async () => {
@@ -342,11 +393,11 @@ describe('assistant', () => {
   it('starts a confirmed session in the repository, passing the plan as the prompt', async () => {
     const workspace = temp.create();
     mkdirSync(path.join(workspace, 'gameboard-api', '.git'), { recursive: true });
-    const { app, llm, launcher } = await start({ picked: workspace });
+    const { app, llm, launcher } = await start();
     await app.server.inject({
       method: 'POST',
       url: '/api/storage/change-folder',
-      payload: { target: 'workspace' },
+      payload: { target: 'workspace', folder: workspace },
     });
     llm.register('assistant.chat', () => dispatchAnswer(null));
     await app.assistant.ask('Giao PROJ-150 cho một agent mới').done;

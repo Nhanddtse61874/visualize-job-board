@@ -42,6 +42,8 @@ export interface SessionInfo {
   notification: SessionNotification | null;
   /** The session was closed. */
   ended: boolean;
+  /** Why it ended (`reason` of the SessionEnd hook, e.g. `prompt_input_exit`, `other`); null while open or unknown. */
+  endReason: string | null;
   /** ISO timestamps. */
   startedAt: string;
   updatedAt: string;
@@ -71,3 +73,14 @@ export interface SessionChatMessage {
 
 /** Longest message the text box of "Agent & phase" may send to a session. */
 export const SESSION_MESSAGE_MAX_LENGTH = 4000;
+
+/**
+ * `SessionEnd` reasons that mean the user closed the session themselves. Any other reason (`other` is
+ * what a headless resume by the dashboard itself reports when it exits) says nothing about the user.
+ */
+export const USER_CLOSE_REASONS: readonly string[] = ['prompt_input_exit', 'logout', 'clear'];
+
+/** The user closed the session: a real end, not the exit of a headless run. */
+export function closedByUser(session: Pick<SessionInfo, 'ended' | 'endReason'>): boolean {
+  return session.ended && session.endReason !== null && USER_CLOSE_REASONS.includes(session.endReason);
+}

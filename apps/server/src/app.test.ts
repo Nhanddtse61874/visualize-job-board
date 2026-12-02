@@ -198,7 +198,7 @@ describe('web app serving', () => {
 });
 
 describe('offline mode', () => {
-  it('uses no external source: no Claude, GitHub, Atlassian, notification, terminal or dialog', async () => {
+  it('uses no external source: no Claude, GitHub, Atlassian, notification or terminal', async () => {
     const app = await createApp({ config: { port: 0, home: temp.create(), demo: false, offline: true } });
     apps.push(app);
 
@@ -206,15 +206,6 @@ describe('offline mode', () => {
     // With their real sources these would run `gh` and open the Atlassian sign-in page.
     expect(await app.prs.refresh()).toEqual([]);
     expect(await app.jira.refresh({ interactive: true })).toEqual([]);
-    // The native folder dialog is never shown; the request ends as if the user had cancelled it.
-    const before = (await app.server.inject({ method: 'GET', url: '/api/storage' })).json();
-    const folder = await app.server.inject({
-      method: 'POST',
-      url: '/api/storage/change-folder',
-      payload: { target: 'workspace' },
-    });
-    expect(folder.statusCode).toBe(200);
-    expect(folder.json()).toEqual(before);
     // Storage and logic still work on the real data folder.
     app.overview.addTodo('Việc thử');
     expect(app.tasks.listTasks()).toHaveLength(1);

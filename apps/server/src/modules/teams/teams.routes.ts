@@ -1,8 +1,10 @@
+import { folderPathSchema } from '@dev-cockpit/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Clock } from '../../clock.js';
 import type { TeamsService } from './teams.service.js';
 
+const addSchema = z.strictObject({ folder: folderPathSchema });
 const paramsSchema = z.object({ id: z.string().min(1) });
 
 export function registerTeamsRoutes(
@@ -12,7 +14,10 @@ export function registerTeamsRoutes(
 ): void {
   app.get('/api/teams', async () => teams.list());
 
-  app.post('/api/teams', async () => (options.demo ? teams.list() : teams.add()));
+  app.post('/api/teams', async (request) => {
+    const { folder } = addSchema.parse(request.body);
+    return options.demo ? teams.list() : teams.add(folder);
+  });
 
   app.post('/api/teams/:id/rescan', async (request) => {
     const { id } = paramsSchema.parse(request.params);

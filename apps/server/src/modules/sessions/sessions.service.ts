@@ -46,6 +46,10 @@ export const sessionsMigrations: Migration[] = [
     );
     CREATE INDEX sessions_started_at ON sessions (started_at DESC)`,
   },
+  {
+    id: '0091_session_end_reason',
+    sql: 'ALTER TABLE sessions ADD COLUMN end_reason TEXT',
+  },
 ];
 
 interface SessionRow {
@@ -62,6 +66,7 @@ interface SessionRow {
   turn: SessionTurn;
   hooked: number;
   ended: number;
+  end_reason: string | null;
   notification: string | null;
   started_at: string;
   updated_at: string;
@@ -90,6 +95,7 @@ const COLUMNS = [
   'turn',
   'hooked',
   'ended',
+  'end_reason',
   'notification',
   'started_at',
   'updated_at',
@@ -215,6 +221,7 @@ export class SessionsService {
       turn: stale ? 'stopped' : row.turn,
       notification: parseNotification(row.notification),
       ended: row.ended === 1,
+      endReason: row.end_reason,
       startedAt: row.started_at,
       updatedAt: row.updated_at,
       stoppedAt: row.stopped_at ?? (stale ? row.updated_at : null),
@@ -261,6 +268,7 @@ export class SessionsService {
       turn: 'running',
       hooked: 0,
       ended: 0,
+      end_reason: null,
       notification: null,
       started_at: at,
       updated_at: at,
@@ -311,6 +319,7 @@ export class SessionsService {
       row.model = event.model ?? row.model;
       row.agent_type = event.agent_type ?? row.agent_type;
       row.ended = 0;
+      row.end_reason = null;
       if (event.source === 'resume') {
         row.resumes = JSON.stringify([...parseList(row.resumes), at].slice(-MAX_RESUMES));
       }
@@ -323,6 +332,7 @@ export class SessionsService {
       row.title = event.session_title ?? row.title;
       row.turn = 'running';
       row.ended = 0;
+      row.end_reason = null;
       row.notification = null;
       row.error = null;
     } else if (name === 'Stop' && !inSubagent) {
@@ -344,6 +354,7 @@ export class SessionsService {
       row.notification = JSON.stringify(notification);
     } else if (name === 'SessionEnd' && !inSubagent) {
       row.ended = 1;
+      row.end_reason = event.reason ?? null;
       row.notification = null;
       if (row.turn === 'running') {
         row.turn = 'stopped';
@@ -564,6 +575,38 @@ export class SessionsService {
   }
 
   /**
+   * The agent answered a message of the dashboard ("Nhắn cho agent"). That is a turn of its own, so the
+   * session stops again with a new stop time and its result asks for review again, even when the hooks of
+   * that turn never reached the dashboard. A stop a hook reported after the message was sent is kept; a
+   * message that was not delivered changes nothing.
+   */
+  private markAnswered(id: string, sentAt: string): void {
+    const row = this.row(id);
+    if (!row) return;
+    const at = this.deps.clock.now().toISOString();
+    const hooked = row.stopped_at !== null && row.stopped_at >= sentAt && row.turn === 'stopped';
+    if (!hooked) {
+      row.turn = 'stopped';
+      row.stopped_at = at;
+      // A session the user had closed is open again: the turn that was just answered is not covered by that close.
+      row.ended = 0;
+      row.end_reason = null;
+    }
+    row.updated_at = at;
+    this.save(row);
+    this.changed();
+  }
+
+  /** Runs a step after a message turn; the server may be shutting down by then, which is not worth a failure. */
+  private finishTurn(step: () => unknown): void {
+    try {
+      step();
+    } catch {
+      // Nothing left to tell.
+    }
+  }
+
+  /**
    * Sends a message into the session. The answer arrives in the background; the returned chat
    * already shows the message.
    */
@@ -578,10 +621,14 @@ export class SessionsService {
     this.requireTranscript(row);
 
     this.pending.set(id, { text: message, error: null });
+    const sentAt = this.deps.clock.now().toISOString();
     void messenger
       .send({ sessionId: row.id, cwd, text: message })
       .then(
-        () => this.pending.delete(id),
+        () => {
+          this.pending.delete(id);
+          this.finishTurn(() => this.markAnswered(id, sentAt));
+        },
         (error: unknown) => {
           const reason = error instanceof Error && error.message ? error.message : 'lỗi không rõ';
           this.pending.set(id, {

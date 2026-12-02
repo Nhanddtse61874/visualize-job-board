@@ -1,5 +1,6 @@
 import { Fragment } from 'react';
 import { DateRangeFilter } from '../../components/DateRangeFilter';
+import { SortSelect } from '../../components/SortSelect';
 import { css } from '../../lib/css';
 import type { GradeView } from './grade.view';
 
@@ -151,6 +152,80 @@ export function GradeDetailSection({ v }: { v: GradeView }) {
                               </div>
                             </>
                           )}
+                          {rq.hasNote && (
+                            <div style={css(rq.noteBoxStyle)}>
+                              <div
+                                style={css(
+                                  'display: flex; align-items: center; gap: 8px; margin-bottom: 4px',
+                                )}
+                              >
+                                <span
+                                  style={css(
+                                    'font-size: 10px; font-weight: 700; letter-spacing: 0.06em; color: #4FD1C5',
+                                  )}
+                                >
+                                  {rq.noteLabel}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={rq.editNote}
+                                  aria-label={rq.editNoteAria}
+                                  style={css(
+                                    'margin-left: auto; height: 26px; padding: 0 9px; border-radius: 7px; background: transparent; border: 1px solid #2A2F3A; color: #A0A8B6; font: inherit; font-size: 11px; cursor: pointer',
+                                  )}
+                                >
+                                  Sửa
+                                </button>
+                              </div>
+                              {rq.noteLines.map((nl, i3) => (
+                                <div
+                                  key={i3}
+                                  style={css('font-size: 13px; line-height: 1.6; color: #E7E9EE')}
+                                >
+                                  • {nl}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {rq.noteEditing && (
+                            <div
+                              style={css('margin-top: 8px; display: flex; flex-direction: column; gap: 6px')}
+                            >
+                              <textarea
+                                value={rq.noteDraft}
+                                onChange={(event) => rq.onNote(event.target.value)}
+                                aria-label={rq.noteAria}
+                                rows={2}
+                                placeholder="Mỗi dòng một ý · VD: Tháng 11 kết nối team mobile và backend để thống nhất API"
+                                style={css(
+                                  'width: 100%; min-height: 60px; padding: 10px; border-radius: 10px; background: #0D0F13; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px; line-height: 1.5; resize: vertical; box-sizing: border-box',
+                                )}
+                              />
+                              <button
+                                type="button"
+                                onClick={rq.closeNote}
+                                style={css(
+                                  'align-self: flex-start; height: 30px; padding: 0 10px; border-radius: 8px; background: #262B36; border: 1px solid #343A47; color: #E7E9EE; font: inherit; font-size: 12px; cursor: pointer',
+                                )}
+                              >
+                                Xong
+                              </button>
+                            </div>
+                          )}
+                          {rq.canAddNote && (
+                            <div style={css('display: flex; margin-top: 8px')}>
+                              <button
+                                type="button"
+                                onClick={rq.editNote}
+                                aria-label={rq.addNoteAria}
+                                style={css(
+                                  'height: 28px; padding: 0 10px; border-radius: 8px; background: transparent; border: 1px dashed #343A47; color: #A0A8B6; font: inherit; font-size: 12px; cursor: pointer',
+                                )}
+                              >
+                                + Note cho yêu cầu này
+                              </button>
+                            </div>
+                          )}
                           {rq.canDiscuss && (
                             <>
                               <div style={css('display: flex; gap: 8px; margin-top: 8px')}>
@@ -231,7 +306,7 @@ export function GradeDetailSection({ v }: { v: GradeView }) {
             </div>
             <div style={css('display: flex; flex-direction: column; gap: 6px')}>
               <label htmlFor="topic-note" style={css('font-size: 12px; color: #A0A8B6')}>
-                Note của bạn cho topic này · agent sẽ đọc khi đánh giá
+                Note chung cho topic này · agent đọc khi đánh giá và map từng ý vào yêu cầu phù hợp
               </label>
               <textarea
                 id="topic-note"
@@ -331,6 +406,7 @@ export function GradeDetailSection({ v }: { v: GradeView }) {
               </>
             )}
             <div style={css('display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px')}>
+              <SortSelect value={v.osort.value} options={v.osort.options} onChange={v.osort.onChange} />
               <DateRangeFilter
                 from={v.orc.from}
                 to={v.orc.to}

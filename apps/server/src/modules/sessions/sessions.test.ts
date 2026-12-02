@@ -49,7 +49,7 @@ async function start(options: { demo?: boolean; messenger?: SessionMessenger } =
   const openTerminal = vi.fn(async () => undefined);
   const app = await createApp({
     config: { port: 4000, home: temp.create(), demo: options.demo ?? false },
-    system: { pickFolder: async () => null, openTerminal },
+    system: { openTerminal },
     claudeHome,
     // Without a fake, sending is switched off: no test ever reaches the real Claude.
     messenger: options.messenger ?? null,
@@ -185,7 +185,13 @@ describe('POST /hooks/claude', () => {
 
     await send('UserPromptSubmit');
     await send('SessionEnd', { reason: 'other' });
-    expect(await current()).toMatchObject({ turn: 'stopped', ended: true, error: null });
+    expect(await current()).toMatchObject({ turn: 'stopped', ended: true, endReason: 'other', error: null });
+    await send('UserPromptSubmit');
+    expect(await current()).toMatchObject({ ended: false, endReason: null });
+    await send('SessionEnd', { reason: 'prompt_input_exit' });
+    expect(await current()).toMatchObject({ ended: true, endReason: 'prompt_input_exit' });
+    await send('SessionEnd');
+    expect((await current())?.endReason).toBeNull();
     expect(JSON.stringify(await current())).not.toContain('never stored');
   });
 
@@ -475,6 +481,46 @@ describe('opening a session and sending a message', () => {
     });
     expect(response.statusCode).toBe(400);
     expect(response.json().error.message).toBe('Không gửi được tin nhắn ở chế độ này');
+  });
+
+  it('opens a session the user had closed again when its message is answered without hooks', async () => {
+    const fake = fakeMessenger();
+    const { app } = await withSession(fake.messenger);
+    await hook(app, { session_id: ID, hook_event_name: 'SessionEnd', reason: 'prompt_input_exit' });
+    expect(app.sessions.get(ID)).toMatchObject({ ended: true, endReason: 'prompt_input_exit' });
+
+    await app.server.inject({
+      method: 'POST',
+      url: `/api/sessions/${ID}/messages`,
+      payload: { text: 'sửa thêm' },
+    });
+    await fake.finish();
+    expect(app.sessions.get(ID)).toMatchObject({ turn: 'stopped', ended: false, endReason: null });
+  });
+
+  it('keeps the stop time when a message is not delivered, and takes a new one when it is answered', async () => {
+    const fake = fakeMessenger();
+    const { app } = await withSession(fake.messenger);
+    const stoppedAt = app.sessions.get(ID)?.stoppedAt;
+    expect(stoppedAt).not.toBeNull();
+    const send = () =>
+      app.server.inject({
+        method: 'POST',
+        url: `/api/sessions/${ID}/messages`,
+        payload: { text: 'sửa thêm' },
+      });
+
+    await send();
+    await fake.finish(new Error('Chưa đăng nhập Claude Code'));
+    // No turn took place: the session is as it was.
+    expect(app.sessions.get(ID)).toMatchObject({ turn: 'stopped', stoppedAt });
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await send();
+    await fake.finish();
+    const answered = app.sessions.get(ID);
+    expect(answered?.turn).toBe('stopped');
+    expect(Date.parse(answered?.stoppedAt ?? '')).toBeGreaterThan(Date.parse(stoppedAt ?? ''));
   });
 
   it('rejects an empty or oversized message', async () => {

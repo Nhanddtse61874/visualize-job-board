@@ -1,4 +1,4 @@
-import type { JiraIssue, NotificationsState, PullRequest } from '@dev-cockpit/shared';
+import type { JiraIssue, NotificationsState, PhaseNotice, PullRequest } from '@dev-cockpit/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp, type App } from '../../app.js';
 import { fixedClock } from '../../clock.js';
@@ -16,7 +16,7 @@ async function start(options: { demo?: boolean; desktop?: ReturnType<typeof fake
   const desktop = options.desktop ?? fakeDesktop();
   const app = await createApp({
     config: { port: 4000, home: temp.create(), demo: options.demo ?? false },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     openUrl: async () => undefined,
     prSource: { list: async () => [] },
     jiraSource: { listMyIssues: async () => [] },
@@ -160,6 +160,33 @@ describe('notification rules', () => {
       ['PR chờ bạn review', '#4 Thông báo realtime'],
     ]);
     expect(items.every((item) => item.rule === 'nPR')).toBe(true);
+  });
+
+  it('words each phase notice by its kind', async () => {
+    const { app } = await start();
+    const notice = (kind: PhaseNotice['kind']): PhaseNotice => ({
+      kind,
+      runId: 'session:KAN-4',
+      key: 'KAN-4',
+      title: 'Thêm trang cài đặt',
+      agent: 'Claude Code',
+      session: 'KAN-4 · Claude Code',
+      files: [],
+      next: null,
+      error: null,
+    });
+    for (const kind of ['done', 'review', 'waiting', 'failed'] as const)
+      app.notificationRules.onPhase(notice(kind));
+    const items = app.notifications.state().items;
+    expect(items.map((item) => [item.rule, item.title]).sort()).toEqual([
+      ['nConfirm', 'AIDD chờ bạn xác nhận'],
+      ['nDone', 'Agent xong, chờ bạn duyệt'],
+      ['nDone', 'Phase hoàn thành'],
+      ['nFail', 'Phase lỗi'],
+    ]);
+    expect(items.find((item) => item.title === 'Agent xong, chờ bạn duyệt')?.body).toBe(
+      'KAN-4 · Claude Code xong',
+    );
   });
 
   it('announces tickets due today once, from 9:00, only when the rule is on', async () => {

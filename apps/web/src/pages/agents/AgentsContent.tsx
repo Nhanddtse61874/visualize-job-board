@@ -5,6 +5,7 @@ import { DateRangeFilter } from '../../components/DateRangeFilter';
 import { JumpNav, type JumpTarget } from '../../components/JumpNav';
 import { PageMain } from '../../components/PageMain';
 import { PagerButtons } from '../../components/Pager';
+import { SortSelect } from '../../components/SortSelect';
 import { Tabs, type TabItem } from '../../components/Tabs';
 import { css } from '../../lib/css';
 import type { AgentsTab, AgentsView } from './agents.view';
@@ -133,6 +134,7 @@ export function AgentsContent({ v }: { v: AgentsView }) {
                   )}
                 />
               </label>
+              <SortSelect value={v.rsort.value} options={v.rsort.options} onChange={v.rsort.onChange} />
               <DateRangeFilter from={v.rc.from} to={v.rc.to} quick={v.rc.quick} onChange={v.rc.onChange} />
             </div>
           </div>
@@ -853,6 +855,35 @@ export function AgentsContent({ v }: { v: AgentsView }) {
                             )}
                           >
                             AIDD đang chờ bạn xác nhận bàn giao cho {sel.toName} trong session này
+                          </span>
+                        </>
+                      )}
+                      {sel.proposalIn && (
+                        <span
+                          style={css(
+                            'display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: #F2D08A; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.4)',
+                          )}
+                        >
+                          Đề xuất của agent đang chờ bạn duyệt ở {sel.proposalIn}
+                        </span>
+                      )}
+                      {sel.canReview && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={sel.review}
+                            style={css(
+                              'height: 38px; padding: 0 14px; border-radius: 9px; background: #F2B33D; border: 0; color: #0B0D11; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer',
+                            )}
+                          >
+                            Duyệt kết quả
+                          </button>
+                          <span
+                            style={css(
+                              'display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border-radius: 9px; font-size: 12px; color: #F2D08A; background: rgba(242,179,61,0.10); border: 1px solid rgba(242,179,61,0.4)',
+                            )}
+                          >
+                            Agent đã xong · xem kết quả rồi duyệt, cần sửa thì nhắn cho agent
                           </span>
                         </>
                       )}

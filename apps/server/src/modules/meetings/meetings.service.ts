@@ -1,10 +1,12 @@
 import {
+  DEFAULT_MEETING_SORT,
   LOG_FOLDER_NAMES,
   MEETING_KIND_CATEGORY,
   MEETING_KIND_LABELS,
   meetingFilterOf,
   meetingStatusKey,
   periodOf,
+  planLines,
   slugify,
   toIsoDate,
   type LogCategoryId,
@@ -43,6 +45,7 @@ import {
   renderSummaryLog,
   scribeLogSchema,
 } from './scribe-log.js';
+import { pageAround } from './page-around.js';
 import { TranscriptFileError, displayFileName, readTranscriptFile } from './transcript-file.js';
 import type { TranscriptSource } from './transcript-source.js';
 
@@ -142,6 +145,18 @@ const REMIND_MINUTES = 10;
 const MAX_STEM_LENGTH = 80;
 const NOTE_SUMMARY_TITLE = 'Ý CHÍNH (TỪ NOTE)';
 
+/**
+ * The ideas of a note, one per line of the log and one per item of the summary. A note of one line stays
+ * one idea. For a note of several lines the prompt asks Scribe for one corrected line per idea, in order:
+ * its lines are used when there are exactly as many, else the lines of the note itself (`corrected` false).
+ */
+function noteIdeas(note: string, scribeLines: string[]): { ideas: string[]; corrected: boolean } {
+  const own = planLines(note);
+  if (own.length < 2) return { ideas: [scribeLines.join(' ') || note.replace(/\s+/g, ' ')], corrected: true };
+  const fixed = scribeLines.flatMap(planLines);
+  return fixed.length === own.length ? { ideas: fixed, corrected: true } : { ideas: own, corrected: false };
+}
+
 const two = (value: number): string => String(value).padStart(2, '0');
 const clock24 = (date: Date): string => `${two(date.getHours())}:${two(date.getMinutes())}`;
 
@@ -178,29 +193,40 @@ export class MeetingsService {
     return this.buildOverview();
   }
 
-  /** One page of the period's meetings, newest first. */
+  /** One page of the period's meetings in the asked order; without a page, the page that starts at today. */
   list(query: MeetingsQuery = {}): MeetingsPage {
     this.advance();
     const needle = (query.q ?? '').trim().toLowerCase();
     const filter: MeetingFilter = query.filter ?? 'all';
-    const matching = this.periodMeetings()
-      .filter((meeting) => {
-        if (
-          needle &&
-          !meeting.title.toLowerCase().includes(needle) &&
-          !MEETING_KIND_LABELS[meeting.kind].toLowerCase().includes(needle)
-        ) {
-          return false;
-        }
-        if (query.from && meeting.date < query.from) return false;
-        if (query.to && meeting.date > query.to) return false;
-        return filter === 'all' || meetingFilterOf(meeting) === filter;
-      })
-      .reverse();
+    const matching = this.periodMeetings().filter((meeting) => {
+      if (
+        needle &&
+        !meeting.title.toLowerCase().includes(needle) &&
+        !MEETING_KIND_LABELS[meeting.kind].toLowerCase().includes(needle)
+      ) {
+        return false;
+      }
+      if (query.from && meeting.date < query.from) return false;
+      if (query.to && meeting.date > query.to) return false;
+      return filter === 'all' || meetingFilterOf(meeting) === filter;
+    });
+    const sort = query.sort ?? DEFAULT_MEETING_SORT;
+    const ordered = sort === 'desc' ? matching.reverse() : matching;
+    // Opens at today: the first meeting of today or later (asc), of today or earlier (desc).
+    const today = toIsoDate(this.deps.clock.now());
+    const found = ordered.findIndex((meeting) =>
+      sort === 'asc' ? meeting.date >= today : meeting.date <= today,
+    );
     const size = query.size ?? DEFAULT_PAGE_SIZE;
-    const pages = Math.max(1, Math.ceil(matching.length / size));
-    const page = Math.min(Math.max(query.page ?? 0, 0), pages - 1);
-    return { items: matching.slice(page * size, page * size + size), total: matching.length, page, size };
+    const window = pageAround(ordered.length, size, found < 0 ? ordered.length : found, query.page);
+    return {
+      items: ordered.slice(window.start, window.end),
+      total: ordered.length,
+      page: window.page,
+      pages: window.pages,
+      start: window.start,
+      size,
+    };
   }
 
   /** Meetings of the seven days starting at `monday` (ISO date), earliest first. */
@@ -635,14 +661,19 @@ export class MeetingsService {
     if (!this.row(id)) return;
 
     const category = MEETING_KIND_CATEGORY[kind];
-    const fixes = Math.max(0, Math.round(output.fixCount));
+    let fixes = Math.max(0, Math.round(output.fixCount));
     const tags = normaliseTags(output.tags);
     let lines = normaliseLines(output.lines);
     let sections = normaliseSummary(output.summary);
     if (source === 'note') {
-      const corrected = lines.map((line) => line.text).join(' ') || material.replace(/\s+/g, ' ');
-      lines = [{ time: 'note', speaker: 'Bạn', text: corrected }];
-      sections = [{ title: NOTE_SUMMARY_TITLE, items: [corrected] }];
+      const note = noteIdeas(
+        material,
+        lines.map((line) => line.text),
+      );
+      // Scribe's count of corrections belongs to its own lines; the note's own lines carry none.
+      if (!note.corrected) fixes = 0;
+      lines = note.ideas.map((text) => ({ time: 'note', speaker: 'Bạn', text }));
+      sections = [{ title: NOTE_SUMMARY_TITLE, items: note.ideas }];
     }
 
     let names: { full: string; summary: string | null };

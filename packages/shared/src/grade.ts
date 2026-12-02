@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import type { Period } from './period.js';
 
-/** The two tabs of "Grade roles". Their names and content come from the criteria file. */
+/** The two tabs of "Grade roles". Their names and content are the criteria the user edits in the Grade roles settings. */
 export const GRADE_TAB_IDS = ['org', 'prod'] as const;
 export type GradeTabId = (typeof GRADE_TAB_IDS)[number];
 
 const shortText = z.string().trim().min(1).max(200);
+/** A level name ends up in requirement keys (`<topic>|<level>|<index>`), so it cannot hold `|`. */
+const levelName = shortText.regex(/^[^|]+$/, 'Tên bậc không được chứa dấu |');
 const idText = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
 
 const gradeTopicSchema = z.strictObject({
@@ -13,23 +15,23 @@ const gradeTopicSchema = z.strictObject({
   name: shortText,
   desc: z.string().max(600),
   /** Requirements per role level; a level that is missing has no requirement for the topic. */
-  req: z.record(shortText, z.array(z.string().trim().min(1).max(600)).max(12)),
+  req: z.record(levelName, z.array(z.string().trim().min(1).max(600)).max(12)),
 });
 
 const gradeTabSchema = z.strictObject({
   name: shortText,
   /** Role levels this tab has criteria for, in order. */
-  levels: z.array(shortText).min(1).max(12),
+  levels: z.array(levelName).min(1).max(12),
   /** "Nguyên tắc chung"; line breaks are kept. */
   principle: z.string().max(4000),
   topics: z.array(gradeTopicSchema).min(1).max(40),
 });
 
-/** Content of `grade-criteria.json`: everything about the criteria that the user may replace. */
+/** The criteria: everything about the roles that the user may replace (kept in the database). */
 export const gradeCriteriaSchema = z
   .strictObject({
     /** Role levels from lowest to highest. */
-    levels: z.array(shortText).min(1).max(12),
+    levels: z.array(levelName).min(1).max(12),
     tracks: z.array(shortText).min(1).max(12),
     tabs: z.strictObject({ org: gradeTabSchema, prod: gradeTabSchema }),
   })
@@ -52,6 +54,12 @@ export const gradeCriteriaSchema = z
 export type GradeCriteria = z.infer<typeof gradeCriteriaSchema>;
 export type GradeCriteriaTab = GradeCriteria['tabs'][GradeTabId];
 export type GradeTopic = GradeCriteriaTab['topics'][number];
+
+/** Requirement keys with a result, a discussion or a note, and topic ids with a score, a general note, a proposal or a step linked to them. */
+export interface GradeCriteriaUsage {
+  reqKeys: string[];
+  topicIds: string[];
+}
 
 export interface GradeScore {
   cur: number | null;
@@ -138,6 +146,14 @@ export interface GradeThreadMessage {
 }
 
 /** The evaluation of the user in the current period. */
+export type GradeNoteAuthor = 'me' | 'agent';
+
+/** A note on one requirement: written by the user, or mapped from the topic note by the Supervisor. */
+export interface GradeReqNote {
+  text: string;
+  by: GradeNoteAuthor;
+}
+
 export interface GradeEvaluation {
   running: boolean;
   /** Number of the last finished run in the period; 0 when there is none. */
@@ -151,6 +167,8 @@ export interface GradeEvaluation {
   threads: Record<string, GradeThreadMessage[]>;
   /** The user's note per topic id. */
   notes: Record<string, string>;
+  /** The note per requirement key; several lines, one idea each. */
+  reqNotes: Record<string, GradeReqNote>;
 }
 
 export const GRADE_SOURCE_TYPES = ['plan', 'log', 'note'] as const;
@@ -188,14 +206,10 @@ export interface GradeSource {
 
 export type GradeSources = Record<GradeSourceType, GradeSource[]>;
 
-/** The criteria file as the Grade roles settings popup shows it (spec/SPEC-modules.md). */
-export interface GradeCriteriaFile {
-  /** Shown path, the home folder written as `~`. */
-  path: string;
-  levels: string[];
-  /** True while the file still holds the sample content of the design. */
-  isSample: boolean;
-}
+/** Error codes of a refused save of the criteria (409), so the editor does not read the message text. */
+export const GRADE_CRITERIA_CHANGED = 'criteria_changed';
+export const GRADE_CRITERIA_LOSS_CHANGED = 'criteria_loss_changed';
+export const GRADE_CRITERIA_CHANGED_MESSAGE = 'Bộ tiêu chí vừa được sửa ở nơi khác — tải lại rồi sửa tiếp';
 
 /** Everything "Grade roles" shows. */
 export interface GradeState {
@@ -206,8 +220,14 @@ export interface GradeState {
   criteria: GradeCriteria;
   /** True while the criteria are the sample content of the design. */
   criteriaIsSample: boolean;
+  /** Grows with every save of the criteria; a save made on top of an older one is refused. */
+  criteriaRev: number;
+  /** What holds data, in any period: the loss a save of the criteria can cause. */
+  criteriaUsage: GradeCriteriaUsage;
   members: GradeMember[];
   evaluation: GradeEvaluation;
+  /** The report template of "Xuất báo cáo"; null until the user writes one. */
+  report: { template: string | null };
   /** True while the Assistant is classifying the inbox. */
   classifying: boolean;
   /** Actions by period id (the current and the previous period). */

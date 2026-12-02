@@ -13,7 +13,7 @@ async function start() {
   const llm = new DemoLlmClient();
   const app = await createApp({
     config: { port: 4000, home: temp.create(), demo: false },
-    system: { pickFolder: async () => null, openTerminal: async () => undefined },
+    system: { openTerminal: async () => undefined },
     openUrl: async () => undefined,
     prSource: { list: async () => [] },
     jiraSource: { listMyIssues: async () => [] },

@@ -4,15 +4,19 @@ import { expect, test, type Page } from '@playwright/test';
 import { startTestServer, type TestServer } from './server';
 
 let demo: TestServer;
+// Approving a result changes the data, so the tests that do it have a demo server of their own.
+let flows: TestServer;
 let real: TestServer;
 
 test.beforeAll(async () => {
   demo = await startTestServer(4140, { DEMO: '1' });
+  flows = await startTestServer(4142, { DEMO: '1' });
   // Jira points at a port nothing listens on, so this server never opens the Atlassian sign-in page.
   real = await startTestServer(4141, { ATLASSIAN_MCP_URL: 'http://127.0.0.1:4148/mcp' });
 });
 test.afterAll(async () => {
   await demo.dispose();
+  await flows.dispose();
   await real.dispose();
 });
 
@@ -56,9 +60,9 @@ test.describe('demo data', () => {
     }
     const kpis = page.getByRole('region', { name: 'Chỉ số' });
     await expect(kpis.locator('> div')).toHaveText([
-      'Lần chạy đang mở5',
+      'Lần chạy đang mở6',
       'Phase đang chạy3',
-      'Chờ bạn xác nhận1',
+      'Chờ bạn xác nhận2',
       'Phase lỗi1',
       'Token hôm nay2.41M',
       'Chi phí hôm nay$15.52',
@@ -66,7 +70,7 @@ test.describe('demo data', () => {
 
     // Run list: first page of five groups.
     const runs = runsSection(page);
-    await expect(runs.getByRole('heading', { level: 2 })).toHaveText('Lần chạy · 17');
+    await expect(runs.getByRole('heading', { level: 2 })).toHaveText('Lần chạy · 19');
     await expect(
       runs.getByText(
         'Mỗi lần chạy đặt tên theo công việc (ticket Jira, đánh giá grade, log họp) · ticket lớn gom các sub-task bên dưới, mỗi sub-task là 1 lần chạy riêng',
@@ -95,9 +99,12 @@ test.describe('demo data', () => {
       '20/11Sub-taskPROJ-152 · Chặn join khi phòng đầyChưa bắt đầu—',
     );
     await expect(runRow(page, /ASSIST · Gợi ý khối tập trung và chuẩn bị 1:1/)).toContainText('$0.02');
-    await expect(runRow(page, /PROJ-138 · Fix reconnect khi mất mạng/)).toContainText('19/11');
-    await expect(runRow(page, /PLAN · Giảm thời gian vào lobby dưới 1 giây/)).toBeVisible();
-    await expect(runs.getByText('Hiển thị 1–5 / 11')).toBeVisible();
+    // Newest first by day and start time: the 19/11 ticket is on the next page.
+    await expect(runRow(page, /PROJ-138 · Fix reconnect khi mất mạng/)).toHaveCount(0);
+    await expect(runRow(page, /PROJ-151 · Cập nhật tài liệu deploy/)).toHaveText(
+      '20/11TaskPROJ-151 · Cập nhật tài liệu deployClaude Code xong · chờ bạn duyệt$0.48',
+    );
+    await expect(runs.getByText('Hiển thị 1–5 / 13')).toBeVisible();
     await expect(runs.getByRole('button', { name: /^Trang \d$/ })).toHaveCount(3);
 
     // Phase graph of the selected run (PROJ-142, Develop running).
@@ -180,13 +187,20 @@ test.describe('demo data', () => {
     await expect(flow.getByRole('heading', { level: 2 })).toHaveText('PROJ-147 · Migration bảng sessions');
     await expect(flow.getByText('Chờ bạn xác nhận → Develop')).toBeVisible();
     await expect(flow.getByText('migration-plan.md')).toBeVisible();
-    // No phase is running or failed, so the last phase (QA, not started) is selected.
+    // The phase that waits for the user is selected; AIDD's confirmation is given in the session, not here.
     const panel = sessionPanel(page);
-    await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Agent QA');
+    await expect(flow.getByRole('button', { name: 'Phase Design, Chờ bạn' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Agent Design');
     await expect(
-      panel.getByText('Phase này chưa bắt đầu. Session sẽ được AIDD tạo khi phase trước bàn giao xong.'),
+      panel.getByText('AIDD đang chờ bạn xác nhận bàn giao cho Develop trong session này'),
     ).toBeVisible();
-    await expect(panel.getByRole('tab')).toHaveCount(0);
+    await expect(
+      panel.getByText('Đã xong phase Design. Bàn giao: design.md, migration-plan.md'),
+    ).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Duyệt kết quả' })).toHaveCount(0);
     await expect(timeline(page).getByRole('listitem').last()).toHaveText(
       'bây giờDesign đã xong, AIDD chờ bạn xác nhận trong session để bàn giao design.md, migration-plan.md cho Develop.',
     );
@@ -199,6 +213,80 @@ test.describe('demo data', () => {
     await expect(
       panel.getByText('Đã xong phase Design. Bàn giao: design.md, migration-plan.md'),
     ).toBeVisible();
+
+    await flow.getByRole('button', { name: 'Phase QA, Chưa tới' }).click();
+    await expect(
+      panel.getByText('Phase này chưa bắt đầu. Session sẽ được AIDD tạo khi phase trước bàn giao xong.'),
+    ).toBeVisible();
+    await expect(panel.getByRole('tab')).toHaveCount(0);
+  });
+
+  test('a PLAN run whose proposal was replaced says so', async ({ page }) => {
+    await page.goto(`${demo.url}/agents`);
+    const runs = runsSection(page);
+    await runs.getByLabel('Tìm').fill('lobby dưới 1 giây');
+    await expect(runRow(page, /đề xuất từ nhật ký 19[/]11/)).toHaveCount(2);
+    // Newest first: the applied run (v14), then the one it replaced.
+    await runRow(page, /đề xuất từ nhật ký 19[/]11/)
+      .nth(1)
+      .click();
+    await expect(flowSection(page).getByText('Đề xuất đã được thay')).toBeVisible();
+  });
+
+  test('a Planner proposal makes its run wait until the proposal is applied or dropped', async ({ page }) => {
+    await page.goto(`${flows.url}/tasks`);
+    await page
+      .getByLabel('Hôm nay bạn đã làm gì cho task này')
+      .fill('Xong lazy-load lịch sử ván, p50 còn 1,1s');
+    await page.getByRole('button', { name: 'Gửi cho session' }).click();
+    await expect(page.getByText('Đề xuất từ Planner')).toBeVisible();
+
+    await page.goto(`${flows.url}/agents`);
+    const row = runsSection(page).getByRole('button', {
+      name: /PLAN · Giảm thời gian vào lobby dưới 1 giây · đề xuất từ nhật ký 20\/11/,
+    });
+    await expect(row).toContainText('Planner xong · chờ bạn duyệt');
+    await row.click();
+    await expect(flowSection(page).getByRole('button', { name: 'Phase Planner, Chờ bạn' })).toBeVisible();
+    await expect(flowSection(page).getByText('Chờ bạn duyệt', { exact: true })).toBeVisible();
+    const panel = sessionPanel(page);
+    await expect(panel.getByText('Đề xuất của agent đang chờ bạn duyệt ở Việc cá nhân')).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Duyệt kết quả' })).toHaveCount(0);
+
+    // Dropping the proposal on its own screen finishes the run, and says so.
+    await page.goto(`${flows.url}/tasks`);
+    await page.getByRole('button', { name: 'Bỏ đề xuất' }).click();
+    await page.goto(`${flows.url}/agents`);
+    await expect(row).toContainText('Hoàn tất');
+    await row.click();
+    await expect(flowSection(page).getByText('Bạn đã bỏ đề xuất')).toBeVisible();
+  });
+
+  test('a finished agent waits for your review, and "Duyệt kết quả" marks it done', async ({ page }) => {
+    await page.goto(`${flows.url}/agents`);
+    await runRow(page, /PROJ-151 · Cập nhật tài liệu deploy/).click();
+
+    const flow = flowSection(page);
+    await expect(flow.getByRole('button', { name: 'Phase Claude Code, Chờ bạn' })).toBeVisible();
+    const panel = sessionPanel(page);
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Agent Claude Code');
+    await expect(
+      panel.getByText('Agent đã xong · xem kết quả rồi duyệt, cần sửa thì nhắn cho agent'),
+    ).toBeVisible();
+    await expect(panel.getByText('Đã xong phase Claude Code. Bàn giao: deploy-guide.md')).toBeVisible();
+    await expect(timeline(page).getByRole('listitem').last()).toHaveText(
+      'bây giờClaude Code đã xong, chờ bạn duyệt kết quả: deploy-guide.md.',
+    );
+    await page.screenshot({ path: 'test-results/agents-review-demo.png', fullPage: true });
+
+    await panel.getByRole('button', { name: 'Duyệt kết quả' }).click();
+    await expect(flow.getByRole('button', { name: 'Phase Claude Code, Hoàn tất' })).toBeVisible();
+    await expect(runRow(page, /PROJ-151/)).toContainText('Hoàn tất');
+    await expect(panel.getByRole('button', { name: 'Duyệt kết quả' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'Chỉ số' }).locator('> div').nth(2)).toHaveText(
+      'Chờ bạn xác nhận1',
+    );
+    await expect(timeline(page).getByRole('listitem').last()).toHaveText('✓END Chưa có PR.');
   });
 
   test('a parent ticket folds its sub-tasks and opens the Team Lead session', async ({ page }) => {
@@ -283,6 +371,7 @@ test.describe('demo data', () => {
 
   test('a run with a loop back shows the re-run rounds', async ({ page }) => {
     await page.goto(`${demo.url}/agents`);
+    await runsSection(page).getByRole('button', { name: 'Trang 2' }).click();
     await runRow(page, /PROJ-138 · Fix reconnect khi mất mạng/).click();
     const flow = flowSection(page);
     await expect(flow.getByText('↻ QA trả về 08:31 · Develop dùng lại session cũ')).toBeVisible();
@@ -311,13 +400,21 @@ test.describe('demo data', () => {
 
     // Pagination.
     await runs.getByRole('button', { name: 'Trang 2' }).click();
-    await expect(runs.getByText('Hiển thị 6–10 / 11')).toBeVisible();
-    await expect(runRow(page, /GRADE · Đánh giá grade roles FY2026_2nd · lần #3/)).toBeVisible();
+    await expect(runs.getByText('Hiển thị 6–10 / 13')).toBeVisible();
     await expect(runRow(page, /LOG · Log họp · Design review màn hình kết quả/)).toBeVisible();
+    await expect(runRow(page, /GRADE · Đánh giá grade roles FY2026_2nd · lần #3/)).toBeVisible();
     await runs.getByRole('button', { name: 'Trang sau' }).click();
-    await expect(runs.getByText('Hiển thị 11–11 / 11')).toBeVisible();
+    await expect(runs.getByText('Hiển thị 11–13 / 13')).toBeVisible();
     await expect(runRow(page, /PROJ-120 · Lobby realtime cơ bản/)).toContainText('28/10');
     await expect(runs.getByRole('button', { name: 'Trang 3' })).toHaveAttribute('aria-current', 'page');
+
+    // Sorting flips the whole list and goes back to the first page.
+    await runs.getByLabel('Sắp xếp').selectOption('asc');
+    await expect(runs.getByText('Hiển thị 1–5 / 13')).toBeVisible();
+    await expect(runRow(page, /PROJ-120 · Lobby realtime cơ bản/)).toBeVisible();
+    await expect(runRow(page, /PROJ-142 · Refactor lobby socket handlers/)).toHaveCount(0);
+    await runs.getByLabel('Sắp xếp').selectOption('desc');
+    await expect(runRow(page, /PROJ-120 · Lobby realtime cơ bản/)).toHaveCount(0);
 
     // Search by a parent ticket's title keeps its sub-tasks and goes back to the first page.
     await runs.getByLabel('Tìm').fill('lobby realtime v2');
@@ -346,19 +443,19 @@ test.describe('demo data', () => {
 
     await runs.getByRole('button', { name: '7 ngày' }).click();
     await expect(runs.getByLabel('Từ ngày')).toHaveValue('2026-11-14');
-    await expect(runs.getByText('Hiển thị 1–5 / 8')).toBeVisible();
+    await expect(runs.getByText('Hiển thị 1–5 / 10')).toBeVisible();
 
     await runs.getByRole('button', { name: 'Tháng này' }).click();
     await expect(runs.getByLabel('Từ ngày')).toHaveValue('2026-11-01');
     await expect(runs.getByLabel('Đến ngày')).toHaveValue('2026-11-30');
-    await expect(runs.getByText('Hiển thị 1–5 / 10')).toBeVisible();
+    await expect(runs.getByText('Hiển thị 1–5 / 12')).toBeVisible();
 
     await runs.getByLabel('Đến ngày').fill('2026-11-05');
     await expect(runRow(page, /PROJ-125 · Lỗi hiển thị vai trò khi reload/)).toContainText('03/11');
     await expect(runs.getByRole('button', { name: /^Xem session Team Lead/ })).toHaveCount(0);
 
     await runs.getByRole('button', { name: 'Tất cả' }).click();
-    await expect(runs.getByText('Hiển thị 1–5 / 11')).toBeVisible();
+    await expect(runs.getByText('Hiển thị 1–5 / 13')).toBeVisible();
   });
 
   test('sending a message appends it to the chat of the selected phase', async ({ page }) => {
@@ -522,5 +619,28 @@ test.describe('real data', () => {
     expect(run(4149, JSON.stringify({ session_id: other, hook_event_name: 'Stop' })).status).toBe(0);
     expect(run(real.port, 'not json').status).toBe(0);
     expect(run(real.port, '').status).toBe(0);
+  });
+
+  test('a session that stopped waits for your review until you approve it', async ({ page, request }) => {
+    const review = '5c3e8a21-9b4d-4f6a-8e17-2d0c9b1a7f33';
+    const hook = (name: string, extra: object = {}) =>
+      request.post(`${real.url}/hooks/claude`, {
+        data: { session_id: review, hook_event_name: name, cwd: real.home, ...extra },
+      });
+    expect((await hook('SessionStart', { source: 'startup', session_title: 'PROJ-151' })).ok()).toBe(true);
+    expect((await hook('Stop', { last_assistant_message: 'Đã cập nhật.' })).ok()).toBe(true);
+
+    await page.goto(`${real.url}/agents`);
+    await expect(runRow(page, /PROJ-151/)).toContainText('Claude Code xong · chờ bạn duyệt');
+    await runRow(page, /PROJ-151/).click();
+    const panel = sessionPanel(page);
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Agent Claude Code');
+    await panel.getByRole('button', { name: 'Duyệt kết quả' }).click();
+    await expect(runRow(page, /PROJ-151/)).toContainText('Hoàn tất');
+
+    // The agent works again and stops once more: its new result waits for review again.
+    expect((await hook('UserPromptSubmit', { prompt: 'sửa thêm' })).ok()).toBe(true);
+    expect((await hook('Stop', { last_assistant_message: 'Đã sửa.' })).ok()).toBe(true);
+    await expect(runRow(page, /PROJ-151/)).toContainText('Claude Code xong · chờ bạn duyệt');
   });
 });

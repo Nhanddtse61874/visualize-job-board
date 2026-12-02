@@ -9,6 +9,8 @@ export default defineConfig({
   server: {
     host: '127.0.0.1',
     port: 5173,
+    // The server trusts exactly this origin in development; a fallback port would be refused (403).
+    strictPort: true,
     proxy: {
       '/api': SERVER,
       '/hooks': SERVER,

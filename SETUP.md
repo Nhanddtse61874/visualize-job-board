@@ -201,9 +201,9 @@ npm run hooks:install
 Màn hình Agent & phase hiển thị các lần chạy của plugin AIDD. Nút "Giao cho agent" ở Tổng quan mở session Claude Code trong một repo của Workspace AIDD.
 
 1. Vào Module & cài đặt, mục "Plugin AIDD theo team".
-2. Bấm "+ Thêm team", chọn thư mục plugin của team.
+2. Bấm "+ Thêm team". Popup "Chọn thư mục" mở ngay trong trang: đi tới thư mục plugin của team (hoặc dán đường dẫn vào ô đường dẫn rồi bấm "Mở"), bấm "Chọn thư mục này".
 3. Bấm "Quét lại plugin" mỗi khi plugin thay đổi.
-4. Ở dòng "Workspace AIDD", bấm "Đổi thư mục" và chọn thư mục chứa các repo bạn làm việc (hoặc chính một repo).
+4. Ở dòng "Workspace AIDD", bấm "Đổi thư mục", chọn trong popup thư mục chứa các repo bạn làm việc (hoặc chính một repo).
 
 **Kiểm tra:** team hiện ra với danh sách agent của plugin, và dòng "Workspace AIDD" hiện số repo tìm thấy. Sau khi chạy một ticket bằng plugin, lần chạy và các phase hiện ở màn hình Agent & phase.
 
@@ -225,13 +225,13 @@ claude mcp add --transport http --scope user dev-cockpit http://127.0.0.1:4000/m
 
 Dữ liệu không nằm trong repo. Mặc định nó ở `~/dev-cockpit/`:
 
-| Thành phần            | Chứa gì                                                              |
-| --------------------- | -------------------------------------------------------------------- |
-| `data.db`             | Việc cá nhân, cài đặt, team, lịch sử chạy agent, đăng nhập Atlassian |
-| `logs/`               | Log họp, plan, nhật ký, 1on1                                         |
-| `exports/`            | File đã xuất                                                         |
-| `grade-criteria.json` | Tiêu chí của Grade roles                                             |
-| `location.json`       | Chỉ có khi bạn đã đổi vị trí `data.db`: thư mục đang chứa `data.db`  |
+| Thành phần            | Chứa gì                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------ |
+| `data.db`             | Việc cá nhân, cài đặt, team, lịch sử chạy agent, đăng nhập Atlassian, tiêu chí và template Grade roles |
+| `logs/`               | Log họp, plan, nhật ký, 1on1                                                                           |
+| `exports/`            | File đã xuất                                                                                           |
+| `grade-criteria.json` | Chỉ có ở bản cũ. Đã được nhập vào `data.db` lần chạy đầu, không còn được đọc                           |
+| `location.json`       | Chỉ có khi bạn đã đổi vị trí `data.db`: thư mục đang chứa `data.db`                                    |
 
 1. Dừng `npm start` trên cả hai máy.
 2. Chép cả thư mục `~/dev-cockpit/` từ máy cũ sang cùng vị trí trên máy mới. Hoặc đặt nó ở chỗ khác và trỏ `DEV_COCKPIT_HOME` trong `.env` tới đó.

@@ -1,7 +1,7 @@
-import { GRADE_SOURCE_TYPES, type GradeCriteriaFile } from '@dev-cockpit/shared';
+import { GRADE_SOURCE_TYPES, gradeCriteriaEditSchema } from '@dev-cockpit/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { GradeService } from './grade.service.js';
+import { GradeError, type GradeService } from './grade.service.js';
 
 const id = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/);
 const level = z.string().trim().min(1).max(200);
@@ -23,6 +23,8 @@ const scoreSchema = z
   .strictObject({ cur: score.optional(), target: score.optional() })
   .refine((change) => change.cur !== undefined || change.target !== undefined, 'Không có gì để đổi');
 const noteSchema = z.strictObject({ text: z.string().max(4000) });
+const reqNoteSchema = z.strictObject({ key: reqKey, text: z.string().max(2000) });
+const reportTemplateSchema = z.strictObject({ text: z.string().max(20_000) });
 const threadSchema = z.strictObject({ key: reqKey, text: z.string().trim().min(1).max(2000) });
 const mapSchema = z.strictObject({ key: reqKey });
 const saveExtractSchema = z.strictObject({ items: z.array(z.number().int().min(0).max(100)).max(100) });
@@ -35,11 +37,7 @@ const addActionSchema = z.strictObject({
 const stepTopicSchema = z.strictObject({ topic: id.nullable() });
 
 /** Every write answers with the new state of the screen; agent jobs finish later (`grade.changed`). */
-export function registerGradeRoutes(
-  app: FastifyInstance,
-  grade: GradeService,
-  criteriaFile: CriteriaFileAccess,
-): void {
+export function registerGradeRoutes(app: FastifyInstance, grade: GradeService): void {
   app.get('/api/grade', async () => grade.state());
 
   app.post('/api/grade/members', async (request) => grade.addMember(addMemberSchema.parse(request.body)));
@@ -60,6 +58,25 @@ export function registerGradeRoutes(
   app.put('/api/grade/notes/:topicId', async (request) =>
     grade.setNote(topicParams.parse(request.params).topicId, noteSchema.parse(request.body).text),
   );
+
+  // The key holds `|`, so it goes in the body, like the discussion routes.
+  app.put('/api/grade/req-notes', async (request) => {
+    const { key, text } = reqNoteSchema.parse(request.body);
+    return grade.setReqNote(key, text);
+  });
+
+  app.put('/api/grade/criteria', async (request) => {
+    // The answer is for the editor's user: a body of the wrong shape gets a Vietnamese message, not zod's.
+    const parsed = gradeCriteriaEditSchema.safeParse(request.body);
+    if (!parsed.success) throw new GradeError('Bộ tiêu chí gửi lên không đúng dạng', 400);
+    return grade.saveCriteria(parsed.data);
+  });
+
+  app.put('/api/grade/report-template', async (request) =>
+    grade.setReportTemplate(reportTemplateSchema.parse(request.body).text),
+  );
+
+  app.post('/api/grade/report', async () => grade.exportReport());
 
   app.post('/api/grade/evaluate', async () => grade.evaluate());
 
@@ -107,17 +124,4 @@ export function registerGradeRoutes(
   app.put('/api/grade/steps/:id/topic', async (request) =>
     grade.setStepTopic(memberParams.parse(request.params).id, stepTopicSchema.parse(request.body).topic),
   );
-
-  app.get('/api/grade/criteria-file', async () => criteriaFile.info());
-  app.post('/api/grade/criteria-file/open', async () => {
-    await criteriaFile.open();
-    return { ok: true };
-  });
-}
-
-/** The criteria file behind "Bộ tiêu chí" in the Grade roles settings popup. */
-export interface CriteriaFileAccess {
-  info(): GradeCriteriaFile;
-  /** Opens the file for editing; does nothing where no program may be started (demo, tests). */
-  open(): Promise<void>;
 }

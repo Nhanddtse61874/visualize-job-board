@@ -1,18 +1,23 @@
-import type { Meeting, MeetingDetail, MeetingsPage as MeetingsListPage } from '@dev-cockpit/shared';
+import {
+  DEFAULT_MEETING_SORT,
+  type Meeting,
+  type MeetingDetail,
+  type MeetingsPage as MeetingsListPage,
+} from '@dev-cockpit/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useAppInfo } from '../../app/AppInfo';
 import { PAGE_TITLE_STYLE, PageMain } from '../../components/PageMain';
 import { api } from '../../lib/api';
 import { css } from '../../lib/css';
-import { useEvent } from '../../lib/realtime';
+import { useEvent, useReconnect } from '../../lib/realtime';
 import { useResource } from '../../lib/use-resource';
 import { MeetingsContent } from './MeetingsContent';
 import {
   MAX_UPLOAD_BYTES,
-  PAGE_SIZE,
   buildMeetingsView,
   currentWeekStart,
+  meetingsListUrl,
   type MeetingsActions,
   type MeetingsUi,
 } from './meetings.view';
@@ -47,6 +52,7 @@ function useMeetingsQuery<T>(url: string | null, onMissing?: () => void): T | nu
   }, [url, version]);
 
   useEvent('meetings.changed', () => setVersion((value) => value + 1));
+  useReconnect(() => setVersion((value) => value + 1));
   return url ? data : null;
 }
 
@@ -93,7 +99,8 @@ export function MeetingsPage() {
     asking: null,
     noting: null,
     noteText: '',
-    page: 0,
+    sort: DEFAULT_MEETING_SORT,
+    page: null,
     q: '',
     from: '',
     to: '',
@@ -114,13 +121,11 @@ export function MeetingsPage() {
   const overview = useResource('/api/meetings/overview', 'meetings.changed');
   const selectedId = ui.selected ?? overview.data?.focusId ?? null;
 
-  const listUrl = useMemo(() => {
-    const query = new URLSearchParams({ filter: ui.filter, page: String(ui.page), size: String(PAGE_SIZE) });
-    if (ui.q.trim()) query.set('q', ui.q.trim());
-    if (ui.from) query.set('from', ui.from);
-    if (ui.to) query.set('to', ui.to);
-    return `/api/meetings?${query.toString()}`;
-  }, [ui.filter, ui.page, ui.q, ui.from, ui.to]);
+  const listUrl = useMemo(
+    () =>
+      meetingsListUrl({ filter: ui.filter, sort: ui.sort, page: ui.page, q: ui.q, from: ui.from, to: ui.to }),
+    [ui.filter, ui.sort, ui.page, ui.q, ui.from, ui.to],
+  );
 
   const week = useMeetingsQuery<Meeting[]>(`/api/meetings/week?start=${weekStart}`);
   const list = useMeetingsQuery<MeetingsListPage>(listUrl);

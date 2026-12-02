@@ -62,6 +62,14 @@ describe('loadConfig', () => {
     expect(loadConfig({ DEV_COCKPIT_OFFLINE: '1' }).offline).toBe(true);
   });
 
+  it('trusts a dev origin only when one is named', () => {
+    expect(loadConfig({}).devOrigin).toBeUndefined();
+    expect(loadConfig({ DEV_COCKPIT_DEV_ORIGIN: 'http://127.0.0.1:5173' }).devOrigin).toBe(
+      'http://127.0.0.1:5173',
+    );
+    expect(() => loadConfig({ DEV_COCKPIT_DEV_ORIGIN: 'not a url' })).toThrow('DEV_COCKPIT_DEV_ORIGIN');
+  });
+
   it('treats blank values as missing', () => {
     expect(loadConfig({ PORT: '', DEV_COCKPIT_HOME: '', DEMO: '' }).port).toBe(4000);
   });

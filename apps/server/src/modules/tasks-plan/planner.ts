@@ -26,7 +26,7 @@ export const plannerProposalSchema = z.object({
   phaseTo: phaseSchema.nullable().describe('pha nên chuyển sang; null nếu giữ nguyên pha hiện tại'),
   frame: z
     .array(z.object({ field: z.string(), text: z.string() }))
-    .describe('nội dung cho các mục khung còn trống; mục dạng danh sách thì mỗi dòng một ý'),
+    .describe('nội dung cho các mục khung còn trống; mỗi ý một dòng, không đánh số, không gạch đầu dòng'),
 });
 export type PlannerProposal = z.infer<typeof plannerProposalSchema>;
 
@@ -62,7 +62,7 @@ export const PLANNER_SYSTEM = [
   '- done: id của các mục chưa xong mà nhật ký cho thấy đã làm xong. Chỉ dùng id có trong plan.',
   '- add: mục mới, ngắn gọn, mỗi mục một việc. Do = việc đã làm, Check = số liệu đo được, Act = việc cải tiến tiếp theo, Plan = việc cần lên kế hoạch.',
   '- phaseTo: pha tiếp theo khi công việc đã sang bước mới; null nếu chưa.',
-  '- frame: chỉ điền mục khung đang trống (content = null) và chỉ khi nhật ký có đủ thông tin; nếu không thì để mảng rỗng.',
+  '- frame: chỉ điền mục khung đang trống (content = null) và chỉ khi nhật ký có đủ thông tin; nếu không thì để mảng rỗng. Mỗi ý viết trên một dòng riêng, không đánh số, không gạch đầu dòng.',
   '- Viết bằng tiếng Việt.',
   '- Cuộc trò chuyện có thể đã có đề xuất cho các nhật ký trước của task này; plan trong yêu cầu mới nhất là plan hiện tại (người dùng có thể đã sửa hoặc bỏ đề xuất cũ).',
   '',

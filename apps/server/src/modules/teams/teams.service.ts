@@ -1,8 +1,9 @@
-import path from 'node:path';
 import type { Team, TeamAgent } from '@dev-cockpit/shared';
+import type { Clock } from '../../clock.js';
 import type { DbHandle, Migration } from '../../db/database.js';
 import type { EventBus } from '../../realtime/event-bus.js';
 import { toDisplayPath } from '../../storage/display.js';
+import { FolderError, requireDirectory, resolveFolderInput } from '../../storage/folder-path.js';
 import type { SystemBridge } from '../../system/system.js';
 import { scanPlugin, toAgentDisplayName } from './plugin-scan.js';
 
@@ -66,6 +67,7 @@ export class TeamsService {
     private readonly db: DbHandle,
     private readonly bus: EventBus,
     private readonly system: SystemBridge,
+    private readonly clock: Clock,
   ) {}
 
   private rows(): StoredTeam[] {
@@ -107,12 +109,17 @@ export class TeamsService {
       );
   }
 
-  /** "+ Thêm team": the user picks a plugin folder; the team is named after the plugin. */
-  async add(): Promise<Team[]> {
-    const picked = await this.system.pickFolder('Chọn thư mục plugin AIDD của team');
-    if (!picked) return this.list();
-    const pluginDir = path.resolve(picked);
+  /** "+ Thêm team": the plugin folder the user chose in the folder picker; the team is named after the plugin. */
+  add(input: string): Team[] {
+    const pluginDir = resolveFolderInput(input);
+    requireDirectory(pluginDir);
     const scan = scanPlugin(pluginDir);
+    // The design asks for the plugin root, "nơi có thư mục agents/"; a folder without agents is no team.
+    if (scan.agents.length === 0) {
+      throw new FolderError(
+        'Thư mục này không có agent nào (agents/*.md). Chọn thư mục gốc của plugin, nơi có thư mục agents/.',
+      );
+    }
 
     const taken = new Set(this.rows().map((team) => team.id));
     const base = slugOf(scan.plugin);
@@ -127,13 +134,13 @@ export class TeamsService {
       repos: [],
       flow: scan.flow,
       agents: scan.agents,
-      scannedAt: new Date().toISOString(),
+      scannedAt: this.clock.now().toISOString(),
     });
     return this.changed();
   }
 
   /** "Quét lại plugin": reads the plugin folder again. */
-  rescan(id: string, now: Date = new Date()): Team[] {
+  rescan(id: string, now: Date = this.clock.now()): Team[] {
     const team = this.find(id);
     const scan = scanPlugin(team.pluginDir);
     this.db

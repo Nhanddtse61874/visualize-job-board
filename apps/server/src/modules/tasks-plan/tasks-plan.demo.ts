@@ -16,6 +16,8 @@ import type { TasksPlanStore } from './tasks-plan.store.js';
 
 let itemCount = 0;
 const it = (text: string, st: TaskStatus): PdcaItem => ({ id: `i${++itemCount}`, text, st, isNew: false });
+/** An item with a fixed id, so the ids of the other items stay as the design numbers them. */
+const xt = (id: string, text: string, st: TaskStatus): PdcaItem => ({ id, text, st, isNew: false });
 /** Local time in November 2026, as an ISO timestamp. */
 const at = (day: number, hour: number, minute: number): string =>
   new Date(2026, 10, day, hour, minute).toISOString();
@@ -80,7 +82,7 @@ function demoGroups(): DemoGroup[] {
             file: 'plan_code-review_20261119.md',
             fields: {
               problem: 'PR chờ review trung bình 2,5 ngày, nhiều PR phải sửa lại nhiều vòng.',
-              current: 'Chờ review 2,5 ngày · 41% PR sửa từ 3 vòng trở lên',
+              current: 'Chờ review 2,5 ngày\n41% PR sửa từ 3 vòng trở lên',
               causes: [
                 'Không có checklist review chung',
                 'Người review không cố định',
@@ -93,18 +95,41 @@ function demoGroups(): DemoGroup[] {
                 it('Viết checklist review 10 mục', 'done'),
                 it('Luân phiên người review theo tuần', 'done'),
                 it('Giới hạn PR tối đa 400 dòng', 'done'),
+                xt(
+                  'x1',
+                  'Thống nhất mẫu mô tả PR: mục tiêu, ảnh chụp màn hình, cách test và rủi ro khi release',
+                  'done',
+                ),
               ],
               D: [
                 it('Áp dụng checklist cho team (11/11)', 'done'),
                 it('Bật bot nhắc review sau 24h', 'done'),
+                xt(
+                  'x2',
+                  'Tách PR thanh toán 1.200 dòng thành 4 PR nhỏ (model, API, màn hình, test) để thử giới hạn 400 dòng',
+                  'done',
+                ),
+                xt(
+                  'x3',
+                  'Hướng dẫn 2 bạn mới tự review theo checklist trước khi gửi PR, kèm 3 PR mẫu làm tốt và chưa tốt',
+                  'done',
+                ),
               ],
-              C: [it('Chờ review: 2,5 → 1,3 ngày', 'done'), it('PR sửa ≥ 3 vòng: 41% → 22%', 'active')],
+              C: [
+                it('Chờ review: 2,5 → 1,3 ngày', 'done'),
+                it('PR sửa ≥ 3 vòng: 41% → 22%', 'active'),
+                xt(
+                  'x4',
+                  'So sánh số bình luận trên mỗi PR trước và sau khi dùng checklist để biết checklist có giúp review nhanh hơn không',
+                  'todo',
+                ),
+              ],
               A: [it('Đưa checklist vào template PR', 'todo')],
             },
             logs: [
               {
                 date: '2026-11-19',
-                text: 'Tổng hợp số liệu 2 tuần áp dụng checklist.',
+                text: 'Tổng hợp số liệu 2 tuần áp dụng checklist.\nChờ review còn 1,3 ngày, PR sửa từ 3 vòng còn 22%.',
                 by: APPROVED_LOG,
                 changes: ['+ Check: chờ review còn 1,3 ngày', '→ Chuyển pha sang Check'],
               },
@@ -130,7 +155,7 @@ function demoGroups(): DemoGroup[] {
               purpose: 'Giúp 2 bạn mới tự tin nhận task thật sau 2 tuần.',
               beneficiary: 'Thành viên mới và team lead',
               outcome: 'Mỗi bạn có 1 PR nhỏ được merge trong tuần thứ 2',
-              criteria: 'Khảo sát cuối tuần 2 đạt từ 4/5 · setup môi trường không quá 1 ngày',
+              criteria: 'Khảo sát cuối tuần 2 đạt từ 4/5\nSetup môi trường không quá 1 ngày',
             },
             pdca: {
               P: [

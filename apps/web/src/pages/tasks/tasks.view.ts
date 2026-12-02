@@ -1,3 +1,4 @@
+import type { ChangeEvent } from 'react';
 import {
   FRAME_EMPTY_TEXT,
   FRAME_SECTIONS,
@@ -7,10 +8,12 @@ import {
   formatDayMonth,
   formatDayMonthTime,
   formatDue,
+  frameLines,
   periodOf,
   planExportName,
   planMarkdown,
   planProgress,
+  PLAN_ITEM_MAX_CHARS,
   shortText,
   toIsoDate,
   type GroupKind,
@@ -27,6 +30,13 @@ import {
 import type { QuickRange } from '../../components/DateRangeFilter';
 import type { JumpTarget } from '../../components/JumpNav';
 import { hexA } from '../../lib/design';
+import {
+  DATE_ORDER_OPTIONS,
+  inDateOrder,
+  pageShowingNewest,
+  type DateOrder,
+  type SortOption,
+} from '../../lib/sort';
 
 /** Everything the "Việc cá nhân & Plan" screen shows, ported from renderVals() of design/prototype/Tasks.dc.html. */
 
@@ -38,6 +48,28 @@ export interface TasksData {
 }
 
 /** What the screen remembers between renders: the prototype's `state` minus the data that now lives on the server. */
+export type TaskOrder = 'todo' | 'added';
+export const TASK_ORDER_OPTIONS: readonly SortOption<TaskOrder>[] = [
+  { value: 'todo', label: 'Cần làm trước' },
+  { value: 'added', label: 'Thứ tự thêm' },
+];
+
+/** "Cần làm trước": unfinished tasks by due date (no date last), then finished ones; ties keep the order they were added in. */
+export function sortTasks(tasks: readonly Task[], order: TaskOrder): Task[] {
+  if (order === 'added') return [...tasks];
+  const done = (task: Task): number => (task.st === 'done' ? 1 : 0);
+  const due = (task: Task): string => task.due ?? '9999-12-31';
+  return tasks
+    .map((task, index) => ({ task, index }))
+    .sort(
+      (a, b) =>
+        done(a.task) - done(b.task) ||
+        (done(a.task) ? 0 : due(a.task).localeCompare(due(b.task))) ||
+        a.index - b.index,
+    )
+    .map(({ task }) => task);
+}
+
 export interface TasksUi {
   /** null selects the most recently changed task. */
   selected: string | null;
@@ -56,6 +88,9 @@ export interface TasksUi {
   histPage: number;
   logPage: number;
   taskPages: Record<string, number>;
+  taskSort: TaskOrder;
+  logSort: DateOrder;
+  histSort: DateOrder;
   logFrom: string;
   logTo: string;
   histFrom: string;
@@ -63,6 +98,10 @@ export interface TasksUi {
   checkText: string;
   /** The note being typed, ahead of what the server has stored. */
   note: { taskId: string; text: string } | null;
+  /** Why "Nhập .md" refused a file, for the task it was chosen for. */
+  importNote: { taskId: string; text: string } | null;
+  /** Why a PDCA item could not be saved; the editor stays open. */
+  itemError: { taskId: string; text: string } | null;
   /** The user's edits to a proposal, ahead of what the server has stored. */
   draft: ({ proposalId: string } & ProposalDraft) | null;
 }
@@ -84,12 +123,17 @@ export const INITIAL_TASKS_UI: TasksUi = {
   histPage: 0,
   logPage: 0,
   taskPages: {},
+  taskSort: 'todo',
+  logSort: 'desc',
+  histSort: 'desc',
   logFrom: '',
   logTo: '',
   histFrom: '',
   histTo: '',
   checkText: '',
   note: null,
+  importNote: null,
+  itemError: null,
   draft: null,
 };
 
@@ -103,6 +147,8 @@ export interface TasksActions {
   addCheck(taskId: string, text: string): void;
   setCheck(taskId: string, checkId: string, done: boolean): void;
   createPlan(taskId: string, template: PlanTemplate): void;
+  /** "Nhập .md": sends the chosen file for the plan of a task. */
+  importPlan(taskId: string, file: File): void;
   addItem(taskId: string, phase: PdcaPhase, text: string): void;
   editItem(taskId: string, itemId: string, text: string): void;
   cycleItem(taskId: string, itemId: string): void;
@@ -142,6 +188,7 @@ const FRAME_COLORS: Record<PlanTemplate, readonly string[]> = {
   problem: ['#FF8F8F', '#F2B33D', '#B3A6FF', '#5FD49C'],
   purpose: ['#7FB2FF', '#B3A6FF', '#5FD49C', '#F2B33D'],
 };
+const ITEM_TOO_LONG = 'Mục dài tối đa 3.000 ký tự';
 const TASKS_PER_PAGE = 4;
 const VERSIONS_PER_PAGE = 4;
 const LOGS_PER_PAGE = 3;
@@ -285,9 +332,20 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
 
   // ---- Groups and tasks ----------------------------------------------------------------------------
 
+  const sortedTasks = new Map(board.groups.map((g) => [g.id, sortTasks(g.tasks, ui.taskSort)]));
+  // A group opens on the page of the selected task, unless the user paged it.
+  const shownPages: Record<string, number> = {};
+  for (const g of board.groups) {
+    const at = (sortedTasks.get(g.id) ?? []).findIndex((t) => t.id === selectedId);
+    shownPages[g.id] = ui.taskPages[g.id] ?? (at < 0 ? 0 : Math.floor(at / TASKS_PER_PAGE));
+  }
+  const pagesExcept = (groupId: string): Record<string, number> =>
+    Object.fromEntries(Object.entries(shownPages).filter(([id]) => id !== groupId));
+
   const groups = board.groups.map((g) => {
     const open = !ui.collapsed[g.id];
-    const tpg = pager(g.tasks.length, ui.taskPages[g.id] ?? 0, TASKS_PER_PAGE, (i) =>
+    const groupTasks = sortedTasks.get(g.id) ?? [];
+    const tpg = pager(groupTasks.length, shownPages[g.id] ?? 0, TASKS_PER_PAGE, (i) =>
       actions.set({ taskPages: { ...ui.taskPages, [g.id]: i } }),
     );
     return {
@@ -308,10 +366,14 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
       startAdd: () => actions.set({ addingTo: g.id, newTask: '' }),
       addTask: () => {
         const name = ui.newTask.trim();
-        if (name) actions.addTask(g.id, name);
+        if (name) {
+          // The new task becomes the selected one: its group follows it, the others stay where they are.
+          actions.set({ taskPages: pagesExcept(g.id) });
+          actions.addTask(g.id, name);
+        }
       },
       pg: tpg,
-      tasks: g.tasks.slice(tpg.start, tpg.end).map((t) => {
+      tasks: groupTasks.slice(tpg.start, tpg.end).map((t) => {
         const on = selectedId === t.id;
         const pct = t.plan ? planProgress(t.plan.pdca) : SP[t.st][0];
         const pc = t.plan ? PHASE_COLOR[t.plan.phase] : SP[t.st][1];
@@ -336,10 +398,13 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
           pick: () =>
             actions.set({
               selected: t.id,
+              importNote: null,
+              itemError: null,
               showMd: false,
               log: '',
               editing: null,
               adding: null,
+              taskPages: { ...shownPages },
               histPage: 0,
               logPage: 0,
               logFrom: '',
@@ -370,18 +435,20 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
 
   const frame = plan
     ? FRAME_SECTIONS[plan.template].map((section, i) => {
-        const value = plan.fields[section.key];
+        const ideas = frameLines(plan.fields[section.key]);
         const color = FRAME_COLORS[plan.template][i] ?? '#7FB2FF';
-        const list = section.list && Array.isArray(value) && value.length ? value : null;
-        const text = !section.list && typeof value === 'string' && value ? value : null;
-        const has = list !== null || text !== null;
+        const has = ideas.length > 0;
+        const isList = section.list && has;
+        const isBullets = !section.list && ideas.length > 1;
         return {
           num: String(i + 1),
           label: section.label,
-          isList: list !== null,
-          isText: list === null,
-          list: list ?? [],
-          text: text ?? FRAME_EMPTY_TEXT,
+          isList,
+          isBullets,
+          isText: !isList && !isBullets,
+          list: isList ? ideas : [],
+          bullets: isBullets ? ideas : [],
+          text: ideas[0] ?? FRAME_EMPTY_TEXT,
           textStyle:
             'font-size:13px;line-height:1.55;' + (has ? 'color:#E7E9EE' : 'color:#6B7385;font-style:italic'),
           numStyle: `width:20px;height:20px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;font-family:JetBrains Mono,monospace;color:${color};background:${hexA(color, 0.15)}`,
@@ -407,7 +474,7 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
             state: i < cur ? 'Xong' : isCur ? 'Đang ở đây' : 'Sắp tới',
             isAdding: isAdd,
             notAdding: !isAdd,
-            startAdd: () => actions.set({ adding: k, addText: '', editing: null }),
+            startAdd: () => actions.set({ adding: k, addText: '', editing: null, itemError: null }),
             avatarStyle:
               `width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;font-family:JetBrains Mono,monospace;color:${c};background:${hexA(c, 0.15)};border:1.5px solid ${hexA(c, 0.6)}` +
               (isCur ? ';animation:dcpulse 1.6s ease-out infinite' : ''),
@@ -443,17 +510,17 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
                   x.st === 'done' ? '#C9CED8' : '#E7E9EE'
                 }`,
                 rowStyle:
-                  'display:flex;align-items:flex-start;gap:7px;' +
+                  'display:flex;align-items:flex-start;gap:7px;border-radius:7px;padding:5px 6px;margin:0 -6px;' +
                   (x.isNew
-                    ? 'background:rgba(91,155,255,0.08);border:1px solid rgba(91,155,255,0.35);border-radius:7px;padding:5px 6px;margin:0 -6px;'
-                    : ''),
+                    ? 'background:rgba(91,155,255,0.08);border:1px solid rgba(91,155,255,0.35)'
+                    : 'background:#161920;border:1px solid #2A2F3A'),
                 cycle: () => {
-                  actions.set({ histPage: 0 });
+                  actions.set({ histPage: pageShowingNewest(ui.histSort) });
                   actions.cycleItem(t0.id, x.id);
                 },
-                edit: () => actions.set({ editing: x.id, editText: x.text, adding: null }),
+                edit: () => actions.set({ editing: x.id, editText: x.text, adding: null, itemError: null }),
                 remove: () => {
-                  actions.set({ histPage: 0 });
+                  actions.set({ histPage: pageShowingNewest(ui.histSort) });
                   actions.removeItem(t0.id, x.id);
                 },
               };
@@ -543,7 +610,7 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
       dismiss: () => actions.dismissProposal(taskId),
       refresh: () => actions.refreshProposal(taskId),
       apply: () => {
-        actions.set({ histPage: 0, logPage: 0 });
+        actions.set({ histPage: pageShowingNewest(ui.histSort), logPage: pageShowingNewest(ui.logSort) });
         actions.applyProposal(taskId, P0.id, { rows, includePhase });
       },
       rows: rows.map((r): ProposalRowView => {
@@ -605,10 +672,14 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
     quick,
     (from, to) => actions.set({ logFrom: from, logTo: to, logPage: 0 }),
   );
-  const hpg = pager(hr.items.length, ui.histPage, VERSIONS_PER_PAGE, (i) => actions.set({ histPage: i }));
-  const lpg = pager(lr.items.length, ui.logPage, LOGS_PER_PAGE, (i) => actions.set({ logPage: i }));
-  const history = hr.items.slice(hpg.start, hpg.end).map((h, j) => {
-    const i = hpg.start + j;
+  // Both lists arrive newest first; the marker stays on the newest version whichever way they are ordered.
+  const hNewest = hr.items[0];
+  const hItems = inDateOrder(hr.items, ui.histSort);
+  const lItems = inDateOrder(lr.items, ui.logSort);
+  const hpg = pager(hItems.length, ui.histPage, VERSIONS_PER_PAGE, (i) => actions.set({ histPage: i }));
+  const lpg = pager(lItems.length, ui.logPage, LOGS_PER_PAGE, (i) => actions.set({ logPage: i }));
+  const history = hItems.slice(hpg.start, hpg.end).map((h) => {
+    const top = h === hNewest;
     const isSession = h.who.indexOf('Session') === 0;
     return {
       v: `v${h.version}`,
@@ -623,11 +694,11 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
           : 'color:#9CC2FF;background:rgba(91,155,255,0.15)'),
       dotStyle:
         `position:relative;z-index:1;width:12px;height:12px;margin-top:2px;border-radius:50%;flex-shrink:0;box-sizing:border-box;background:#12141A;border:2px solid ${
-          i === 0 ? '#5B9BFF' : '#4A5160'
-        }` + (i === 0 ? ';box-shadow:0 0 0 3px rgba(91,155,255,0.2)' : ''),
+          top ? '#5B9BFF' : '#4A5160'
+        }` + (top ? ';box-shadow:0 0 0 3px rgba(91,155,255,0.2)' : ''),
     };
   });
-  const logs = lr.items.slice(lpg.start, lpg.end).map((l) => ({
+  const logs = lItems.slice(lpg.start, lpg.end).map((l) => ({
     date: formatDayMonth(l.date),
     text: l.text,
     // A log nothing was applied from (Planner off, failed, or the proposal was dropped) has no Planner box.
@@ -690,7 +761,11 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
           return {
             label: SPT[k][0],
             checked: flag(on),
-            pick: () => actions.setStatus(t0.id, k),
+            pick: () => {
+              // The status may move the task to another page of its group: the group follows it again.
+              if (g0) actions.set({ taskPages: pagesExcept(g0.id) });
+              actions.setStatus(t0.id, k);
+            },
             style:
               'height:32px;padding:0 12px;border-radius:7px;border:0;font:inherit;font-size:12px;font-weight:600;cursor:pointer;' +
               (on
@@ -759,6 +834,21 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
     lpg,
     lrc: lr.ctl,
     hrc: hr.ctl,
+    tsort: {
+      value: ui.taskSort,
+      options: TASK_ORDER_OPTIONS,
+      onChange: (taskSort: TaskOrder) => actions.set({ taskSort, taskPages: {} }),
+    },
+    lsort: {
+      value: ui.logSort,
+      options: DATE_ORDER_OPTIONS,
+      onChange: (logSort: DateOrder) => actions.set({ logSort, logPage: 0 }),
+    },
+    hsort: {
+      value: ui.histSort,
+      options: DATE_ORDER_OPTIONS,
+      onChange: (histSort: DateOrder) => actions.set({ histSort, histPage: 0 }),
+    },
     historyCount: plan ? `${plan.history.length} phiên bản` : '',
     todayLabel: `Hôm nay · ${formatDayMonth(toIsoDate(now))}/${now.getFullYear()}`,
     sessionChip,
@@ -795,10 +885,15 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
         actions.set({ editing: null });
         return;
       }
-      actions.set({ editing: null, editText: '', histPage: 0 });
+      if (text.length > PLAN_ITEM_MAX_CHARS) {
+        actions.set({ itemError: { taskId: t0.id, text: ITEM_TOO_LONG } });
+        return;
+      }
+      // The editor closes when the server has the new text; a refusal leaves it open with the reason.
+      actions.set({ histPage: pageShowingNewest(ui.histSort) });
       actions.editItem(t0.id, id, text);
     },
-    cancelEdit: () => actions.set({ editing: null, editText: '' }),
+    cancelEdit: () => actions.set({ editing: null, editText: '', itemError: null }),
     saveAdd: () => {
       const phase = ui.adding;
       const text = ui.addText.trim();
@@ -806,12 +901,18 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
         actions.set({ adding: null });
         return;
       }
-      actions.set({ adding: null, addText: '', histPage: 0 });
+      if (text.length > PLAN_ITEM_MAX_CHARS) {
+        actions.set({ itemError: { taskId: t0.id, text: ITEM_TOO_LONG } });
+        return;
+      }
+      actions.set({ histPage: pageShowingNewest(ui.histSort) });
       actions.addItem(t0.id, phase, text);
     },
-    cancelAdd: () => actions.set({ adding: null, addText: '' }),
+    cancelAdd: () => actions.set({ adding: null, addText: '', itemError: null }),
     undo: () => {
-      if (t0) actions.undo(t0.id);
+      if (!t0) return;
+      actions.set({ histPage: pageShowingNewest(ui.histSort) });
+      actions.undo(t0.id);
     },
     proposeCycle: () => {
       if (t0) actions.proposeCycle(t0.id);
@@ -832,11 +933,29 @@ export function buildTasksView(data: TasksData, ui: TasksUi, actions: TasksActio
     mdFile,
     mdButton: ui.showMd ? 'Ẩn bản .md' : 'Xuất .md',
     toggleMd: () => actions.set({ showMd: !ui.showMd }),
+    importNote: {
+      show: !!t0 && ui.importNote?.taskId === t0.id,
+      text: t0 && ui.importNote?.taskId === t0.id ? ui.importNote.text : '',
+      close: () => actions.set({ importNote: null }),
+    },
+    itemError: {
+      show: !!t0 && ui.itemError?.taskId === t0.id,
+      text: t0 && ui.itemError?.taskId === t0.id ? ui.itemError.text : '',
+      close: () => actions.set({ itemError: null }),
+    },
+    importPlan: (event: ChangeEvent<HTMLInputElement>) => {
+      const input = event.target;
+      const file = input.files?.[0];
+      // Lets the same file be chosen again, e.g. after fixing it.
+      input.value = '';
+      if (file && t0) actions.importPlan(t0.id, file);
+    },
     copyMd: () => actions.copyMarkdown(mdText),
     downloadMd: () => actions.downloadMarkdown(mdFile, mdText),
     submitLog: () => {
       const text = ui.log.trim();
       if (!text || updating || !t0) return;
+      actions.set({ logPage: pageShowingNewest(ui.logSort) });
       actions.submitLog(t0.id, text);
     },
     submitLabel: updating ? 'Session đang đọc nhật ký…' : 'Gửi cho session',

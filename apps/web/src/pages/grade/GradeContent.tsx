@@ -77,12 +77,14 @@ export function GradeContent({ v }: { v: GradeView }) {
             )}
             <button
               type="button"
+              onClick={v.exportReport}
               style={css(
                 'height: 44px; padding: 0 14px; border-radius: 12px; background: #161920; border: 1px solid #262A33; color: #A0A8B6; font: inherit; font-size: 13px; cursor: pointer',
               )}
             >
-              Xuất báo cáo · chưa có template
+              {v.exportLabel}
             </button>
+            {v.hasExportNote && <span style={css(v.exportNoteStyle)}>{v.exportNote}</span>}
           </div>
         </header>
         <section
@@ -196,6 +198,46 @@ export function GradeContent({ v }: { v: GradeView }) {
               'display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid #232731',
             )}
           >
+            <label
+              style={css('display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8A93A2')}
+            >
+              Track
+              <select
+                value={v.memberTrack}
+                onChange={(event) => v.onMemberTrack(event.target.value)}
+                aria-label={v.memberTrackAria}
+                style={css(
+                  'height: 30px; padding: 0 8px; border-radius: 8px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px',
+                )}
+              >
+                {v.trackOptions.map((op) => (
+                  <option key={op.value} value={op.value} disabled={op.disabled}>
+                    {op.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label
+              style={css(
+                'display: flex; align-items: center; gap: 6px; font-size: 12px; color: #8A93A2; margin-right: 8px',
+              )}
+            >
+              Level hiện tại
+              <select
+                value={v.memberLevel}
+                onChange={(event) => v.onMemberLevel(event.target.value)}
+                aria-label={v.memberLevelAria}
+                style={css(
+                  'height: 30px; padding: 0 8px; border-radius: 8px; background: #12141A; border: 1px solid #2A2F3A; color: #E7E9EE; font: inherit; font-size: 12px',
+                )}
+              >
+                {v.levelOptions.map((op) => (
+                  <option key={op.value} value={op.value} disabled={op.disabled}>
+                    {op.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <span style={css('font-size: 12px; color: #8A93A2')}>Đánh giá kiểu</span>
             <span style={css(v.modeChip.style)}>{v.modeChip.label}</span>
             <span style={css('font-size: 12px; color: #8A93A2; margin-left: 8px')}>Level cần đánh giá</span>

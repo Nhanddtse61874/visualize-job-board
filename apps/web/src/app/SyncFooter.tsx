@@ -2,7 +2,7 @@ import type { ModuleId, SyncStatus } from '@dev-cockpit/shared';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { css } from '../lib/css';
-import { useEvent } from '../lib/realtime';
+import { useEvent, useReconnect } from '../lib/realtime';
 import { formatRelative } from '../lib/relative-time';
 import { useJiraSync } from '../lib/use-jira-sync';
 import { useAppInfo } from './AppInfo';
@@ -31,6 +31,8 @@ export function SyncFooter() {
   const modules = useModules();
   // Re-rendering is enough to move "N phút trước" forward.
   const [, setTick] = useState(0);
+  const [version, setVersion] = useState(0);
+  useReconnect(() => setVersion((value) => value + 1));
 
   useEffect(() => {
     let active = true;
@@ -46,7 +48,7 @@ export function SyncFooter() {
       active = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [version]);
 
   useEvent('sync.changed', setSources);
 

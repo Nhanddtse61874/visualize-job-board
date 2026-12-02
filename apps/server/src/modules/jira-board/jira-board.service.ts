@@ -40,7 +40,8 @@ function defaultWork(issue: JiraIssue): TicketWork {
 
 function boardPhase(run: AgentRun, index: number): BoardPhase {
   const phase = run.phases[index];
-  const waiting = phase?.st === 'done' && run.handoffs[index]?.st === 'waiting';
+  // A phase waiting for the user (to review its result, or for AIDD's confirmation to hand over) is "Chờ bạn".
+  const waiting = phase?.st === 'waiting' || (phase?.st === 'done' && run.handoffs[index]?.st === 'waiting');
   const state = waiting ? 'waiting' : phase?.st === 'skipped' || !phase ? 'pending' : phase.st;
   return {
     name: phase?.role.name ?? '',

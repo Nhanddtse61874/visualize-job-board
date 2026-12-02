@@ -39,28 +39,40 @@ export class NotificationRules {
   /** "Phase / session hoàn thành", "AIDD chờ bạn xác nhận", "Phase lỗi". */
   onPhase(notice: PhaseNotice): void {
     const link = '/agents';
-    if (notice.kind === 'done') {
-      const files = notice.files.length ? ` · bàn giao ${notice.files.join(', ')}` : '';
-      this.notifications.notify({
-        rule: 'nDone',
-        title: 'Phase hoàn thành',
-        body: `${notice.session} xong${files}`,
-        link,
-      });
-    } else if (notice.kind === 'waiting') {
-      this.notifications.notify({
-        rule: 'nConfirm',
-        title: 'AIDD chờ bạn xác nhận',
-        body: `${notice.session} xong, chờ bạn xác nhận bàn giao${notice.next ? ` → ${notice.next}` : ''}`,
-        link,
-      });
-    } else {
-      this.notifications.notify({
-        rule: 'nFail',
-        title: 'Phase lỗi',
-        body: `${notice.session}: ${notice.error ?? 'agent dừng vì lỗi'}`,
-        link,
-      });
+    const files = notice.files.length ? ` · bàn giao ${notice.files.join(', ')}` : '';
+    switch (notice.kind) {
+      case 'done':
+        this.notifications.notify({
+          rule: 'nDone',
+          title: 'Phase hoàn thành',
+          body: `${notice.session} xong${files}`,
+          link,
+        });
+        break;
+      case 'review':
+        this.notifications.notify({
+          rule: 'nDone',
+          title: 'Agent xong, chờ bạn duyệt',
+          body: `${notice.session} xong${files}`,
+          link,
+        });
+        break;
+      case 'waiting':
+        this.notifications.notify({
+          rule: 'nConfirm',
+          title: 'AIDD chờ bạn xác nhận',
+          body: `${notice.session} xong, chờ bạn xác nhận bàn giao${notice.next ? ` → ${notice.next}` : ''}`,
+          link,
+        });
+        break;
+      case 'failed':
+        this.notifications.notify({
+          rule: 'nFail',
+          title: 'Phase lỗi',
+          body: `${notice.session}: ${notice.error ?? 'agent dừng vì lỗi'}`,
+          link,
+        });
+        break;
     }
   }
 

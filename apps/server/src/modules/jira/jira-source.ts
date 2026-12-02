@@ -121,7 +121,15 @@ export function parseIssues(raw: unknown, siteUrl: string, mine: boolean): JiraI
     const category = isObject(status.statusCategory) ? status.statusCategory : {};
     const issueType = isObject(fields.issuetype) ? fields.issuetype : {};
     const parent = isObject(fields.parent) ? fields.parent : {};
+    const parentFields = isObject(parent.fields) ? parent.fields : {};
     const priority = isObject(fields.priority) ? fields.priority : {};
+    const subtask =
+      issueType.subtask === true ||
+      issueType.hierarchyLevel === -1 ||
+      SUBTASK_TYPE.test(text(issueType.name) ?? '');
+    // Only the parent of a sub-task is a "ticket cha"; the key is checked before it is used in a link.
+    const rawParent = subtask ? text(parent.key) : undefined;
+    const parentKey = rawParent && ISSUE_KEY.test(rawParent) ? rawParent : null;
     const due = text(fields.duedate);
     // Only the display name: the e-mail address and account id are never kept.
     const assignee = isObject(fields.assignee) ? (text(fields.assignee.displayName) ?? null) : null;
@@ -129,15 +137,13 @@ export function parseIssues(raw: unknown, siteUrl: string, mine: boolean): JiraI
       {
         key,
         title: text(fields.summary) ?? key,
-        type:
-          issueType.subtask === true || SUBTASK_TYPE.test(text(issueType.name) ?? '')
-            ? 'Sub-task'
-            : (text(issueType.name) ?? 'Task'),
+        type: subtask ? 'Sub-task' : (text(issueType.name) ?? 'Task'),
         priority: toPriority(text(priority.name)),
         status: text(status.name) ?? '',
         statusCategory: toStatusCategory(text(category.key), text(category.name)),
         due: due && /^\d{4}-\d{2}-\d{2}/.test(due) ? due.slice(0, 10) : null,
-        parentKey: text(parent.key) ?? null,
+        parentKey,
+        parentTitle: parentKey ? (text(parentFields.summary) ?? null) : null,
         resolvedAt: text(fields.resolutiondate) ?? null,
         sprint: activeSprint(fields),
         url: `${siteUrl.replace(/\/+$/, '')}/browse/${key}`,

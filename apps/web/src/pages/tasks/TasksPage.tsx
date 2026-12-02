@@ -1,10 +1,18 @@
-import type { ProposalDraft, TasksBoard, TasksCreated } from '@dev-cockpit/shared';
+import {
+  PLAN_IMPORT_MAX_CHARS,
+  PLAN_IMPORT_TOO_LARGE,
+  type ProposalDraft,
+  type TasksBoard,
+  type TasksCreated,
+} from '@dev-cockpit/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppInfo } from '../../app/AppInfo';
-import { api } from '../../lib/api';
-import { useEvent } from '../../lib/realtime';
+import { ApiError, api } from '../../lib/api';
+import { useEvent, useReconnect } from '../../lib/realtime';
+import { pageShowingNewest } from '../../lib/sort';
 import { useResource } from '../../lib/use-resource';
 import { TasksContent } from './TasksContent';
+import { createItemSaver } from './item-saver';
 import { LatestSaver } from './latest-saver';
 import { INITIAL_TASKS_UI, buildTasksView, type TasksActions, type TasksUi } from './tasks.view';
 
@@ -36,6 +44,10 @@ export function TasksPage() {
     const next = Array.isArray(answer?.groups) ? answer : EMPTY_BOARD;
     setBoard((current) => (current && current.rev > next.rev ? current : next));
   }, []);
+  // Events sent while the connection was down are gone (a Planner run the server restarted on shows as running
+  // for good): the board is read again once the connection is back.
+  const [version, setVersion] = useState(0);
+  useReconnect(() => setVersion((value) => value + 1));
   useEffect(() => {
     let active = true;
     api
@@ -47,7 +59,7 @@ export function TasksPage() {
     return () => {
       active = false;
     };
-  }, [accept]);
+  }, [accept, version]);
   useEvent('tasks.changed', accept);
 
   const actions = useMemo<TasksActions>(() => {
@@ -60,6 +72,12 @@ export function TasksPage() {
         })
         .catch(() => undefined);
     };
+    const saveItem = createItemSaver({
+      accept,
+      update: (change) => setUi(change),
+    });
+    const itemMessage = (error: unknown): string =>
+      error instanceof ApiError ? error.message : 'Không lưu được mục';
     const create = (request: Promise<TasksCreated>, after: (id: string) => void): void => {
       request
         .then((created) => {
@@ -104,10 +122,48 @@ export function TasksPage() {
       setCheck: (taskId, checkId, done) =>
         run(api.patch<TasksBoard>(taskUrl(taskId, `/checks/${encodeURIComponent(checkId)}`), { done })),
       createPlan: (taskId, template) => run(api.post<TasksBoard>(taskUrl(taskId, '/plan'), { template })),
+      importPlan: (taskId, file) => {
+        if (file.size > PLAN_IMPORT_MAX_CHARS) {
+          set({ importNote: { taskId, text: PLAN_IMPORT_TOO_LARGE } });
+          return;
+        }
+        set({ importNote: null });
+        file
+          .text()
+          .then((content) =>
+            api.post<TasksBoard>(taskUrl(taskId, '/plan/import'), { name: file.name, content }),
+          )
+          .then((next) => {
+            // The file replaced the plan: a draft of the proposal that was waiting for it no longer applies.
+            proposals.drop(taskId);
+            accept(next);
+            setUi((current) => ({
+              ...current,
+              editing: null,
+              adding: null,
+              histPage: pageShowingNewest(current.histSort),
+            }));
+          })
+          .catch((error: unknown) =>
+            set({
+              importNote: { taskId, text: error instanceof ApiError ? error.message : 'Không đọc được file' },
+            }),
+          );
+      },
       addItem: (taskId, phase, text) =>
-        run(api.post<TasksBoard>(taskUrl(taskId, '/plan/items'), { phase, text })),
+        saveItem(
+          () => api.post<TasksBoard>(taskUrl(taskId, '/plan/items'), { phase, text }),
+          taskId,
+          (current) => (current.adding === phase ? { adding: null, addText: '' } : {}),
+          itemMessage,
+        ),
       editItem: (taskId, itemId, text) =>
-        run(api.patch<TasksBoard>(taskUrl(taskId, `/plan/items/${encodeURIComponent(itemId)}`), { text })),
+        saveItem(
+          () => api.patch<TasksBoard>(taskUrl(taskId, `/plan/items/${encodeURIComponent(itemId)}`), { text }),
+          taskId,
+          (current) => (current.editing === itemId ? { editing: null, editText: '' } : {}),
+          itemMessage,
+        ),
       cycleItem: (taskId, itemId) =>
         run(api.post<TasksBoard>(taskUrl(taskId, `/plan/items/${encodeURIComponent(itemId)}/cycle`))),
       removeItem: (taskId, itemId) =>

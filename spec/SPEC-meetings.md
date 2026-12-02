@@ -8,17 +8,18 @@ Màn hình "Lịch họp" (`design/prototype/Meetings.dc.html`): lịch họp c�
 - **Trạng thái mỗi cuộc họp:** sắp họp → đã họp (chờ lấy log / chờ bạn tải tay) → đang lấy transcript → đang sửa chính tả → đang phân loại → hoàn tất; ngoài ra có không lấy được (3 lý do của design), dùng note thay log, đã bỏ qua.
 - **Thao tác:** lấy transcript một cuộc họp hoặc tất cả cuộc họp bạn tạo, thử lại, tải file tay (`.vtt`, `.docx`, `.txt`, `.md`, tối đa 5 MB), bỏ qua, ghi note thay log, bổ sung log.
 - **Scribe:** nhận transcript hoặc note, trả về bản đầy đủ đã sửa chính tả, bản tóm tắt theo mục, phân loại (meeting / sharing / 1on1) và tags. Chạy nền; mỗi bước phát sự kiện realtime. Kết quả ghi thành `<mục>_<tên cuộc họp>_yyyymmdd.md` và `_summary.md` (khi mục bật `_summary`), lần chạy được ghi vào sổ `own-runs`.
-- **Màn hình:** 5 chỉ số, lịch tuần T2–T6 08:00–18:00 có vạch "bây giờ", danh sách theo tháng có lọc trạng thái, tìm theo tên, khoảng ngày, phân trang 8 dòng, và khung chi tiết đọc log từ thư mục logs.
+- **Màn hình:** 5 chỉ số, lịch tuần T2–T6 08:00–18:00 có vạch "bây giờ", danh sách theo tháng có lọc trạng thái, tìm theo tên, khoảng ngày, sắp xếp "Sớm → muộn" (mặc định) / "Muộn → sớm", phân trang 8 dòng (danh sách mở ở trang bắt đầu từ hôm nay, trang đầu có thể ngắn hơn 8 dòng; đổi lọc hay sắp xếp thì về trang đó), và khung chi tiết đọc log từ thư mục logs.
 - **Cho module khác:** `today()`, `startingWithin(phút)`, `needingManualUpload()`; sự kiện `meetings.starting` (trước giờ họp 10 phút, một lần) và `meetings.transcript-needed` (họp xong mà phải tải tay, hoặc lấy tự động lỗi).
 
 ## API và sự kiện
 
-- `GET /api/meetings/overview` · `GET /api/meetings?filter&q&from&to&page&size` · `GET /api/meetings/week?start=yyyy-mm-dd` · `GET /api/meetings/today` · `GET /api/meetings/:id`
+- `GET /api/meetings/overview` · `GET /api/meetings?filter&q&from&to&sort&page&size` (không có `page` thì trả trang bắt đầu từ hôm nay; kết quả có `pages`, `start`) · `GET /api/meetings/week?start=yyyy-mm-dd` · `GET /api/meetings/today` · `GET /api/meetings/:id`
 - `POST /api/meetings/fetch-all` · `POST /api/meetings/:id/fetch` · `…/upload` `{ name, content(base64) }` · `…/skip` · `…/note` `{ text }` · `…/reopen`
 - Sự kiện: `meetings.changed` (mang overview), `meetings.starting`, `meetings.transcript-needed`.
 
 ## Quyết định
 
+- **Thứ tự danh sách (KAN-25, 01/12/2026):** kỳ có cả các buổi tương lai của họp lặp lại, nên mặc định sớm → muộn và neo ở hôm nay: cuộc họp đầu tiên của hôm nay (hoặc sau đó) mở đầu một trang; với "Muộn → sớm" thì neo ở cuộc họp đầu tiên của hôm nay hoặc trước đó. Ranh giới trang tính ở server (`page-around.ts`).
 - **Không tự mở Outlook.** Lần chạy thử thật đã mở Outlook qua COM và Outlook bật cửa sổ đăng nhập. Vì vậy chỉ đọc khi bạn đang mở Outlook (có cửa sổ chính); Outlook đóng thì báo "chưa cấu hình" kèm lý do, Outlook treo thì dừng sau 45 giây và báo lỗi. Khoảng ngày truyền qua biến môi trường, không ghép vào script.
 - **Transcript:** máy này chưa lấy transcript Teams tự động được, nên chỉ có nguồn "không khả dụng": mọi cuộc họp đi theo đường tải tay của design, kể cả họp bạn tạo. Toàn bộ đường tự động (nút "Lấy transcript", "Thử lại", banner lỗi) vẫn có và chạy khi cắm nguồn trả transcript; test server chứng minh bằng nguồn giả. Tắt công tắc "Transcript Teams" cũng đưa mọi cuộc họp về đường tải tay.
 - **Một lần gọi Scribe cho cả sửa chính tả và phân loại.** "Đang sửa chính tả" là lúc Scribe chạy; "Đang phân loại" là lúc đặt tên và ghi file.

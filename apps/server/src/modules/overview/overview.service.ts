@@ -139,22 +139,28 @@ export class OverviewService {
     const tasks = this.sources.taskCounts();
     const doneByAgent = this.sources.doneByAgentToday();
 
-    const tickets = issues.filter((issue) => issue.type !== 'Sub-task' || !issue.parentKey);
-    const subtasks = issues.filter((issue) => issue.type === 'Sub-task' && issue.parentKey);
+    // A sub-task sits on its parent's card only when the parent is on the board; otherwise it is a card of its own.
+    const parentKeys = new Set(issues.filter((issue) => issue.type !== 'Sub-task').map((issue) => issue.key));
+    const nested = (issue: JiraIssue): boolean =>
+      issue.type === 'Sub-task' && issue.parentKey !== null && parentKeys.has(issue.parentKey);
+    const tickets = issues.filter((issue) => !nested(issue));
+    const subtasks = issues.filter(nested);
     const dueToday = dueTodayOf(issues, today);
     const upcoming = meetings.filter((meeting) => new Date(meeting.start).getTime() >= now.getTime());
     const next = upcoming[0];
 
     return {
       kpis: {
-        jiraOpen: tickets.filter((issue) => issue.statusCategory !== 'done').length,
-        jiraSubtasks: subtasks.length,
+        // A sub-task is counted as a sub-task, on its parent's card or not, as the Jira screen does.
+        jiraOpen: tickets.filter((issue) => issue.type !== 'Sub-task' && issue.statusCategory !== 'done')
+          .length,
+        jiraSubtasks: issues.filter((issue) => issue.type === 'Sub-task').length,
         jiraDueToday: dueToday.length,
         meetingsToday: meetings.length,
         nextMeeting: next ? `${next.title} ${clockOf(new Date(next.start))}` : null,
         runningPhases: phases.filter((phase) => phase.status === 'running' || phase.status === 'waiting')
           .length,
-        waitingConfirm: phases.filter((phase) => phase.status === 'waiting').length,
+        waitingConfirm: phases.filter((phase) => phase.status === 'waiting' && phase.handoff).length,
         personalTasks: tasks.open,
         groups: tasks.groups,
         nearestDue: tasks.nearestDue,
@@ -223,7 +229,9 @@ export class OverviewService {
         entry = { category: ticket.statusCategory, column: { name, tickets: [] } };
         byStatus.set(name, entry);
       }
-      const ticketWork = work.get(ticket.key) ?? IDLE_TICKET;
+      // A sub-task whose parent is not on the board gets the state of a nested one, so both screens agree.
+      const fallback = ticket.type === 'Sub-task' ? (ticket.mine ? YOUR_SUBTASK : IDLE_SUBTASK) : IDLE_TICKET;
+      const ticketWork = work.get(ticket.key) ?? fallback;
       entry.column.tickets.push({
         key: ticket.key,
         title: ticket.title,

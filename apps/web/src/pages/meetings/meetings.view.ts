@@ -7,15 +7,22 @@ import {
   type MeetingDetail,
   type MeetingFilter,
   type MeetingKind,
+  type MeetingSort,
   type MeetingStatusKey,
   type MeetingsOverview,
   type MeetingsPage,
 } from '@dev-cockpit/shared';
 import type { ChangeEvent, ReactNode } from 'react';
 import { hexA } from '../../lib/design';
-import { paginate } from '../../lib/paginate';
+import { pageInfo } from '../../lib/paginate';
+import type { SortOption } from '../../lib/sort';
 
 /** Everything the Meetings screen shows, ported from renderVals() of design/prototype/Meetings.dc.html. */
+
+export const MEETING_SORT_OPTIONS: readonly SortOption<MeetingSort>[] = [
+  { value: 'asc', label: 'Sớm → muộn' },
+  { value: 'desc', label: 'Muộn → sớm' },
+];
 
 export type LogTab = 'full' | 'summary';
 
@@ -32,7 +39,9 @@ export interface MeetingsUi {
   /** Meeting whose note form is open. */
   noting: string | null;
   noteText: string;
-  page: number;
+  sort: MeetingSort;
+  /** null: the page that starts at today, chosen by the server. */
+  page: number | null;
   q: string;
   from: string;
   to: string;
@@ -62,6 +71,21 @@ export interface MeetingsActions {
 }
 
 export const PAGE_SIZE = 8;
+
+/**
+ * URL of the list for what the user chose. Without a chosen page the server picks the one that starts at today, so a
+ * realtime reload keeps the page the user opened and changing the filter, the sort or the search goes back to today's.
+ */
+export function meetingsListUrl(
+  ui: Pick<MeetingsUi, 'filter' | 'sort' | 'page' | 'q' | 'from' | 'to'>,
+): string {
+  const query = new URLSearchParams({ filter: ui.filter, sort: ui.sort, size: String(PAGE_SIZE) });
+  if (ui.page !== null) query.set('page', String(ui.page));
+  if (ui.q.trim()) query.set('q', ui.q.trim());
+  if (ui.from) query.set('from', ui.from);
+  if (ui.to) query.set('to', ui.to);
+  return `/api/meetings?${query.toString()}`;
+}
 /** Largest transcript file the server accepts. */
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 const HPX = 48;
@@ -512,7 +536,15 @@ export function buildMeetingsView(data: MeetingsData, ui: MeetingsUi, actions: M
     };
   }
 
-  const listPager = paginate(data.list.total, data.list.page, PAGE_SIZE);
+  const listPager = pageInfo(
+    {
+      page: data.list.page,
+      pages: data.list.pages,
+      start: data.list.start,
+      end: Math.min(data.list.total, data.list.start + data.list.items.length),
+    },
+    data.list.total,
+  );
   const gmap = new Map<string, ReturnType<typeof rowOf>[]>();
   for (const x of data.list.items) {
     const start = new Date(x.startAt);
@@ -543,7 +575,7 @@ export function buildMeetingsView(data: MeetingsData, ui: MeetingsUi, actions: M
     return {
       label,
       pressed: on,
-      pick: () => actions.setUi({ from, to, page: 0 }),
+      pick: () => actions.setUi({ from, to, page: null }),
       style:
         'height:36px;padding:0 11px;border-radius:9px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;' +
         (on
@@ -714,7 +746,7 @@ export function buildMeetingsView(data: MeetingsData, ui: MeetingsUi, actions: M
     filters,
     filter: ui.filter,
     filterStyle,
-    pickFilter: (filter: MeetingFilter) => actions.setUi({ filter, page: 0 }),
+    pickFilter: (filter: MeetingFilter) => actions.setUi({ filter, page: null }),
     groups,
     emptyList: data.list.total === 0,
     totalCount: String(counts.all),
@@ -745,12 +777,17 @@ export function buildMeetingsView(data: MeetingsData, ui: MeetingsUi, actions: M
     failedCount: String(overview.failed.length),
     pg: listPager,
     goPage: (page: number) => actions.setUi({ page }),
+    sort: {
+      value: ui.sort,
+      options: MEETING_SORT_OPTIONS,
+      onChange: (sort: MeetingSort) => actions.setUi({ sort, page: null }),
+    },
     q: ui.q,
     from: ui.from,
     to: ui.to,
-    onQ: (event: ChangeEvent<HTMLInputElement>) => actions.setUi({ q: event.target.value, page: 0 }),
-    onFrom: (event: ChangeEvent<HTMLInputElement>) => actions.setUi({ from: event.target.value, page: 0 }),
-    onTo: (event: ChangeEvent<HTMLInputElement>) => actions.setUi({ to: event.target.value, page: 0 }),
+    onQ: (event: ChangeEvent<HTMLInputElement>) => actions.setUi({ q: event.target.value, page: null }),
+    onFrom: (event: ChangeEvent<HTMLInputElement>) => actions.setUi({ from: event.target.value, page: null }),
+    onTo: (event: ChangeEvent<HTMLInputElement>) => actions.setUi({ to: event.target.value, page: null }),
     isSearching: Boolean(ui.q.trim() || ui.from || ui.to),
     resultInfo:
       `Tìm thấy ${data.list.total} cuộc họp` +
@@ -762,7 +799,7 @@ export function buildMeetingsView(data: MeetingsData, ui: MeetingsUi, actions: M
       if (!failedFirst) return;
       actions.setUi({
         filter: 'todo',
-        page: 0,
+        page: null,
         selected: failedFirst.id,
         weekStart: toIsoDate(mondayOf(new Date(failedFirst.startAt))),
       });
